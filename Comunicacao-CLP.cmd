@@ -108,60 +108,85 @@ try {
   Write-Host 'Se continuar, tire uma foto desta tela e chame o professor.'
 }
 #PONTE-INICIO
-/* Ponte software do CLP ⇄ simulador web.
+/* Ponte CLP ⇄ simulador web.
    Uso: node ponte.js   (ou dois cliques em INICIAR-PONTE.bat) e abra http://localhost:8765
-   Fala Modbus ASCII sobre TCP com o simulador do software do CLP (simulador, porta do driver "Simulator", padrão 10004)
-   e serve esta pasta. Endpoints: POST /api/connect {port} · POST /api/xchg {x:{n:bool}, d:{n:valor}, ry:8, rd:[n]} · POST /api/disconnect */
+   Drivers: "delta" = Modbus ASCII sobre TCP com o simulador do software do CLP (porta do driver "Simulator", padrão 10004);
+            "modbus-tcp" = CLP na rede (ex.: Siemens com MB_SERVER, porta 502): entradas nos bits do registrador 0, saídas nas coils (Q0.0…), D = registradores.
+   Endpoints: POST /api/connect {driver, host, port} · POST /api/xchg {x:{n:bool}, d:{n:valor}, ry:8, rd:[n]} · POST /api/disconnect · POST /api/ping */
 "use strict";
 const http = require("http"), fs = require("fs"), path = require("path"), net = require("net");
 const PORT = +process.env.PORTA || 8765, ROOT = __dirname, UNIT = 1;
 const MIME = { ".html": "text/html;charset=utf-8", ".js": "text/javascript;charset=utf-8", ".svg": "image/svg+xml", ".css": "text/css", ".json": "application/json" };
+const DRIVERS = ["delta", "modbus-tcp"];
 
-// ---- Modbus ASCII
+// ---- Modbus ASCII (simulador local)
 const lrc = b => { let s = 0; for (const x of b) s = (s + x) & 255; return (256 - s) & 255; };
 const frame = a => { const b = Buffer.from(a); return Buffer.from(":" + Buffer.concat([b, Buffer.from([lrc(b)])]).toString("hex").toUpperCase() + "\r\n"); };
 const parse = s => { const t = s.trim(); if (t[0] !== ":") throw new Error("resposta inválida"); const b = Buffer.from(t.slice(1), "hex"); if (b.length < 3) throw new Error("resposta curta"); if (b[1] & 0x80) throw new Error("exceção Modbus " + b[2] + " (endereço não aceito?)"); return b.slice(1, b.length - 1); };
+// ---- Modbus TCP (CLP na rede): cabeçalho MBAP (transação, protocolo 0, tamanho, unidade) + PDU
+let tid = 0;
+const frameTcp = a => { tid = (tid + 1) & 0xFFFF; return Buffer.from([tid >> 8, tid & 255, 0, 0, a.length >> 8, a.length & 255, ...a]); };
+const parseTcp = b => { const p = b.slice(7); if (p.length < 2) throw new Error("resposta curta"); if (p[0] & 0x80) throw new Error("exceção Modbus " + p[1] + (p[1] === 2 ? " (endereço fora da área do CLP: o DB do MB_HOLD_REG tem registradores suficientes?)" : "")); return p; };
 
-let sock = null, buf = "", waiter = null, chain = Promise.resolve(), cur = { port: 0, connected: false };
-const cache = { x: {}, d: {}, t: 0 };   // t: último reenvio completo
+let sock = null, buf = "", bbuf = Buffer.alloc(0), waiter = null, chain = Promise.resolve(), cur = { driver: "delta", host: "127.0.0.1", port: 0, connected: false };
+const cache = { x: {}, d: {}, w: null, t: 0 };   // t: último reenvio completo · w: palavra das entradas (modbus-tcp)
+const tcp = () => cur.driver === "modbus-tcp";
+const quem = () => tcp() ? "o CLP" : "o simulador";
+const dica = () => tcp() ? "(CLP ligado, na mesma rede, com o MB_SERVER rodando?)" : "(simulador em RUN no software do CLP?)";
 process.on("uncaughtException", e => console.error("Erro inesperado (a ponte continua):", e && e.message));
-function tx(a) { // envia um quadro e espera a resposta
+function tx(a) { // envia um quadro e espera a resposta; devolve a PDU sem a unidade: [função, dados…]
   return new Promise((res, rej) => {
     if (!sock) return rej(new Error("não conectado"));
-    const s = sock;
-    const t = setTimeout(() => { waiter = null; try { s.destroy(); } catch (e) { } if (sock === s) { sock = null; cur.connected = false; } rej(new Error("o simulador não respondeu (RUN ligado no software do CLP?)")); }, 3000);   // descarta o socket: uma resposta tardia não pode ir para o pedido seguinte
-    waiter = (line, err) => { clearTimeout(t); if (err) return rej(err); try { res(parse(line)); } catch (e) { rej(e); } };
-    s.write(frame(a));
+    const s = sock, viaTcp = tcp();
+    const t = setTimeout(() => { waiter = null; try { s.destroy(); } catch (e) { } if (sock === s) { sock = null; cur.connected = false; } rej(new Error(quem() + " não respondeu " + dica())); }, 3000);   // descarta o socket: uma resposta tardia não pode ir para o pedido seguinte
+    const f = viaTcp ? frameTcp(a) : frame(a), meu = tid;
+    waiter = (msg, err) => { clearTimeout(t); if (err) return rej(err); try { if (viaTcp && msg.readUInt16BE(0) !== meu) throw new Error("resposta trocada"); res(viaTcp ? parseTcp(msg) : parse(msg)); } catch (e) { rej(e); } };
+    s.write(f);
   });
 }
 const q = fn => (chain = chain.then(fn, fn));
-function connect(port) {
+const okHost = h => typeof h === "string" && h.length <= 253 && /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(h);
+function connect(o) {
+  const driver = DRIVERS.includes(o.driver) ? o.driver : "delta";
+  const viaTcp = driver === "modbus-tcp", host = viaTcp ? String(o.host || "").trim() : "127.0.0.1";
+  const port = Number.isInteger(+o.port) && +o.port > 0 && +o.port < 65536 ? +o.port : (viaTcp ? 502 : 10004);
+  if (viaTcp && !okHost(host)) return Promise.reject(new Error("informe o IP do CLP (ex.: 192.168.0.1)"));
   return new Promise((res, rej) => {
     disconnect();
-    const s = net.connect(port, "127.0.0.1");
+    cur = { driver, host, port, connected: false };
+    const alvo = viaTcp ? host + ":" + port : "a porta " + port;
+    const s = net.connect(port, host);
     s.setNoDelay(true); s.setKeepAlive(true, 10000);
-    const lim = setTimeout(() => { if (sock !== s) { try { s.destroy(); } catch (e) { } rej(new Error("o simulador não atendeu na porta " + port + " (simulador em RUN no software do CLP?)")); } }, 4000);
+    const lim = setTimeout(() => { if (sock !== s) { try { s.destroy(); } catch (e) { } rej(new Error(quem() + " não atendeu em " + alvo + " " + dica())); } }, 4000);
     s.once("connect", () => {
-      sock = s; cur = { port, connected: true }; cache.x = {}; cache.d = {}; clearTimeout(lim);
-      tx([UNIT, 1, ...addr(0x0500, 0), 0, 8]).then(() => res(), e => { disconnect(); rej(e); });   // só diz "conectado" se o simulador respondeu de verdade
+      sock = s; cur.connected = true; cache.x = {}; cache.d = {}; cache.w = null; clearTimeout(lim);
+      tx([UNIT, 1, ...(viaTcp ? addr(0, 0) : addr(0x0500, 0)), 0, 8]).then(() => res(), e => { disconnect(); rej(e); });   // só diz "conectado" se o outro lado respondeu de verdade
     });
-    s.on("data", d => { buf += d.toString(); let i; while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (waiter) { const w = waiter; waiter = null; w(line); } } });
-    s.on("error", e => { clearTimeout(lim); if (sock === s) { sock = null; cur.connected = false; } rej(new Error("não foi possível abrir a porta " + port + ": " + e.message + " (simulador em RUN no software do CLP?)")); });
-    s.on("close", () => { clearTimeout(lim); if (sock === s) { sock = null; cur.connected = false; if (waiter) { const w = waiter; waiter = null; w(null, new Error("o simulador encerrou a conexão (foi reiniciado?)")); } } });
+    s.on("data", d => {
+      if (viaTcp) {   // quadros binários: 6 bytes + tamanho
+        bbuf = Buffer.concat([bbuf, d]);
+        while (bbuf.length >= 6) { const n = 6 + bbuf.readUInt16BE(4); if (bbuf.length < n) break; const m = bbuf.slice(0, n); bbuf = bbuf.slice(n); if (waiter) { const w = waiter; waiter = null; w(m); } }
+      } else { buf += d.toString(); let i; while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (waiter) { const w = waiter; waiter = null; w(line); } } }
+    });
+    s.on("error", e => { clearTimeout(lim); if (sock === s) { sock = null; cur.connected = false; } rej(new Error("não foi possível abrir " + alvo + ": " + e.message + " " + dica())); });
+    s.on("close", () => { clearTimeout(lim); if (sock === s) { sock = null; cur.connected = false; if (waiter) { const w = waiter; waiter = null; w(null, new Error(quem() + " encerrou a conexão (foi reiniciado?)")); } } });
   });
 }
-function disconnect() { if (waiter) { const w = waiter; waiter = null; w(null, new Error("desconectado")); } if (sock) { try { sock.destroy(); } catch (e) { } sock = null; } cur.connected = false; buf = ""; }
+function disconnect() { if (waiter) { const w = waiter; waiter = null; w(null, new Error("desconectado")); } if (sock) { try { sock.destroy(); } catch (e) { } sock = null; } cur.connected = false; buf = ""; bbuf = Buffer.alloc(0); }
 const addr = (base, n) => [(base + n) >> 8, (base + n) & 255];
 async function xchg(b) {
-  const out = { ok: true, y: [], d: {} };
+  const out = { ok: true, y: [], d: {} }, viaTcp = tcp();
   // o CLP perde os valores ao receber um programa novo (Download) ou ao parar/rodar: a cada 2 s reenvia tudo, não só o que mudou
-  if (Date.now() - cache.t > 2000) { cache.x = {}; cache.d = {}; cache.t = Date.now(); }
-  // escreve só o que mudou: X (FC05) e D (FC06)
-  for (const k in (b.x || {})) { const v = !!b.x[k]; if (cache.x[k] !== v) { await tx([UNIT, 5, ...addr(0x0400, +k), v ? 0xFF : 0, 0]); cache.x[k] = v; } }
-  for (const k in (b.d || {})) { const v = b.d[k] & 0xFFFF; if (cache.d[k] !== v) { await tx([UNIT, 6, ...addr(0x1000, +k), v >> 8, v & 255]); cache.d[k] = v; } }
-  const n = b.ry || 8, r = await tx([UNIT, 1, ...addr(0x0500, 0), 0, n]);   // saídas Y
+  if (Date.now() - cache.t > 2000) { cache.x = {}; cache.d = {}; cache.w = null; cache.t = Date.now(); }
+  const B = viaTcp ? { y: 0, d: 0 } : { x: 0x0400, y: 0x0500, d: 0x1000 };
+  if (viaTcp) {   // entradas: bit n do registrador 0 (FC06)
+    let w = 0; for (const k in (b.x || {})) { const n = +k; if (n >= 0 && n < 16 && b.x[k]) w |= 1 << n; }
+    if (cache.w !== w) { await tx([UNIT, 6, 0, 0, w >> 8, w & 255]); cache.w = w; }
+  } else for (const k in (b.x || {})) { const v = !!b.x[k]; if (cache.x[k] !== v) { await tx([UNIT, 5, ...addr(B.x, +k), v ? 0xFF : 0, 0]); cache.x[k] = v; } }   // X (FC05)
+  for (const k in (b.d || {})) { if (viaTcp && +k === 0) continue; const v = b.d[k] & 0xFFFF; if (cache.d[k] !== v) { await tx([UNIT, 6, ...addr(B.d, +k), v >> 8, v & 255]); cache.d[k] = v; } }   // D / registradores (FC06); o 0 é das entradas
+  const n = b.ry || 8, r = await tx([UNIT, 1, ...addr(B.y, 0), 0, n]);   // saídas Y / coils (Q0.0…)
   for (let i = 0; i < n; i++) out.y.push(!!((r[2 + (i >> 3)] >> (i & 7)) & 1));
-  for (const k of (b.rd || [])) { const r2 = await tx([UNIT, 3, ...addr(0x1000, +k), 0, 1]); out.d[k] = (r2[2] << 8) | r2[3]; }
+  for (const k of (b.rd || [])) { const r2 = await tx([UNIT, 3, ...addr(B.d, +k), 0, 1]); out.d[k] = (r2[2] << 8) | r2[3]; }
   return out;
 }
 
@@ -181,8 +206,8 @@ const srv = http.createServer((req, res) => {
     let body = ""; req.on("data", d => body += d); req.on("end", () => {
       let b = {}; try { b = body ? JSON.parse(body) : {}; } catch (e) { }
       const u = req.url.split("?")[0];
-      if (u === "/api/ping") return send(200, { ok: true, ponte: true, connected: cur.connected, port: cur.port });
-      if (u === "/api/connect") return q(() => connect(+b.port || 10004)).then(() => send(200, { ok: true, port: cur.port }), e => send(200, { ok: false, error: e.message }));
+      if (u === "/api/ping") return send(200, { ok: true, ponte: true, drivers: DRIVERS, driver: cur.driver, host: cur.host, connected: cur.connected, port: cur.port });
+      if (u === "/api/connect") return q(() => connect(b)).then(() => send(200, { ok: true, port: cur.port }), e => send(200, { ok: false, error: e.message }));
       if (u === "/api/disconnect") { disconnect(); return send(200, { ok: true }); }
       if (u === "/api/xchg") return q(() => xchg(b)).then(r => send(200, r), e => send(200, { ok: false, error: e.message }));
       send(404, { ok: false });
@@ -199,5 +224,5 @@ const srv = http.createServer((req, res) => {
 srv.on("error", e => { if (e.code === "EADDRINUSE") console.error("\nERRO: a porta " + PORT + " já está em uso por outra ponte (de outra pasta?). Feche a janela da ponte antiga ou use o INICIAR-PONTE.bat, que a fecha sozinho."); else console.error("\nERRO:", e.message); process.exit(1); });
 srv.listen(PORT, "127.0.0.1", () => {
   let b = "?"; try { b = (fs.readFileSync(path.join(ROOT, "index.html"), "utf8").match(/const BUILD = "([^"]*)"/) || [])[1] || "?"; } catch (e) { }
-  console.log("Ponte software do CLP pronta.\n  Pasta : " + ROOT + "\n  Versão: build " + b + "\n  Abra  : http://localhost:" + PORT + "\n(Deixe esta janela aberta. Ctrl+C para sair.)");
+  console.log("Ponte do CLP pronta.\n  Pasta : " + ROOT + "\n  Versão: build " + b + "\n  Abra  : http://localhost:" + PORT + "\n(Deixe esta janela aberta. Ctrl+C para sair.)");
 });

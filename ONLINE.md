@@ -82,6 +82,43 @@ Observações do teste:
 - Botão para o professor ver/ajustar setpoints do grupo? Hoje vale o do telão.
 - Histórico/checklist por grupo (etapa 5, opcional).
 
+## Plano: CLP Siemens (TIA Portal) por Modbus TCP (04/12/2026)
+
+Objetivo: a bancada conversar com CLPs Siemens (S7-1200/1500) programados no TIA Portal, sem mudar a bancada 3D. Só mudam a ponte (`ponte.js`, dentro do `Comunicacao-CLP.cmd`) e a tela de configuração (`modo-ispsoft.js`).
+
+**Hoje:** página → `http://localhost:8765/api` (`connect`, `xchg {x, d, ry, rd}`, `disconnect`) → ponte → Modbus ASCII com endereços do simulador Delta (bits 0x0400/0x0500, D 0x1000). A interface `xchg` já é genérica: a ponte só precisa de outro "driver".
+
+**Caminhos comparados:**
+
+| Caminho | Prós | Contras |
+|---|---|---|
+| **Modbus TCP** (`MB_SERVER` no TIA) — escolhido | Serve para qualquer CLP com Modbus TCP; sem biblioteca externa na ponte | O aluno mapeia as entradas num DB |
+| Protocolo S7 (PUT/GET) | Endereços %M/%DB direto | Só Siemens; exige PUT/GET e DB não otimizado; biblioteca nativa |
+| Simulador avançado do TIA (API) | Escreve direto em %I | Licença paga, .NET na ponte. O simulador comum não se comunica com programas de fora |
+
+**Mapa de endereços (driver `modbus-tcp`):**
+
+| Sinal da bancada | Modbus | No CLP Siemens |
+|---|---|---|
+| Entradas (boias, botões, TSH, falha…) | bits 0–15 do registrador 0 (FC06) | `"Bancada".HR[0].%X0` … `%X15` (DB do `MB_HOLD_REG`, `Array[0..9] of Word`) |
+| Saídas (bomba, VY, resistência, sinaleiro, alarme) | coils 0–15 (FC01, só leitura) | `%Q0.0` … `%Q1.7` (o `MB_SERVER` liga as coils às saídas) |
+| Nível, temperatura, setpoints (bancada → CLP) | registradores 1–9 (FC06) | `"Bancada".HR[1]` … `HR[9]` |
+| Referência de velocidade (CLP → bancada) | registrador escolhido (FC03) | `"Bancada".HR[n]` |
+
+O aluno programa as saídas normalmente em %Q e lê as entradas do DB. A ponte reenvia tudo a cada 2 s (como no Delta), para o CLP não ficar com valor velho depois de um download.
+
+**Fases:**
+
+- [x] 1. Ponte com drivers (BUILD 175): `connect {driver, host, port}`; `delta` (padrão, como hoje) e `modbus-tcp` (MBAP, unidade 1, porta 502). `ping` informa `drivers` para a página detectar ponte antiga.
+- [x] 2. Tela (BUILD 175): "Tipo de CLP" = simulador no PC (como hoje) ou CLP na rede (Modbus TCP) com IP e porta; nomes dos endereços conforme o tipo (R0.0…, Q0.0…, R1…).
+- [ ] 3. Guia do aluno no TIA: DB `Bancada`, bloco `MB_SERVER` (porta 502, `MB_HOLD_REG` = DB), exemplo do controle de nível, IP na mesma rede.
+- [ ] 4. Teste com CLP real (S7-1200) ou simulador avançado. Até aqui: ponte testada contra um servidor Modbus TCP de mentira (entradas em R0, Q0.0, R1 e R5, exceção de endereço, CLP desligado) e contra um simulador Delta de mentira (compatibilidade com a página antiga); página testada no Chrome sem janela (seletor de tipo, IP guardado, bomba ligada pela Q0.0, sem erros no console).
+- [ ] 4b. Textos que ainda falam só do software do CLP: card "Partida da bomba" (Y0/D1116), "Modo de comando" na aba CLP e o Passo a passo.
+- [ ] 5. Opcional: driver `s7` (PUT/GET).
+- [ ] 6. Aprovação do Lucas e envio ao EducaWEB (ver "Levar para o EducaWEB").
+
+**Riscos:** sem CLP Siemens ou simulador avançado não dá para testar com o TIA de verdade; Modbus TCP não tem senha (aceitável na rede da escola); o aluno precisa baixar de novo o `Comunicacao-CLP.cmd` (a página avisa quando a ponte é antiga). Na interface não aparecem nomes de fabricante (regra do projeto): "CLP na rede (Modbus TCP)", "bloco servidor Modbus TCP".
+
 ## Levar para o EducaWEB
 
 1. Copiar `sala.js`, `sala-config.js` e as mudanças de `index.html` (aba Sala, selo `#salaChip`, CSS `.sala-*`, `.spbox.lock`, `.lock3`, gráficos `.trtip`/`.trend3d`/`.kvcw`, carregamento no fim), `app-3d.js` (ganchos, `espelho`, `estado`, `painel`, `travado`, `setDrain`, `refRemota`, dreno 20 L/min e tempo ×6, gráficos, régua), `app-clp.js` (controles travados no modo teste), `app-drives.js` (padrão CF-500), `modo-direto.js` (aba CLP sem escolha de modo) e `modo-ispsoft.js` (`uiOvr`, `btnOvr`) para `EducaWEB/NivelWEB/`. Mais simples: comparar arquivo por arquivo com o `git diff` deste repositório desde `76784c5`.
