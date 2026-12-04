@@ -919,10 +919,13 @@
       c.fillStyle = "rgba(255,255,255,0.92)"; c.fillRect(0, 0, w, RH);
       c.fillStyle = "#1F2A37"; c.fillRect(0, ry(100), 4, ry(0) - ry(100) + 3);
       c.textBaseline = "middle"; c.textAlign = "left";
-      for (let p = 0; p <= 100; p += 5) {
-        const y = ry(p), big = p % 10 === 0;
-        c.fillStyle = p === 50 ? "#E87722" : "#1F2A37"; c.fillRect(0, y - (big ? 2 : 1), big ? 44 : 24, big ? 5 : 3);
-        if (big) { c.font = "bold 40px Arial"; c.fillText(p === 100 ? "100%" : String(p), 52, y + 1); }
+      // risquinhos de 1 em 1 % (sem número), marcas de 5 % com número pequeno e de 10 % com número grande
+      for (let p = 0; p <= 100; p++) {
+        const y = ry(p), big = p % 10 === 0, mid = !big && p % 5 === 0;
+        c.fillStyle = p === 50 ? "#E87722" : "#1F2A37";
+        if (big) { c.fillRect(0, y - 2, 44, 5); c.font = "bold 40px Arial"; c.fillText(p === 100 ? "100%" : String(p), 52, y + 1); }
+        else if (mid) { c.fillRect(0, y - 1, 26, 3); c.fillStyle = "#3A4756"; c.font = "bold 24px Arial"; c.fillText(String(p), 32, y + 1); }
+        else { c.fillStyle = "rgba(31,42,55,.7)"; c.fillRect(0, y - 1, 13, 2); }
       }
     }), transparent: true }), false), v3(-0.278, (RY0 + RY1) / 2, 0.281)));
     const wallHolder = (y, x = 0.14) => { const h = new T.Group(); h.position.set(x, y, 0.28); ac.add(h); h.add(at(mesh(cylZ(0.028, 0.012, 20), M.dark), v3(0, 0, 0.006))); return { holder: h, kind: "side", mount: v3(0, 0, 0.012) }; };
