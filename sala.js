@@ -550,7 +550,7 @@
       const st = !g ? `<span class="sala-tag">Bancada local</span>` : !o ? `<span class="sala-tag warn">Aguardando o CLP do grupo…</span>` : !o.ok ? `<span class="sala-tag bad">CLP do grupo sem comunicação · saídas desligadas</span>` : !f ? `<span class="sala-tag bad">Sem sinal · saídas desligadas</span>` : `<span class="sala-tag ok">${icon("check")}Comandando${o.rtt != null ? " · " + o.rtt + " ms" : ""}</span>`;
       return `<div class="sala-malha ${g ? "on" : ""}">${icon(m === "nivel" ? "level" : "thermo")}<span><b>Malha de ${MALHAS[m]}</b><br>${g ? esc(nomePc(g)) : "ninguém conectado"}</span>${st}${g ? `<button class="b3" data-link="${m}" data-g="${esc(g)}" title="Desligar o grupo desta malha">${icon("x")}Parar</button>` : ""}</div>`;
     };
-    return `<div class="sala-malhas-box">${lin("nivel")}${lin("temp")}${SALA.link.nivel || SALA.link.temp ? `<button class="b3" id="salaIrBanc">${icon("screen")}Ver a bancada</button>` : ""}</div>`;
+    return `<div class="sala-malhas-box">${lin("nivel")}${lin("temp")}</div>`;   // "Ver bancada" fica só na linha de cada grupo ligado
   }
   function grupoLigacao() {
     const mm = minhasMalhas(); if (!mm.length) return "";
@@ -697,7 +697,6 @@
     on("#salaPronto", () => SALA.setPronto(!SALA.pronto));
     on("#salaSair", () => SALA.sair());
     on("#salaGAdd", () => SALA.addGrupo());
-    on("#salaIrBanc", () => window.show && window.show("bancada3d"));
     box.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => window.show && window.show("bancada3d"));
     box.querySelectorAll("[data-ren]").forEach(i => { i.onchange = () => SALA.renomear(+i.dataset.ren, i.value); i.onkeydown = e => { if (e.key === "Enter") i.blur(); e.stopPropagation(); }; i.onblur = () => setTimeout(renderSoon, 0); });
     box.querySelectorAll("[data-gdel]").forEach(b => b.onclick = () => SALA.removerGrupo(+b.dataset.gdel));

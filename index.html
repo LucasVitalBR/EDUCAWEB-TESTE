@@ -531,12 +531,11 @@ body:not([data-view="bancada3d"]) .help-pop-wrap{display:none!important}
 .sala-leds em{font:600 11px "IBM Plex Mono",ui-monospace,monospace;font-style:normal;opacity:.8;margin-left:2px}
 .sala-malhas{white-space:nowrap}.sala-malhas .b3{margin:2px 4px 2px 0}
 .sala-malhas .b3.on,.sala-malha .b3.on{background:var(--teal);border-color:var(--teal);color:#fff}
-.sala-malhas-box{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:stretch;margin:12px 0 6px}
+.sala-malhas-box{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;margin:12px 0 6px}
 .sala-malha{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.12);font-size:13.5px;line-height:1.3}
 .sala-malha>.ic{width:22px!important;height:22px!important;opacity:.8}
 .sala-malha.on{border-color:rgba(127,224,194,.45);background:rgba(46,139,122,.14)}
 .sala-malha .sala-tag{margin-left:auto}
-.sala-malhas-box>#salaIrBanc{align-self:center}
 @media (max-width:900px){.sala-malhas-box{grid-template-columns:1fr}}
 .sala-ligado{display:flex;gap:10px;align-items:flex-start;margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(46,139,122,.2);border:1px solid rgba(127,224,194,.45);font-size:14px;line-height:1.4}
 .sala-ligado.bad{background:rgba(184,58,46,.22);border-color:rgba(255,138,120,.5)}
@@ -948,7 +947,7 @@ const pt = (() => {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("max")) { box.classList.remove("max"); document.body.style.overflow = ""; label(); if (typeof closeWiring === "function") closeWiring(); } });
 })();
 let load3dP = null;
-const BUILD = "20261203-168"; // muda a cada versão para o navegador não usar arquivos antigos do cache
+const BUILD = "20261203-169"; // muda a cada versão para o navegador não usar arquivos antigos do cache
 // Reportar erro: mesmo formulário dos outros simuladores, já com o programa e a versão preenchidos
 (() => { const a = document.getElementById("btnReport"); if (a) a.href = "https://docs.google.com/forms/d/e/1FAIpQLScvwhxR_dPJLsjz-sLVfchfGrIAKXNVmgeXWEyI-qpZTwqw0g/viewform?usp=pp_url&entry.1089698257=" + encodeURIComponent("NívelWEB (bancada de nível)") + "&entry.1902876557=" + encodeURIComponent("Beta " + BUILD); })();
 function load3dAll() { if (!load3dP) load3dP = loadScript("vendor/three-bundle.js").then(() => loadScript("app-clp.js?v=" + BUILD)).then(() => loadScript("modo-direto.js?v=" + BUILD)).then(() => loadScript("modo-ispsoft.js?v=" + BUILD)).then(() => loadScript("vendor/cfw500-img.js?v=" + BUILD)).then(() => loadScript("app-drives.js?v=" + BUILD)).then(() => loadScript("app-3d.js?v=" + BUILD)).then(() => loadScript("painel-clp.js?v=" + BUILD)); return load3dP; }
