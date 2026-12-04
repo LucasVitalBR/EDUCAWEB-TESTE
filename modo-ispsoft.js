@@ -70,12 +70,12 @@
   // chamado a cada passo da simulação (plcCycle): a troca de dados é assíncrona, ~8 por segundo
   // estado (1/0) que cada endereço X recebe do mapa de E/S, conforme os dispositivos do 3D (NA/NF respeitado); sem efeito colateral
   ISP.calcX = function (io) {
-    const c = ISP.cfg, x = {}; io = io || PLCo().io; const ui = ISP.uiOvr || (window.App3D && App3D.ui) || {};   // uiOvr: grupo ligado ao telão (emergência e seletora vêm do professor)
-    for (const k in c.x) { const m = c.x[k]; if (m.n == null) continue; let v = !!io.X[XIDX[k]]; if (k === "LSL") v = !io.X[0]; if (k === "LIGA") v = !!io.btn.X2; if (k === "DESL") v = !!io.btn.X3; if (k === "EMERG") v = !!ui.emerg; if (k === "SELRES") v = !!ui.selRes; if (k === "AUTO") v = !!io.btn.X4; /* v = dispositivo acionado */ x[m.n] = m.nf ? !v : v; }
+    const c = ISP.cfg, x = {}; io = io || PLCo().io; const ui = ISP.uiOvr || (window.App3D && App3D.ui) || {}, btn = ISP.btnOvr || io.btn;   // btnOvr: grupo ligado ao telão (botões do telão OU do grupo)   // uiOvr: grupo ligado ao telão (emergência e seletora vêm do professor)
+    for (const k in c.x) { const m = c.x[k]; if (m.n == null) continue; let v = !!io.X[XIDX[k]]; if (k === "LSL") v = !io.X[0]; if (k === "LIGA") v = !!btn.X2; if (k === "DESL") v = !!btn.X3; if (k === "EMERG") v = !!ui.emerg; if (k === "SELRES") v = !!ui.selRes; if (k === "AUTO") v = !!btn.X4; /* v = dispositivo acionado */ x[m.n] = m.nf ? !v : v; }
     return x;
   };
   ISP.cycle = function (dt, io) {
-    io.X[2] = io.btn.X2; io.X[3] = !io.btn.X3; io.X[4] = io.btn.X4;           // botões, igual ao CLP interno (DESLIGA é NF)
+    { const b = ISP.btnOvr || io.btn; io.X[2] = b.X2; io.X[3] = !b.X3; io.X[4] = b.X4; }           // botões, igual ao CLP interno (DESLIGA é NF)
     ISP.t += dt; if (ISP.busy || ISP.t < 0.12) return; ISP.t = 0;
     const c = ISP.cfg, x = {}, d = {}; ISP.sentX = ISP.sentX || {};
     Object.assign(x, ISP.calcX(io)); Object.assign(ISP.sentX, x);

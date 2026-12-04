@@ -1970,6 +1970,7 @@
     const h = $("#h3d");
     let html = `<div class="hudtop"><b>Painel do processo</b><span><button class="b3" id="hudTrend" title="Abrir os gráficos de tendência (setpoint e valor atual)">${icon("chart")}Gráficos</button><button class="b3 ico" id="hudHide" title="Ocultar o painel" aria-label="Ocultar o painel">${icon("x")}</button></span></div>`;
     const tq = ready("tq"), ln = ready("ln"), Ld = S.lvl, P0 = S.proc, clp0 = !!PLCo().run;
+    { const SL = window.SALA, mm = SL && SL.minhasMalhas ? SL.minhasMalhas() : []; if (mm.length) html += `<div class="kvst" style="background:rgba(46,139,122,.25);border:1px solid rgba(127,224,194,.45);border-radius:8px;padding:6px 8px;margin:0 0 8px">${icon("chart")}<b>Ligado ao telão</b> (${mm.map(m => m === "nivel" ? "nível" : "temperatura").join(" e ")}): o tanque, os setpoints e as entradas do CLP vêm da bancada do professor. Os botões do painel valem aqui e lá.</div>`; }
     // 1) valores principais: setpoint (caixa para digitar) ao lado do valor atual
     if (tq || ln) {
       html += `<div class="kv3"><div class="kvh"><span></span><span>Setpoint</span><span>Atual</span></div>`;

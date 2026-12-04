@@ -324,21 +324,26 @@
     const quer = minhasMalhas().length > 0;
     if (quer && !SALA.canal) SALA.canal = novoTx(SALA.id, { msg(ev, p) { if (ev === "in" && p) { SALA.lastIn = p; SALA.inAt = Date.now(); } } });
     else if (!quer && SALA.canal) { SALA.canal.close(); SALA.canal = null; SALA.lastIn = null; SALA.inAt = 0; soltarEntradas(); }
+    if (!!SALA._hudLig !== quer) { SALA._hudLig = quer; if (window.App3D && App3D.refreshHud) App3D.refreshHud(); }
   }
   function soltarEntradas() {
     if (!SALA._ovr) return; SALA._ovr = false;
-    if (window.ISP) ISP.uiOvr = null;
+    if (window.ISP) { ISP.uiOvr = null; ISP.btnOvr = null; }
     if (window.App3D && App3D.espelho) App3D.espelho(null);
-    const P = window.PLC; if (P) { P.io.btn.X2 = false; P.io.btn.X3 = false; P.io.btn.X4 = false; }
   }
   // grupo: chamado pela simulação a cada passo, antes da troca com o software do CLP
   SALA.entradas = function (io) {
     const mm = minhasMalhas(), d = SALA.lastIn;
     if (!mm.length || !d || Date.now() - SALA.inAt > FRESCO) { soltarEntradas(); return; }
     SALA._ovr = true; const esp = {};
-    if (mm.includes("nivel") && d.nivel) { const n = d.nivel; io.X[0] = !!n.x0; io.X[1] = !!n.x1; io.X[7] = !!n.x7; io.D[1110] = n.d1110 | 0; io.D[201] = n.d201 | 0; io.btn.X2 = !!n.b2; io.btn.X3 = !!n.b3; io.btn.X4 = !!n.b4; esp.L = +n.L; }
+    if (mm.includes("nivel") && d.nivel) { const n = d.nivel; io.X[0] = !!n.x0; io.X[1] = !!n.x1; io.X[7] = !!n.x7; io.D[1110] = n.d1110 | 0; io.D[201] = n.d201 | 0; esp.L = +n.L; }
     if (mm.includes("temp") && d.temp) { const t = d.temp; io.X[5] = !!t.x5; io.D[1111] = t.d1111 | 0; io.D[200] = t.d200 | 0; esp.T = +t.T; }
-    if (window.ISP) ISP.uiOvr = { emerg: !!d.emerg, selRes: mm.includes("temp") && d.temp ? !!d.temp.sel : !!(window.App3D && App3D.ui.selRes) };
+    // botões e chaves do painel: vale o que estiver acionado no telão OU neste computador (o aluno pode apertar LIGA/AUTO aqui)
+    const ui = (window.App3D && App3D.ui) || {}, nb = (mm.includes("nivel") && d.nivel) || {};
+    if (window.ISP) {
+      ISP.uiOvr = { emerg: !!d.emerg || !!ui.emerg, selRes: (mm.includes("temp") && d.temp ? !!d.temp.sel : false) || !!ui.selRes };
+      ISP.btnOvr = { X2: !!nb.b2 || !!io.btn.X2, X3: !!nb.b3 || !!io.btn.X3, X4: !!nb.b4 || !!io.btn.X4 };
+    }
     if (window.App3D && App3D.espelho) App3D.espelho(esp);
   };
 
