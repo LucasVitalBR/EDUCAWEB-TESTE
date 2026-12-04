@@ -90,8 +90,8 @@ Levantado neste PC: TIA Portal V20 (STEP 7 + Openness V20), PLCSIM V20 e **PLCSI
 
 Bloqueios:
 1. Usuário fora do grupo local **"Siemens TIA Openness"** (necessário para criar o projeto por script). Comando, numa janela de PowerShell **como administrador**: `Add-LocalGroupMember -Group "Siemens TIA Openness" -Member "SFIEMS\lucas.vital"`; depois sair e entrar no Windows.
-2. PLCSIM Advanced está em modo **Softbus**; para o Modbus TCP precisa de **TCP/IP** (opção do PLCSIM, não do Windows: no painel do PLCSIM Advanced, "Online Access" → "PLCSIM Virtual Eth. Adapter"). A troca por script foi barrada pela permissão automática; o Lucas faz pelo painel ou autoriza.
-3. Ficou registrada uma instância desligada "EducaWEB_Teste" no PLCSIM Advanced (criada no teste; pode apagar).
+2. ~~PLCSIM Advanced em Softbus~~ **resolvido** (autorizado pelo Lucas): modo `TCPIPSingleAdapter`. O PLCSIM tem licença (o CLP virtual liga). `tia/plcsim-ligar.ps1` liga o CLP virtual "EducaWEB_Bancada" em 169.254.124.10 e o mantém ligado (responde ao ping); criar `tia/plcsim-run.txt` pede RUN e `tia/plcsim-parar.txt` desliga.
+3. Prontos e ainda não executados: `tia/fontes/` (DB `Bancada`, FBs `Comunicacao` e `Controle`, OB1, OB `PID_Ciclico` com PID_Compact) e `tia/criar-projeto.ps1` (Openness: projeto, CPU, IP, PID_Compact, importa as fontes, compila e carrega no PLCSIM). O Openness confirmou o bloqueio 1: "Owner 'SFIEMS\lucas.vital' ... is not member of the windows group 'Siemens TIA Openness'".
 
 Próximos passos depois dos bloqueios: script Openness (projeto `EducaWEB_Bancada`, CPU 1511-1 PN, IP 169.254.124.10, DB `Bancada` não otimizado com `HR` Array[0..9] of Word, `MB_SERVER` porta 502, OB1 com `MOVE HR[0] → %IW0`, partida com selo, PID_Compact do nível em OB30 → `HR[5]`, temperatura com histerese), compilar, carregar no PLCSIM Advanced, testar com a ponte e a página, e escrever o tutorial no Passo a passo.
 

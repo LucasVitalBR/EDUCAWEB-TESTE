@@ -8,7 +8,7 @@ param([string]$Pasta = (Join-Path ([Environment]::GetFolderPath("MyDocuments")) 
       [switch]$SemCarregar, [switch]$SemJanela)
 $ErrorActionPreference = "Stop"
 $fontes = Join-Path $PSScriptRoot "fontes"
-Add-Type -Path "C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20\Siemens.Engineering.dll"
+[void][Reflection.Assembly]::LoadFrom("C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20\Siemens.Engineering.dll")
 
 function Servico($obj, [Type]$tipo) {   # obj.GetService<T>() (PowerShell 5.1 não chama genéricos direto)
   $m = [Siemens.Engineering.IEngineeringServiceProvider].GetMethod("GetService").MakeGenericMethod($tipo)
