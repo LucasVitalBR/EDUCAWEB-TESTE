@@ -1,6 +1,7 @@
 /* Modo CLP externo (via ponte.js). Dois tipos (cfg.tipo):
    "sim"  = simulador do software do CLP no próprio PC (Modbus ASCII na porta do driver Simulator do gerenciador de comunicação); endereços X/Y/D em octal.
-   "rede" = CLP na rede por Modbus TCP: entradas = bits do registrador 0 (R0.0…R0.15), saídas = coils lidas como Q0.0…Q1.7, valores = registradores R1…
+   "rede" = CLP na rede por Modbus TCP, com nomes como no programa do CLP: entradas %I0.0…%I1.7 (chegam no registrador 0, que o programa copia para %IW0),
+            saídas %Q0.0…%Q1.7 (lidas como coils), valores HR[1]…HR[9] (registradores do DB do servidor Modbus)
    A página faz o papel do processo: envia as entradas (boias, botões, TSH, falha do inversor, temperatura) e lê as saídas e a referência de velocidade.
    Cada sinal tem endereço (vazio = não usado, a página não escreve nele) e o tipo de contato ligado ao CLP: NA (X = 1 quando acionado) ou NF (X = 1 em repouso). */
 (function () {
@@ -37,9 +38,9 @@
   ISP.clear = () => { const o = ISP.cfg; ISP.cfg = EMPTY(); for (const k of ["tipo", "port", "host", "mport"]) ISP.cfg[k] = o[k]; ISP.manualX = {}; save(); ISP.render(); };
   // nomes dos endereços conforme o tipo de CLP
   const rede = () => ISP.cfg.tipo === "rede";
-  const nomeX = i => rede() ? "R0." + i : "X" + i.toString(8);
-  const nomeY = i => rede() ? "Q" + (i >> 3) + "." + (i & 7) : "Y" + i.toString(8);
-  const nomeD = () => rede() ? "R" : "D";
+  const nomeX = i => rede() ? "%I" + (i >> 3) + "." + (i & 7) : "X" + i.toString(8);
+  const nomeY = i => rede() ? "%Q" + (i >> 3) + "." + (i & 7) : "Y" + i.toString(8);
+  const nomeD = v => rede() ? "HR[" + v + "]" : "D" + v;
   ISP.nomeX = nomeX; ISP.nomeY = nomeY;
   const alvo = () => rede() ? "o CLP em " + (ISP.cfg.host || "?") + ":" + ISP.cfg.mport : "o software do CLP";
   const connBody = () => rede() ? { driver: "modbus-tcp", host: ISP.cfg.host, port: ISP.cfg.mport } : { driver: "delta", port: ISP.cfg.port };
@@ -119,7 +120,7 @@
     const led = (lbl, v) => '<span style="display:inline-block;min-width:30px;margin:1px;padding:2px 3px;border-radius:4px;text-align:center;font:11px Courier New,monospace;background:' + (v ? "#2EE07A" : "#3a4350") + ';color:' + (v ? "#000" : "#cfd6de") + '">' + lbl + '</span>';
     const sx = ISP.sentX || {}, y = ISP.lastY || [], f = window.App3D ? App3D.force : {}, forced = Object.keys(f).filter(k => f[k] != null), io = PLCo().io;
     const input = i => { const v = Object.prototype.hasOwnProperty.call(ISP.manualX, i) ? ISP.manualX[i] : !!sx[i]; return '<button type="button" data-x="' + i + '" aria-pressed="' + v + '" title="Clique para alternar ' + nomeX(i) + ' ligado/desligado" style="display:inline-block;min-width:30px;margin:1px;padding:2px 3px;border:0;border-radius:4px;text-align:center;cursor:pointer;font:11px Courier New,monospace;background:' + (v ? "#2EE07A" : "#3a4350") + ';color:' + (v ? "#000" : "#cfd6de") + '">' + nomeX(i) + '</button>'; };
-    const dd = (v, nome, val) => v == null ? "" : nomeD() + v + " (" + nome + ") = " + val;
+    const dd = (v, nome, val) => v == null ? "" : nomeD(v) + " (" + nome + ") = " + val;
     return '<div class="small" style="margin-top:6px">Entradas enviadas ao CLP · clique para alternar</div><div>' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(input).join("") + '</div>' +
       '<div class="small" style="margin-top:4px">Saídas lidas do CLP</div><div>' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(i => led(nomeY(i), y[i])).join("") + '</div>' +
       '<div class="small" style="margin-top:4px;color:var(--muted)">' + [dd(ISP.cfg.dTemp, "temperatura", io.D[1111] || 0), dd(ISP.cfg.dSp, "setpoint", io.D[200] || 0), dd(ISP.cfg.dRef, "referência", io.D[1116] || 0)].filter(Boolean).join(" · ") + '</div>' +
@@ -130,7 +131,7 @@
     const c = ISP.cfg, on = ISP.active, dis = on ? "disabled" : "", ST = "width:46px;color:#000;background:#fff";
     const R = rede(), esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
     const sel = (g, k, v) => '<select data-g="' + g + '" data-k="' + k + '" style="color:#000;background:#fff;width:' + (R ? 76 : 64) + 'px"><option value=""' + (v == null ? " selected" : "") + '>—</option>' + Array.from({ length: 16 }, (_, i) => '<option value="' + i + '"' + (v === i ? " selected" : "") + '>' + (g === "x" ? nomeX(i) : nomeY(i)) + '</option>').join("") + '</select>';
-    const dIn = (id, v, phSim, phRede) => `${nomeD()}<input type="number" id="${id}" value="${v == null ? '' : v}" placeholder="${R ? phRede : phSim}" min="${R ? 1 : 0}" style="${ST};width:62px">`;
+    const dIn = (id, v, phSim, phRede) => `${R ? "HR[" : "D"}<input type="number" id="${id}" value="${v == null ? '' : v}" placeholder="${R ? phRede : phSim}" min="${R ? 1 : 0}" style="${ST};width:62px">${R ? "]" : ""}`;
     const dupX = {}, dupY = {};
     for (const k in c.x) { const n = c.x[k].n; if (n != null) (dupX[n] = dupX[n] || []).push(k); }
     for (const k in c.y) { const n = c.y[k]; if (n != null) (dupY[n] = dupY[n] || []).push(k); }
@@ -148,8 +149,8 @@
       <label class="small">Porta <input type="number" id="ispMport" value="${c.mport}" style="${ST};width:70px" ${dis}></label>` : `<label class="small">Porta <input type="number" id="ispPort" value="${c.port}" style="${ST};width:70px" ${dis}></label>`}
       <button class="b3 ${on ? "on" : "pri"}" id="ispBtn">${on ? "Desconectar" : R ? "Conectar ao CLP" : "Conectar ao software do CLP"}</button>
       <a class="b3" id="ispDl-ponte" href="Comunicacao-CLP.cmd" download="Comunicacao-CLP.cmd" style="text-decoration:none;display:inline-block" title="Baixe e execute o arquivo (dois cliques): ele instala e inicia a comunicação com o CLP, sem administrador">⬇ Baixar e executar a comunicação com o CLP</a></div>
-      ${R ? `<div class="small" style="margin-top:4px;color:var(--muted)">No CLP: bloco servidor Modbus TCP (porta 502) com os registradores num DB de 10 palavras (R0…R9). A bancada escreve as entradas nos bits da palavra R0 (R0.0…R0.15) e os valores em R1…R9; as saídas do programa ficam em %Q0.0…%Q1.7 (lidas como coils). O computador e o CLP precisam estar na mesma rede.</div>` : ""}
-      <details open style="margin-top:4px"><summary class="small" style="cursor:pointer"><b>Mapa de E/S</b>: escolha o endereço de cada sinal (— = a página não usa). ${R ? "Entradas: bits da palavra R0 (R0.0–R0.15); saídas: %Q0.0–%Q1.7; valores: palavras R1–R9." : "Endereços em octal, como no CLP: X0–X7, X10–X17."} Em cada entrada escolha o contato ligado ao CLP: <b>NA</b> (1 quando acionado) ou <b>NF</b> (1 em repouso). Boias: acionada = boia levantada. Pode mudar com o CLP conectado.</summary>
+      ${R ? `<div class="small" style="margin-top:4px;color:var(--muted)">No programa do CLP: bloco servidor Modbus TCP (porta 502) com os registradores num DB <b>"Bancada"</b> com <b>HR</b> = Array[0..9] of Word. <b>Rede 1 do programa principal: MOVE "Bancada".HR[0] → %IW0</b>; depois disso o programa usa as entradas %I0.0…%I1.7 normalmente. As saídas %Q0.0…%Q1.7 são lidas pela bancada; nível, temperatura e setpoints ficam em "Bancada".HR[1]…HR[9]. O computador e o CLP precisam estar na mesma rede.</div>` : ""}
+      <details open style="margin-top:4px"><summary class="small" style="cursor:pointer"><b>Mapa de E/S</b>: escolha o endereço de cada sinal (— = a página não usa). ${R ? "Entradas: %I0.0–%I1.7; saídas: %Q0.0–%Q1.7; valores: HR[1]–HR[9] do DB Bancada." : "Endereços em octal, como no CLP: X0–X7, X10–X17."} Em cada entrada escolha o contato ligado ao CLP: <b>NA</b> (1 quando acionado) ou <b>NF</b> (1 em repouso). Boias: acionada = boia levantada. Pode mudar com o CLP conectado.</summary>
       <table class="t3">${Object.keys(DEF.x).map(rowX).join("")}${Object.keys(DEF.y).map(rowY).join("")}
       <tr><td>Setpoint de temperatura (do painel, 10 = 1 °C)</td><td>${dIn("ispDs", c.dSp, 200, 4)}</td></tr>
       <tr><td>Nível (LT-101, 0–10 kPa = 0..2000)</td><td>${dIn("ispDl", c.dLevel, 1110, 1)}</td></tr>

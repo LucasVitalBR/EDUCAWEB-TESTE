@@ -111,7 +111,7 @@ try {
 /* Ponte CLP ⇄ simulador web.
    Uso: node ponte.js   (ou dois cliques em INICIAR-PONTE.bat) e abra http://localhost:8765
    Drivers: "delta" = Modbus ASCII sobre TCP com o simulador do software do CLP (porta do driver "Simulator", padrão 10004);
-            "modbus-tcp" = CLP na rede (ex.: Siemens com MB_SERVER, porta 502): entradas nos bits do registrador 0, saídas nas coils (Q0.0…), D = registradores.
+            "modbus-tcp" = CLP na rede (bloco servidor Modbus TCP do CLP, porta 502): entradas no registrador 0 (bytes na ordem de %IW0: %I0.0…%I1.7), saídas nas coils (%Q0.0…), D = registradores.
    Endpoints: POST /api/connect {driver, host, port} · POST /api/xchg {x:{n:bool}, d:{n:valor}, ry:8, rd:[n]} · POST /api/disconnect · POST /api/ping */
 "use strict";
 const http = require("http"), fs = require("fs"), path = require("path"), net = require("net");
@@ -126,13 +126,13 @@ const parse = s => { const t = s.trim(); if (t[0] !== ":") throw new Error("resp
 // ---- Modbus TCP (CLP na rede): cabeçalho MBAP (transação, protocolo 0, tamanho, unidade) + PDU
 let tid = 0;
 const frameTcp = a => { tid = (tid + 1) & 0xFFFF; return Buffer.from([tid >> 8, tid & 255, 0, 0, a.length >> 8, a.length & 255, ...a]); };
-const parseTcp = b => { const p = b.slice(7); if (p.length < 2) throw new Error("resposta curta"); if (p[0] & 0x80) throw new Error("exceção Modbus " + p[1] + (p[1] === 2 ? " (endereço fora da área do CLP: o DB do MB_HOLD_REG tem registradores suficientes?)" : "")); return p; };
+const parseTcp = b => { const p = b.slice(7); if (p.length < 2) throw new Error("resposta curta"); if (p[0] & 0x80) throw new Error("exceção Modbus " + p[1] + (p[1] === 2 ? " (endereço fora da área do CLP: o DB dos registradores do servidor Modbus tem palavras suficientes?)" : "")); return p; };
 
 let sock = null, buf = "", bbuf = Buffer.alloc(0), waiter = null, chain = Promise.resolve(), cur = { driver: "delta", host: "127.0.0.1", port: 0, connected: false };
 const cache = { x: {}, d: {}, w: null, t: 0 };   // t: último reenvio completo · w: palavra das entradas (modbus-tcp)
 const tcp = () => cur.driver === "modbus-tcp";
 const quem = () => tcp() ? "o CLP" : "o simulador";
-const dica = () => tcp() ? "(CLP ligado, na mesma rede, com o MB_SERVER rodando?)" : "(simulador em RUN no software do CLP?)";
+const dica = () => tcp() ? "(CLP ligado, na mesma rede, com o servidor Modbus TCP rodando no programa?)" : "(simulador em RUN no software do CLP?)";
 process.on("uncaughtException", e => console.error("Erro inesperado (a ponte continua):", e && e.message));
 function tx(a) { // envia um quadro e espera a resposta; devolve a PDU sem a unidade: [função, dados…]
   return new Promise((res, rej) => {
@@ -179,8 +179,8 @@ async function xchg(b) {
   // o CLP perde os valores ao receber um programa novo (Download) ou ao parar/rodar: a cada 2 s reenvia tudo, não só o que mudou
   if (Date.now() - cache.t > 2000) { cache.x = {}; cache.d = {}; cache.w = null; cache.t = Date.now(); }
   const B = viaTcp ? { y: 0, d: 0 } : { x: 0x0400, y: 0x0500, d: 0x1000 };
-  if (viaTcp) {   // entradas: bit n do registrador 0 (FC06)
-    let w = 0; for (const k in (b.x || {})) { const n = +k; if (n >= 0 && n < 16 && b.x[k]) w |= 1 << n; }
+  if (viaTcp) {   // entradas no registrador 0 (FC06), com os bytes na ordem do CLP: copiado para a palavra de entradas (MOVE para %IW0), n 0–7 = %I0.0–%I0.7 (byte alto) e n 8–15 = %I1.0–%I1.7 (byte baixo)
+    let w = 0; for (const k in (b.x || {})) { const n = +k; if (n >= 0 && n < 16 && b.x[k]) w |= 1 << (n < 8 ? n + 8 : n - 8); }
     if (cache.w !== w) { await tx([UNIT, 6, 0, 0, w >> 8, w & 255]); cache.w = w; }
   } else for (const k in (b.x || {})) { const v = !!b.x[k]; if (cache.x[k] !== v) { await tx([UNIT, 5, ...addr(B.x, +k), v ? 0xFF : 0, 0]); cache.x[k] = v; } }   // X (FC05)
   for (const k in (b.d || {})) { if (viaTcp && +k === 0) continue; const v = b.d[k] & 0xFFFF; if (cache.d[k] !== v) { await tx([UNIT, 6, ...addr(B.d, +k), v >> 8, v & 255]); cache.d[k] = v; } }   // D / registradores (FC06); o 0 é das entradas

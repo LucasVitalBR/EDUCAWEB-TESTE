@@ -100,17 +100,17 @@ Objetivo: a bancada conversar com CLPs Siemens (S7-1200/1500) programados no TIA
 
 | Sinal da bancada | Modbus | No CLP Siemens |
 |---|---|---|
-| Entradas (boias, botões, TSH, falha…) | bits 0–15 do registrador 0 (FC06) | `"Bancada".HR[0].%X0` … `%X15` (DB do `MB_HOLD_REG`, `Array[0..9] of Word`) |
+| Entradas (boias, botões, TSH, falha…) | registrador 0 (FC06), bytes na ordem de %IW0 | Rede 1 do OB1: `MOVE "Bancada".HR[0] → %IW0`; depois o programa usa `%I0.0` … `%I1.7` (DB do `MB_HOLD_REG`: `HR` = `Array[0..9] of Word`) |
 | Saídas (bomba, VY, resistência, sinaleiro, alarme) | coils 0–15 (FC01, só leitura) | `%Q0.0` … `%Q1.7` (o `MB_SERVER` liga as coils às saídas) |
 | Nível, temperatura, setpoints (bancada → CLP) | registradores 1–9 (FC06) | `"Bancada".HR[1]` … `HR[9]` |
 | Referência de velocidade (CLP → bancada) | registrador escolhido (FC03) | `"Bancada".HR[n]` |
 
-O aluno programa as saídas normalmente em %Q e lê as entradas do DB. A ponte reenvia tudo a cada 2 s (como no Delta), para o CLP não ficar com valor velho depois de um download.
+A tela mostra os nomes como no TIA (%I0.2, %Q0.0, HR[1]): o registrador 0 é "mascarado" como entradas pelo MOVE para %IW0 (o CLP lê as entradas físicas no início do ciclo e a rede 1 as sobrescreve). A ponte monta a palavra com %I0.x no byte alto e %I1.x no baixo, para o MOVE cair certo. **A confirmar no TIA:** se o S7-1200/1500 aceita MOVE para %IW0 (senão, copiar para %MW0 e mostrar %M). A ponte reenvia tudo a cada 2 s (como no Delta), para o CLP não ficar com valor velho depois de um download.
 
 **Fases:**
 
 - [x] 1. Ponte com drivers (BUILD 175): `connect {driver, host, port}`; `delta` (padrão, como hoje) e `modbus-tcp` (MBAP, unidade 1, porta 502). `ping` informa `drivers` para a página detectar ponte antiga.
-- [x] 2. Tela (BUILD 175): "Tipo de CLP" = simulador no PC (como hoje) ou CLP na rede (Modbus TCP) com IP e porta; nomes dos endereços conforme o tipo (R0.0…, Q0.0…, R1…).
+- [x] 2. Tela (BUILD 175): "Tipo de CLP" = simulador no PC (como hoje) ou CLP na rede (Modbus TCP) com IP e porta; nomes dos endereços como no TIA (%I0.0…, %Q0.0…, HR[1]…; BUILD 176).
 - [ ] 3. Guia do aluno no TIA: DB `Bancada`, bloco `MB_SERVER` (porta 502, `MB_HOLD_REG` = DB), exemplo do controle de nível, IP na mesma rede.
 - [ ] 4. Teste com CLP real (S7-1200) ou simulador avançado. Até aqui: ponte testada contra um servidor Modbus TCP de mentira (entradas em R0, Q0.0, R1 e R5, exceção de endereço, CLP desligado) e contra um simulador Delta de mentira (compatibilidade com a página antiga); página testada no Chrome sem janela (seletor de tipo, IP guardado, bomba ligada pela Q0.0, sem erros no console).
 - [ ] 4b. Textos que ainda falam só do software do CLP: card "Partida da bomba" (Y0/D1116), "Modo de comando" na aba CLP e o Passo a passo.
