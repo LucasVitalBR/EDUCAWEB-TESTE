@@ -1,0 +1,26 @@
+// PID do nível (interrupção cíclica de 100 ms). Usa o objeto tecnológico PID_Compact "PID_Nivel".
+// Entrada e setpoint em % (0..2000 da bancada / 20), saída 0..100 % -> referência de velocidade 0..4000 em HR[5].
+// Com a bomba parada o PID fica em Reset (saída 0); ao dar a partida ele entra em automático.
+
+ORGANIZATION_BLOCK "PID_Ciclico"
+TITLE = "Cyclic interrupt"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_TEMP
+      Saida : Real;
+   END_VAR
+
+BEGIN
+	"PID_Nivel"(Setpoint := INT_TO_REAL(WORD_TO_INT("Bancada".HR[3])) / 20.0,
+	            Input := INT_TO_REAL(WORD_TO_INT("Bancada".HR[1])) / 20.0,
+	            Reset := NOT "Controle_DB".Marcha,
+	            Mode := 3,
+	            ModeActivate := "Controle_DB".Marcha AND "PID_Nivel".State <> 3,   // pede o modo automático (3) enquanto não estiver nele
+	            Output => #Saida);
+
+	IF "Controle_DB".Marcha THEN
+	    "Bancada".HR[5] := INT_TO_WORD(REAL_TO_INT(#Saida * 40.0));
+	ELSE
+	    "Bancada".HR[5] := 0;
+	END_IF;
+END_ORGANIZATION_BLOCK

@@ -82,6 +82,19 @@ Observações do teste:
 - Botão para o professor ver/ajustar setpoints do grupo? Hoje vale o do telão.
 - Histórico/checklist por grupo (etapa 5, opcional).
 
+## Teste com o TIA Portal deste PC (em andamento, 04/12/2026)
+
+Pedido do Lucas: abrir um projeto no TIA Portal, montar um PID, testar toda a comunicação e fazer o tutorial. Regra: **não mudar IP nem configuração do Windows** (o PC está configurado para uma bancada Siemens real); testar **só no PLCSIM Advanced**, nunca carregar na bancada real.
+
+Levantado neste PC: TIA Portal V20 (STEP 7 + Openness V20), PLCSIM V20 e **PLCSIM Advanced V7.0** (API em `C:\Program Files (x86)\Common Files\Siemens\PLCSIMADV\API\7.0\`). Adaptador "Siemens PLCSIM Virtual Ethernet Adapter" (Ethernet 5) já existe com 169.254.124.254/16; o CLP virtual pode usar 169.254.124.10/255.255.0.0 sem mexer no Windows. A placa da bancada real é a "Ethernet" (192.168.0.10/24).
+
+Bloqueios:
+1. Usuário fora do grupo local **"Siemens TIA Openness"** (necessário para criar o projeto por script). Comando, numa janela de PowerShell **como administrador**: `Add-LocalGroupMember -Group "Siemens TIA Openness" -Member "SFIEMS\lucas.vital"`; depois sair e entrar no Windows.
+2. PLCSIM Advanced está em modo **Softbus**; para o Modbus TCP precisa de **TCP/IP** (opção do PLCSIM, não do Windows: no painel do PLCSIM Advanced, "Online Access" → "PLCSIM Virtual Eth. Adapter"). A troca por script foi barrada pela permissão automática; o Lucas faz pelo painel ou autoriza.
+3. Ficou registrada uma instância desligada "EducaWEB_Teste" no PLCSIM Advanced (criada no teste; pode apagar).
+
+Próximos passos depois dos bloqueios: script Openness (projeto `EducaWEB_Bancada`, CPU 1511-1 PN, IP 169.254.124.10, DB `Bancada` não otimizado com `HR` Array[0..9] of Word, `MB_SERVER` porta 502, OB1 com `MOVE HR[0] → %IW0`, partida com selo, PID_Compact do nível em OB30 → `HR[5]`, temperatura com histerese), compilar, carregar no PLCSIM Advanced, testar com a ponte e a página, e escrever o tutorial no Passo a passo.
+
 ## Plano: CLP Siemens (TIA Portal) por Modbus TCP (04/12/2026)
 
 Objetivo: a bancada conversar com CLPs Siemens (S7-1200/1500) programados no TIA Portal, sem mudar a bancada 3D. Só mudam a ponte (`ponte.js`, dentro do `Comunicacao-CLP.cmd`) e a tela de configuração (`modo-ispsoft.js`).

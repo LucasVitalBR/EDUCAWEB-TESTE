@@ -1,0 +1,83 @@
+// Programa de exemplo da bancada NívelWEB com CLP Siemens (Modbus TCP).
+// Mapa de E/S usado na aba CLP do NívelWEB (todos os contatos NA: 1 = acionado):
+//   %I0.0 Emergência   %I0.1 LIGA   %I0.2 DESLIGA   %I0.3 Chave AUTO   %I0.4 Boia LSL
+//   %I0.5 Boia LSH     %I0.6 Termostato TSH   %I0.7 Falha do inversor   %I1.0 Seletora da resistência
+//   %Q0.0 Bomba (marcha do inversor)   %Q0.1 Solenoide VY-01   %Q0.2 Resistência
+//   %Q0.3 Sinaleiro    %Q0.4 Alarme
+//   "Bancada".HR[1] nível   HR[2] temperatura   HR[3] setpoint de nível   HR[4] setpoint de temperatura
+//   HR[5] referência de velocidade (saída do PID)
+
+FUNCTION_BLOCK "Comunicacao"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR
+      Servidor : MB_SERVER;
+   END_VAR
+
+BEGIN
+	// Servidor Modbus TCP na porta 502: a bancada escreve e lê os registradores do DB "Bancada"
+	// e lê as saídas %Q como coils.
+	#Servidor(DISCONNECT := FALSE,
+	          MB_HOLD_REG := "Bancada".HR,
+	          CONNECT := "Bancada".Conexao);
+
+	// Rede das entradas: o registrador 0 vira a palavra de entradas %IW0.
+	// Daqui para frente o programa usa %I0.0 ... %I1.7 como entradas normais.
+	%IW0 := "Bancada".HR[0];
+END_FUNCTION_BLOCK
+
+FUNCTION_BLOCK "Controle"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR
+      Marcha : Bool;      // bomba em marcha (selo)
+      Aquecer : Bool;     // resistência ligada (histerese)
+   END_VAR
+
+BEGIN
+	// Partida com selo: LIGA dá a partida; DESLIGA, emergência ou falha do inversor param.
+	#Marcha := (%I0.1 OR #Marcha) AND NOT %I0.2 AND NOT %I0.0 AND NOT %I0.7;
+
+	%Q0.0 := #Marcha;               // marcha do inversor
+	%Q0.1 := #Marcha;               // solenoide VY-01 abre com a bomba
+	%Q0.3 := #Marcha;               // sinaleiro: em funcionamento
+	%Q0.4 := %I0.0 OR %I0.7 OR %I0.6;   // alarme: emergência, falha do inversor ou termostato
+
+	// Temperatura: liga abaixo de (setpoint - 1 °C) e desliga ao chegar no setpoint.
+	IF WORD_TO_INT("Bancada".HR[2]) < WORD_TO_INT("Bancada".HR[4]) - 10 THEN
+	    #Aquecer := TRUE;
+	ELSIF WORD_TO_INT("Bancada".HR[2]) >= WORD_TO_INT("Bancada".HR[4]) THEN
+	    #Aquecer := FALSE;
+	END_IF;
+	%Q0.2 := #Aquecer AND %I1.0 AND NOT %I0.6 AND NOT %I0.0;
+END_FUNCTION_BLOCK
+
+DATA_BLOCK "Comunicacao_DB"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"Comunicacao"
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "Controle_DB"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"Controle"
+
+BEGIN
+
+END_DATA_BLOCK
+
+ORGANIZATION_BLOCK "Main"
+TITLE = "Main Program Sweep (Cycle)"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+
+BEGIN
+	"Comunicacao_DB"();   // 1º: comunicação e entradas (%IW0)
+	"Controle_DB"();      // 2º: partida, saídas e temperatura
+END_ORGANIZATION_BLOCK
