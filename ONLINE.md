@@ -117,7 +117,7 @@ A tela mostra os nomes como no TIA (%I0.2, %Q0.0, HR[1]): o registrador 0 é "ma
 - [ ] 5. Opcional: driver `s7` (PUT/GET).
 - [ ] 6. Aprovação do Lucas e envio ao EducaWEB (ver "Levar para o EducaWEB").
 
-**Riscos:** sem CLP Siemens ou simulador avançado não dá para testar com o TIA de verdade; Modbus TCP não tem senha (aceitável na rede da escola); o aluno precisa baixar de novo o `Comunicacao-CLP.cmd` (a página avisa quando a ponte é antiga). Na interface não aparecem nomes de fabricante (regra do projeto): "CLP na rede (Modbus TCP)", "bloco servidor Modbus TCP".
+**Riscos:** sem CLP Siemens ou simulador avançado não dá para testar com o TIA de verdade; Modbus TCP não tem senha (aceitável na rede da escola); o aluno precisa baixar de novo o `Comunicacao-CLP.cmd` (a página avisa quando a ponte é antiga). Decisão do Lucas (04/12/2026, BUILD 179): na aba CLP a lista mostra **Delta (ISPSoft)** e **Siemens (TIA Portal)** (exceção pedida por ele à regra de não citar fabricantes); as caixas "Como preparar o programa no TIA Portal" e "Mapa de E/S" ficam fixas (sem recolher). As mensagens da ponte continuam genéricas.
 
 ## Levar para o EducaWEB
 

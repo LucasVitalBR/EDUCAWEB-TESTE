@@ -42,7 +42,7 @@
   const nomeY = i => rede() ? "%Q" + (i >> 3) + "." + (i & 7) : "Y" + i.toString(8);
   const nomeD = v => rede() ? "HR[" + v + "]" : "D" + v;
   ISP.nomeX = nomeX; ISP.nomeY = nomeY;
-  const alvo = () => rede() ? "o CLP em " + (ISP.cfg.host || "?") + ":" + ISP.cfg.mport : "o software do CLP";
+  const alvo = () => rede() ? "o CLP Siemens em " + (ISP.cfg.host || "?") + ":" + ISP.cfg.mport : "o ISPSoft";
   const connBody = () => rede() ? { driver: "modbus-tcp", host: ISP.cfg.host, port: ISP.cfg.mport } : { driver: "delta", port: ISP.cfg.port };
   const PONTE_ANTIGA = "a ponte instalada neste computador é antiga e não fala com CLP na rede: clique em \"Baixar e executar a comunicação com o CLP\" para atualizá-la e conecte de novo";
 
@@ -141,27 +141,26 @@
       '<button type="button" class="' + (c.x[k].nf ? "" : "on") + '" data-ct="NA" data-k="' + k + '" title="Contato aberto (NA): X = 1 quando o dispositivo é acionado">' + sym(false) + '<b>NA</b></button>' +
       '<button type="button" class="' + (c.x[k].nf ? "on" : "") + '" data-ct="NF" data-k="' + k + '" title="Contato fechado (NF): X = 1 em repouso, vai a 0 quando acionado">' + sym(true) + '<b>NF</b></button></span>' + (c.x[k].n == null ? "" : bad("x", c.x[k].n, k)) + '</td></tr>';
     const rowY = k => `<tr><td>${LBL[k]}</td><td>${sel("y", k, c.y[k])}${c.y[k] == null ? "" : bad("y", c.y[k], k)}</td></tr>`;
-    box.innerHTML = `<div class="small">Programa ${R ? "no <b>CLP na rede</b> (Modbus TCP)" : "no <b>software do CLP</b>"} · <span style="color:${on ? (ISP.ok ? "#2EE07A" : "#E0503C") : "inherit"}">${esc(ISP.msg)}</span></div>
-      <div class="row3"><label class="small" for="ispTipo">Comunicação com o CLP</label>
-      <select id="ispTipo" ${dis} title="${on ? "Desconecte para trocar" : "Escolha onde roda o programa do CLP"}" style="color:#000;background:#fff;min-width:300px;padding:3px 4px">
-        <option value="sim"${R ? "" : " selected"}>Simulador do software do CLP (neste computador)</option>
-        <option value="rede"${R ? " selected" : ""}>CLP na rede · Modbus TCP (%I / %Q)</option></select></div>
+    box.innerHTML = `<div class="small">Programa no ${R ? "<b>Siemens (TIA Portal)</b>, por Modbus TCP" : "<b>Delta (ISPSoft)</b>, simulador neste computador"} · <span style="color:${on ? (ISP.ok ? "#2EE07A" : "#E0503C") : "inherit"}">${esc(ISP.msg)}</span></div>
+      <div class="row3"><label class="small" for="ispTipo">CLP / software</label>
+      <select id="ispTipo" ${dis} title="${on ? "Desconecte para trocar" : "Escolha onde roda o programa do CLP"}" style="color:#000;background:#fff;min-width:240px;padding:3px 4px">
+        <option value="sim"${R ? "" : " selected"}>Delta (ISPSoft)</option>
+        <option value="rede"${R ? " selected" : ""}>Siemens (TIA Portal)</option></select></div>
       <div class="row3">${R ? `<label class="small">IP do CLP <input type="text" id="ispHost" value="${esc(c.host)}" placeholder="192.168.0.1" spellcheck="false" style="${ST};width:124px" ${dis}></label>
       <label class="small">Porta <input type="number" id="ispMport" value="${c.mport}" style="${ST};width:70px" ${dis}></label>` : `<label class="small">Porta <input type="number" id="ispPort" value="${c.port}" style="${ST};width:70px" ${dis}></label>`}
-      <button class="b3 ${on ? "on" : "pri"}" id="ispBtn">${on ? "Desconectar" : R ? "Conectar ao CLP" : "Conectar ao software do CLP"}</button>
+      <button class="b3 ${on ? "on" : "pri"}" id="ispBtn">${on ? "Desconectar" : R ? "Conectar ao CLP Siemens" : "Conectar ao ISPSoft"}</button>
       <a class="b3" id="ispDl-ponte" href="Comunicacao-CLP.cmd" download="Comunicacao-CLP.cmd" style="text-decoration:none;display:inline-block" title="Baixe e execute o arquivo (dois cliques): ele instala e inicia a comunicação com o CLP, sem administrador">⬇ Baixar e executar a comunicação com o CLP</a></div>
-      ${R ? `<details id="ispPrep"${ISP.prepOpen ? " open" : ""} style="margin-top:4px"><summary class="small" style="cursor:pointer"><b>Como preparar o programa do CLP</b></summary><div class="small" style="margin-top:4px;color:var(--muted)">Bloco servidor Modbus TCP (porta 502) com os registradores num DB <b>"Bancada"</b> com <b>HR</b> = Array[0..9] of Word. <b>Rede 1 do programa principal: MOVE "Bancada".HR[0] → %IW0</b>; depois disso o programa usa as entradas %I0.0…%I1.7 normalmente. As saídas %Q0.0…%Q1.7 são lidas pela bancada; nível, temperatura e setpoints ficam em "Bancada".HR[1]…HR[9]. O computador e o CLP precisam estar na mesma rede.</div></details>` : ""}
-      <details open style="margin-top:4px"><summary class="small" style="cursor:pointer"><b>Mapa de E/S</b>: escolha o endereço de cada sinal (— = a página não usa). ${R ? "Entradas: %I0.0–%I1.7; saídas: %Q0.0–%Q1.7; valores: HR[1]–HR[9] do DB Bancada." : "Endereços em octal, como no CLP: X0–X7, X10–X17."} Em cada entrada escolha o contato ligado ao CLP: <b>NA</b> (1 quando acionado) ou <b>NF</b> (1 em repouso). Boias: acionada = boia levantada. Pode mudar com o CLP conectado.</summary>
+      ${R ? `<div class="ispbox"><div class="small"><b>Como preparar o programa no TIA Portal</b></div><div class="small" style="margin-top:4px;opacity:.8">Bloco servidor Modbus TCP (porta 502) com os registradores num DB <b>"Bancada"</b> com <b>HR</b> = Array[0..9] of Word. <b>Rede 1 do programa principal: MOVE "Bancada".HR[0] → %IW0</b>; depois disso o programa usa as entradas %I0.0…%I1.7 normalmente. As saídas %Q0.0…%Q1.7 são lidas pela bancada; nível, temperatura e setpoints ficam em "Bancada".HR[1]…HR[9]. O computador e o CLP precisam estar na mesma rede.</div></div>` : ""}
+      <div class="ispbox"><div class="small"><b>Mapa de E/S</b>: escolha o endereço de cada sinal (— = a página não usa). ${R ? "Entradas: %I0.0–%I1.7; saídas: %Q0.0–%Q1.7; valores: HR[1]–HR[9] do DB Bancada." : "Endereços em octal, como no CLP: X0–X7, X10–X17."} Em cada entrada escolha o contato ligado ao CLP: <b>NA</b> (1 quando acionado) ou <b>NF</b> (1 em repouso). Boias: acionada = boia levantada. Pode mudar com o CLP conectado.</div>
       <table class="t3">${Object.keys(DEF.x).map(rowX).join("")}${Object.keys(DEF.y).map(rowY).join("")}
       <tr><td>Setpoint de temperatura (do painel, 10 = 1 °C)</td><td>${dIn("ispDs", c.dSp, 200, 4)}</td></tr>
       <tr><td>Nível (LT-101, 0–10 kPa = 0..2000)</td><td>${dIn("ispDl", c.dLevel, 1110, 1)}</td></tr>
       <tr><td>Setpoint de nível (do painel, mesma escala do nível: 0..2000)</td><td>${dIn("ispDn", c.dSpN, 201, 3)}</td></tr>
       <tr><td>Temperatura (PT100, 10 = 1 °C)</td><td>${dIn("ispDt", c.dTemp, 1111, 2)}</td></tr>
       <tr><td>Referência de velocidade (0..4000)</td><td>${dIn("ispDr", c.dRef, 1116, 5)}</td></tr></table>
-      <button class="b3" id="ispClr">Limpar tudo</button></details>
+      <button class="b3" id="ispClr">Limpar tudo</button></div>
       ${on ? ioPanel() : ""}`;
     box.querySelectorAll("button[data-x]").forEach(b => b.onclick = () => { const n = +b.dataset.x, current = Object.prototype.hasOwnProperty.call(ISP.manualX, n) ? ISP.manualX[n] : !!(ISP.sentX && ISP.sentX[n]); ISP.manualX[n] = !current; ISP.render(); });
-    const prep = box.querySelector("#ispPrep"); if (prep) prep.ontoggle = () => { ISP.prepOpen = prep.open; };   // mantém aberta nos redesenhos
     const rel = box.querySelector("#ispRel"); if (rel) rel.onclick = () => { App3D.releaseForce(); ISP.render(); };
     box.querySelector("#ispBtn").onclick = () => on ? ISP.disconnect() : ISP.connect();
     box.querySelector("#ispClr").onclick = () => ISP.clear();
@@ -202,7 +201,7 @@
         bridge = true;   // estava conectado: a ponte está ativa (vale depois de desconectar, fora da aba CLP)
         if (ISP.ok) { set("ok", "CLP comunicando", "Comunicação ativa com " + alvo() + (rede() ? "" : " (porta " + ISP.cfg.port + ")")); if (ISP.n !== lastN) { lastN = ISP.n; lamp.classList.add("tick"); setTimeout(() => lamp.classList.remove("tick"), 120); } }
         else set("err", "CLP: erro", ISP.msg || "Falha na comunicação com " + alvo());
-      } else if (bridge === true) set("wait", "Ponte ativa · CLP desconectado", "A ponte está rodando. Clique em " + (rede() ? "Conectar ao CLP" : "Conectar ao software do CLP") + " na aba CLP.");
+      } else if (bridge === true) set("wait", "Ponte ativa · CLP desconectado", "A ponte está rodando. Clique em " + (rede() ? "Conectar ao CLP Siemens" : "Conectar ao ISPSoft") + " na aba CLP.");
       else set("off", "CLP: ponte desligada", "A ponte de comunicação não está rodando. Use o botão Baixar e executar na aba CLP.");
     };
     // só consulta a ponte enquanto a aba CLP está aberta (evita pedir permissão de rede local a quem não usa o CLP)
