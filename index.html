@@ -230,7 +230,7 @@ button.kvn{all:unset;cursor:pointer;display:block;position:relative;padding-left
 button.kvn::before{content:"";position:absolute;left:1px;top:5px;border:5px solid transparent;border-left:6px solid rgba(255,255,255,.7);transition:transform .15s;transform-origin:3px 5px}
 .kvq.open button.kvn::before{transform:rotate(90deg)}button.kvn:hover{color:#FFD3AE}
 .kvc{padding:0 0 8px}.kvc .trlg{margin:0 0 3px}.kvbig{margin-left:auto;padding:2px 7px!important;font-size:11px!important}
-.kvcw{position:relative;height:112px}.kvcw canvas{width:100%;height:100%;display:block;cursor:crosshair}
+.kvcw{position:relative;height:112px;background:rgba(0,0,0,.22);border-radius:6px}.kvcw canvas{width:100%;height:100%;display:block;cursor:crosshair}
 .kvcw.big{flex:1;min-height:0;height:auto}
 .kvn{font-weight:700;line-height:1.15}.kvn i{display:block;font-style:normal;font-weight:500;font-size:11px;opacity:.6;font-family:"IBM Plex Mono",ui-monospace,monospace}
 .spbox{display:flex;align-items:center;background:#0B141D;border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:0 6px 0 0;height:30px}
@@ -253,7 +253,7 @@ button.kvn::before{content:"";position:absolute;left:1px;top:5px;border:5px soli
 .kvst{font-size:12px;opacity:.85;margin-top:6px;line-height:1.35}.kvst .al{color:#FF8A78;font-weight:700}
 .drn3{display:flex;align-items:center;gap:8px;margin-top:8px}.drn3 b{min-width:34px}.drn3 input{flex:1;min-width:0}
 /* tendências (gráficos) ao lado do painel */
-.trend3d{display:none;position:absolute;top:12px;left:12px;right:314px;bottom:12px;z-index:4;background:rgba(20,30,42,.94);color:#fff;border-radius:12px;padding:10px 12px;flex-direction:column;gap:8px;border:1px solid rgba(255,255,255,.15)}
+.trend3d{display:none;position:absolute;top:12px;left:12px;right:314px;bottom:12px;z-index:4;background:rgba(16,24,34,.985);color:#fff;border-radius:12px;padding:10px 12px;flex-direction:column;gap:8px;border:1px solid rgba(255,255,255,.15)}
 .trend3d.on{display:flex}
 .hud-off .trend3d{right:12px}
 .trhd{display:flex;align-items:center;gap:10px}.trhd>b{flex:1;font-size:15px;color:#FFD3AE}
@@ -266,7 +266,7 @@ button.kvn::before{content:"";position:absolute;left:1px;top:5px;border:5px soli
 .trlg{display:flex;align-items:center;gap:5px;font-size:11px;color:rgba(255,255,255,.8);margin:2px 0}
 .trlg i{display:inline-block;width:16px;height:0;border-top:2px solid #F59A3C;margin-left:6px}.trlg i:first-child{margin-left:0}
 .trlg i.sp{border-top:2px dashed #9FB3C8}.trlg i.bd{height:8px;border:0;background:rgba(255,90,60,.35)}
-.trtip{display:none;position:absolute;top:4px;pointer-events:none;background:#0B141D;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:4px 7px;font-size:11px;line-height:1.35;white-space:nowrap;z-index:2}
+.trtip{display:none;position:absolute;top:4px;pointer-events:none;background:#0B141D;color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:0 4px 14px rgba(0,0,0,.45);border-radius:6px;padding:5px 8px;font-size:12px;font-weight:600;line-height:1.35;white-space:nowrap;z-index:2}
 .b3{display:inline-flex;align-items:center;justify-content:center;gap:6px}.h3dshow{align-items:center;gap:6px}.b3 .ic,.h3dshow .ic,.trhd>b .ic,.trt .ic{width:15px;height:15px;flex:none;opacity:.9}
 .b3.ico{padding:4px 6px!important}.trhd>b,.trt>b{display:inline-flex;align-items:center;gap:6px}.trt .ic{width:14px;height:14px;color:rgba(255,255,255,.75)}
 .trft{display:flex;justify-content:flex-end;margin-top:4px}.trft .b3{padding:3px 10px;font-size:12px}
@@ -950,7 +950,7 @@ const pt = (() => {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("max")) { box.classList.remove("max"); document.body.style.overflow = ""; label(); if (typeof closeWiring === "function") closeWiring(); } });
 })();
 let load3dP = null;
-const BUILD = "20261204-172"; // muda a cada versão para o navegador não usar arquivos antigos do cache
+const BUILD = "20261204-173"; // muda a cada versão para o navegador não usar arquivos antigos do cache
 // Reportar erro: mesmo formulário dos outros simuladores, já com o programa e a versão preenchidos
 (() => { const a = document.getElementById("btnReport"); if (a) a.href = "https://docs.google.com/forms/d/e/1FAIpQLScvwhxR_dPJLsjz-sLVfchfGrIAKXNVmgeXWEyI-qpZTwqw0g/viewform?usp=pp_url&entry.1089698257=" + encodeURIComponent("NívelWEB (bancada de nível)") + "&entry.1902876557=" + encodeURIComponent("Beta " + BUILD); })();
 function load3dAll() { if (!load3dP) load3dP = loadScript("vendor/three-bundle.js").then(() => loadScript("app-clp.js?v=" + BUILD)).then(() => loadScript("modo-direto.js?v=" + BUILD)).then(() => loadScript("modo-ispsoft.js?v=" + BUILD)).then(() => loadScript("vendor/cfw500-img.js?v=" + BUILD)).then(() => loadScript("app-drives.js?v=" + BUILD)).then(() => loadScript("app-3d.js?v=" + BUILD)).then(() => loadScript("painel-clp.js?v=" + BUILD)); return load3dP; }

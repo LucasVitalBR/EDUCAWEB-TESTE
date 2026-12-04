@@ -1848,20 +1848,27 @@
     B: { nome: "Bomba", col: "#5FD08A", r: [0, 100], un: "%", pv: "rot", need: "ln", d: 0 },
     Q: { nome: "Vazão", col: "#C39BF2", r: [0, 30], un: "L/min", pv: "q", need: "ln", d: 1 }
   };
+  const SPCOL = "#F2F5F8";   // setpoint: tracejado claro em todos os gráficos (antes tinha a mesma cor da grandeza e se confundia com o valor atual)
   TR.sel = {};
   S.kvOpen = S.kvOpen || {};   // grandezas abertas no painel
-  function trendSample(dt) {
-    TR.acc += dt; if (TR.acc < 0.5) return; TR.acc = 0;
+  // valores do processo agora (o que o gráfico registra)
+  function trendVals() {
     const L = S.lvl, P = S.proc, ln = ready("ln"), tq = ready("tq") && !!window.__ttWired;
-    const v = {
+    return {
       spN: ln ? L.spN : null, pvN: ln ? ltInfo(L.L).cm / LVL_CM * 100 : null,
       spT: tq ? P.sp : null, pvT: tq ? Tm(P) : null, heat: tq ? (P.heat ? 1 : 0) : null,
       rot: ln ? pumpPct() : null, q: ln ? (L.Q || 0) : null
     };
+  }
+  function trendSample(dt) {
+    // desenho ~20 quadros/s só enquanto algum gráfico está aberto: o eixo do tempo anda suave (antes redesenhava 1 vez/s e só ficava fluido com o mouse em cima)
+    TR.drawAcc += dt; if (TR.drawAcc >= 0.05) { TR.drawAcc = 0; if (document.querySelector("canvas.trcv")) drawTrends(); }
+    // registro: uma amostra a cada 0,5 s (15 min guardados)
+    TR.acc += dt; if (TR.acc < 0.5) return; TR.acc = 0;
+    const v = trendVals();
     TR.t.push(performance.now() / 1000);
     for (const k in v) (TR.s[k] || (TR.s[k] = [])).push(v[k]);
     if (TR.t.length > TR.max) { TR.t.shift(); for (const k in TR.s) TR.s[k].shift(); }
-    TR.drawAcc += 0.5; if (TR.drawAcc >= 1) { TR.drawAcc = 0; drawTrends(); }
   }
   const winBtns = () => [[60, "1 min"], [300, "5 min"], [900, "15 min"]].map(([s, t]) => `<button class="b3 ${TR.win === s ? "on" : ""}" data-win="${s}">${t}</button>`).join("");
   // legenda com caixas de marcar: setpoint/atual da própria grandeza + outras grandezas para cruzar no mesmo gráfico
@@ -1869,7 +1876,7 @@
   const legend = k => {
     const g = TRG[k], s = trSel(k), ck = (id, on, sw, txt, tit) => `<label class="ck" title="${tit || ""}"><input type="checkbox" data-ck="${k}:${id}" ${on ? "checked" : ""}>${sw}${txt}</label>`;
     let h = "";
-    if (g.sp) h += ck("sp", s.sp, `<i class="sp" style="border-color:${TRQ[k].col}"></i>`, "Setpoint");
+    if (g.sp) h += ck("sp", s.sp, `<i class="sp" style="border-color:${SPCOL}"></i>`, "Setpoint");
     h += ck("pv", s.pv, `<i style="border-color:${TRQ[k].col}"></i>`, "Atual");
     if (g.band) h += ck("band", s.band, `<i class="bd"></i>`, g.bandTxt);
     for (const q in TRQ) if (q !== k && ready(TRQ[q].need)) h += ck(q, !!s[q], `<i style="border-color:${TRQ[q].col}"></i>`, TRQ[q].nome, TRQ[q].un === g.un ? "" : `Na escala deste gráfico: ${fmt(TRQ[q].r[0], 0)} a ${fmt(TRQ[q].r[1], 0)} ${TRQ[q].un} ocupa a altura toda. O valor real aparece ao passar o mouse.`);
@@ -1915,12 +1922,13 @@
     const cs = document.querySelectorAll("canvas.trcv"); if (!cs.length) return;
     const now = performance.now() / 1000, t0 = now - TR.win;
     let i0 = 0; while (i0 < TR.t.length && TR.t[i0] < t0) i0++;
-    cs.forEach(c => drawChart(c, TRG[c.dataset.g], now, t0, i0));
+    const live = trendVals();   // valor de agora: a linha vai até o "agora" sem esperar a próxima amostra
+    cs.forEach(c => drawChart(c, TRG[c.dataset.g], now, t0, i0, live));
     const bv = document.querySelector("#trend3d .trv");
     if (bv && TRG[TR.big]) { const g = TRG[TR.big], pv = TR.s[g.pv] || [], sp = g.sp ? TR.s[g.sp] || [] : null, last = pv[pv.length - 1];
       bv.textContent = last == null ? "" : (sp && sp[sp.length - 1] != null ? "Setpoint " + fmt(sp[sp.length - 1], 0) + " · " : "") + "Atual " + fmt(last, g.d) + " " + g.un; }
   }
-  function drawChart(c, g, now, t0, i0) {
+  function drawChart(c, g, now, t0, i0, live) {
     const W = c.clientWidth, H = c.clientHeight; if (!W || !H || !g) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1), big = !!c.closest(".big");
     if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
@@ -1934,33 +1942,34 @@
     const X = t => pl + (t - t0) / TR.win * w, Y = v => pt + h - (v - g.y[0]) / (y1 - g.y[0]) * h;
     x.font = fs + "px 'IBM Plex Sans', system-ui, sans-serif"; x.textBaseline = "middle"; x.textAlign = "right";
     const ny = big ? 4 : 2;
-    for (let k = 0; k <= ny; k++) { const v = g.y[0] + (y1 - g.y[0]) * k / ny, yy = Y(v); x.strokeStyle = "rgba(255,255,255,.08)"; x.lineWidth = 1; x.beginPath(); x.moveTo(pl, yy); x.lineTo(pl + w, yy); x.stroke(); x.fillStyle = "rgba(255,255,255,.55)"; x.fillText(fmt(v, 0), pl - 4, yy); }
+    for (let k = 0; k <= ny; k++) { const v = g.y[0] + (y1 - g.y[0]) * k / ny, yy = Y(v); x.strokeStyle = "rgba(255,255,255,.13)"; x.lineWidth = 1; x.beginPath(); x.moveTo(pl, yy); x.lineTo(pl + w, yy); x.stroke(); x.fillStyle = "rgba(255,255,255,.78)"; x.fillText(fmt(v, 0), pl - 4, yy); }
     x.textAlign = "center"; x.textBaseline = "top";
     const step = big ? (TR.win <= 60 ? 15 : TR.win <= 300 ? 60 : 180) : TR.win / 2;
-    for (let s = 0; s <= TR.win; s += step) { const xx = pl + w - s / TR.win * w; x.textAlign = s === 0 ? "right" : s === TR.win ? "left" : "center"; x.fillStyle = "rgba(255,255,255,.55)"; x.fillText(s === 0 ? "agora" : "-" + (s >= 60 ? fmt(s / 60, s % 60 ? 1 : 0) + " min" : s + " s"), xx, pt + h + 3); }
+    for (let s = 0; s <= TR.win; s += step) { const xx = pl + w - s / TR.win * w; x.textAlign = s === 0 ? "right" : s === TR.win ? "left" : "center"; x.fillStyle = "rgba(255,255,255,.78)"; x.fillText(s === 0 ? "agora" : "-" + (s >= 60 ? fmt(s / 60, s % 60 ? 1 : 0) + " min" : s + " s"), xx, pt + h + 3); }
     if (!ok) { x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "rgba(255,255,255,.6)"; x.fillText(g.need === "tq" ? "Ligue o TT-104 ao CLP para medir" : "Monte o tanque e a tubulação", pl + w / 2, pt + h / 2); return; }
     const k = c.dataset.g, sel = trSel(k), col = TRQ[k].col;
     // outras grandezas marcadas: mesma unidade = valor direto; unidade diferente = posição dentro da faixa do instrumento
     const extra = Object.keys(TRQ).filter(q => q !== k && sel[q] && ready(TRQ[q].need)).map(q => {
       const Q = TRQ[q], raw = TR.s[Q.pv] || [], same = Q.un === g.un;
-      return { q, Q, raw, val: raw.map(v => v == null ? null : same ? v : g.y[0] + (v - Q.r[0]) / (Q.r[1] - Q.r[0]) * (y1 - g.y[0])) };
+      const map = v => v == null ? null : same ? v : g.y[0] + (v - Q.r[0]) / (Q.r[1] - Q.r[0]) * (y1 - g.y[0]);
+      return { q, Q, raw, val: raw.map(map), now: live ? map(live[Q.pv]) : null };
     });
     if (g.band && sel.band) { const bd = TR.s[g.band] || []; x.fillStyle = "rgba(255,90,60,.22)"; for (let i = Math.max(i0, 1); i < TR.t.length; i++) if (bd[i]) { const a = X(TR.t[i - 1]), b = X(TR.t[i]); x.fillRect(a, pt, b - a + 0.5, h); } }
-    const line = (arr, col, dash) => { x.strokeStyle = col; x.lineWidth = 2; x.setLineDash(dash || []); x.lineJoin = "round"; x.beginPath(); let pen = false; for (let i = i0; i < TR.t.length; i++) { const v = arr[i]; if (v == null) { pen = false; continue; } const px = X(TR.t[i]), py = Y(v); if (pen) x.lineTo(px, py); else { x.moveTo(px, py); pen = true; } } x.stroke(); x.setLineDash([]); };
-    for (const e of extra) { x.globalAlpha = 0.9; line(e.val, e.Q.col); x.globalAlpha = 1; }
-    if (sp && sel.sp) line(sp, col, [6, 4]);
-    if (sel.pv) line(pv, col);
+    const line = (arr, col, dash, vNow) => { x.strokeStyle = col; x.lineWidth = big ? 2.6 : 2; x.setLineDash(dash || []); x.lineJoin = "round"; x.beginPath(); let pen = false; for (let i = i0; i < TR.t.length; i++) { const v = arr[i]; if (v == null) { pen = false; continue; } const px = X(TR.t[i]), py = Y(v); if (pen) x.lineTo(px, py); else { x.moveTo(px, py); pen = true; } } if (pen && vNow != null) x.lineTo(X(now), Y(vNow)); x.stroke(); x.setLineDash([]); };
+    for (const e of extra) { x.globalAlpha = 0.9; line(e.val, e.Q.col, null, e.now); x.globalAlpha = 1; }
+    if (sp && sel.sp) line(sp, SPCOL, [7, 5], live ? live[g.sp] : null);
+    if (sel.pv) line(pv, col, null, live ? live[g.pv] : null);
     // cursor do mouse: linha vertical e valores daquele instante
     const tip = c.parentNode.querySelector(".trtip");
     if (TR.hx && TR.hx.c === c && TR.hx.x >= pl && TR.hx.x <= pl + w && TR.t.length) {
       const tt = t0 + (TR.hx.x - pl) / w * TR.win; let j = i0, best = 1e9; for (let i = i0; i < TR.t.length; i++) { const d = Math.abs(TR.t[i] - tt); if (d < best) { best = d; j = i; } }
       if (best < 2) {
-        const px = X(TR.t[j]); x.strokeStyle = "rgba(255,255,255,.45)"; x.lineWidth = 1; x.beginPath(); x.moveTo(px, pt); x.lineTo(px, pt + h); x.stroke();
+        const px = X(TR.t[j]); x.strokeStyle = "rgba(255,255,255,.6)"; x.lineWidth = 1; x.beginPath(); x.moveTo(px, pt); x.lineTo(px, pt + h); x.stroke();
         const dot = (v, cc) => { if (v == null) return; x.fillStyle = cc; x.strokeStyle = "#141E2A"; x.lineWidth = 2; x.beginPath(); x.arc(px, Y(v), 4.5, 0, 7); x.fill(); x.stroke(); };
         for (const e of extra) dot(e.val[j], e.Q.col);
         if (sel.pv) dot(pv[j], col);
         const ago = Math.round(now - TR.t[j]), sw = cc => `<i style="background:${cc}"></i>`;
-        tip.innerHTML = `<b>${ago < 1 ? "agora" : "há " + ago + " s"}</b>${sp && sel.sp && sp[j] != null ? `<span>${sw(col)}Setpoint ${fmt(sp[j], 0)} ${g.un}</span>` : ""}${sel.pv ? `<span>${sw(col)}${TRQ[k].nome} ${pv[j] == null ? "–" : fmt(pv[j], g.d) + " " + g.un}</span>` : ""}`
+        tip.innerHTML = `<b>${ago < 1 ? "agora" : "há " + ago + " s"}</b>${sp && sel.sp && sp[j] != null ? `<span>${sw(SPCOL)}Setpoint ${fmt(sp[j], 0)} ${g.un}</span>` : ""}${sel.pv ? `<span>${sw(col)}${TRQ[k].nome} ${pv[j] == null ? "–" : fmt(pv[j], g.d) + " " + g.un}</span>` : ""}`
           + extra.map(e => `<span>${sw(e.Q.col)}${e.Q.nome} ${e.raw[j] == null ? "–" : fmt(e.raw[j], e.Q.d) + " " + e.Q.un}</span>`).join("");
         tip.style.display = "block"; tip.style.left = Math.max(0, Math.min(px + 10, W - 150)) + "px";
       } else tip.style.display = "none";
