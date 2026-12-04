@@ -142,14 +142,15 @@
       '<button type="button" class="' + (c.x[k].nf ? "on" : "") + '" data-ct="NF" data-k="' + k + '" title="Contato fechado (NF): X = 1 em repouso, vai a 0 quando acionado">' + sym(true) + '<b>NF</b></button></span>' + (c.x[k].n == null ? "" : bad("x", c.x[k].n, k)) + '</td></tr>';
     const rowY = k => `<tr><td>${LBL[k]}</td><td>${sel("y", k, c.y[k])}${c.y[k] == null ? "" : bad("y", c.y[k], k)}</td></tr>`;
     box.innerHTML = `<div class="small">Programa ${R ? "no <b>CLP na rede</b> (Modbus TCP)" : "no <b>software do CLP</b>"} · <span style="color:${on ? (ISP.ok ? "#2EE07A" : "#E0503C") : "inherit"}">${esc(ISP.msg)}</span></div>
-      <div class="row3" role="group" aria-label="Tipo de CLP"><span class="small">Tipo de CLP</span>
-      <button type="button" class="b3 ${R ? "" : "on"}" data-tipo="sim" ${dis} title="O programa roda no simulador do software do CLP, neste computador">Simulador no computador</button>
-      <button type="button" class="b3 ${R ? "on" : ""}" data-tipo="rede" ${dis} title="O programa roda num CLP de verdade (ou simulador com rede), ligado por Modbus TCP">CLP na rede (Modbus TCP)</button></div>
+      <div class="row3"><label class="small" for="ispTipo">Comunicação com o CLP</label>
+      <select id="ispTipo" ${dis} title="${on ? "Desconecte para trocar" : "Escolha onde roda o programa do CLP"}" style="color:#000;background:#fff;min-width:300px;padding:3px 4px">
+        <option value="sim"${R ? "" : " selected"}>Simulador do software do CLP (neste computador)</option>
+        <option value="rede"${R ? " selected" : ""}>CLP na rede · Modbus TCP (%I / %Q)</option></select></div>
       <div class="row3">${R ? `<label class="small">IP do CLP <input type="text" id="ispHost" value="${esc(c.host)}" placeholder="192.168.0.1" spellcheck="false" style="${ST};width:124px" ${dis}></label>
       <label class="small">Porta <input type="number" id="ispMport" value="${c.mport}" style="${ST};width:70px" ${dis}></label>` : `<label class="small">Porta <input type="number" id="ispPort" value="${c.port}" style="${ST};width:70px" ${dis}></label>`}
       <button class="b3 ${on ? "on" : "pri"}" id="ispBtn">${on ? "Desconectar" : R ? "Conectar ao CLP" : "Conectar ao software do CLP"}</button>
       <a class="b3" id="ispDl-ponte" href="Comunicacao-CLP.cmd" download="Comunicacao-CLP.cmd" style="text-decoration:none;display:inline-block" title="Baixe e execute o arquivo (dois cliques): ele instala e inicia a comunicação com o CLP, sem administrador">⬇ Baixar e executar a comunicação com o CLP</a></div>
-      ${R ? `<div class="small" style="margin-top:4px;color:var(--muted)">No programa do CLP: bloco servidor Modbus TCP (porta 502) com os registradores num DB <b>"Bancada"</b> com <b>HR</b> = Array[0..9] of Word. <b>Rede 1 do programa principal: MOVE "Bancada".HR[0] → %IW0</b>; depois disso o programa usa as entradas %I0.0…%I1.7 normalmente. As saídas %Q0.0…%Q1.7 são lidas pela bancada; nível, temperatura e setpoints ficam em "Bancada".HR[1]…HR[9]. O computador e o CLP precisam estar na mesma rede.</div>` : ""}
+      ${R ? `<details id="ispPrep"${ISP.prepOpen ? " open" : ""} style="margin-top:4px"><summary class="small" style="cursor:pointer"><b>Como preparar o programa do CLP</b></summary><div class="small" style="margin-top:4px;color:var(--muted)">Bloco servidor Modbus TCP (porta 502) com os registradores num DB <b>"Bancada"</b> com <b>HR</b> = Array[0..9] of Word. <b>Rede 1 do programa principal: MOVE "Bancada".HR[0] → %IW0</b>; depois disso o programa usa as entradas %I0.0…%I1.7 normalmente. As saídas %Q0.0…%Q1.7 são lidas pela bancada; nível, temperatura e setpoints ficam em "Bancada".HR[1]…HR[9]. O computador e o CLP precisam estar na mesma rede.</div></details>` : ""}
       <details open style="margin-top:4px"><summary class="small" style="cursor:pointer"><b>Mapa de E/S</b>: escolha o endereço de cada sinal (— = a página não usa). ${R ? "Entradas: %I0.0–%I1.7; saídas: %Q0.0–%Q1.7; valores: HR[1]–HR[9] do DB Bancada." : "Endereços em octal, como no CLP: X0–X7, X10–X17."} Em cada entrada escolha o contato ligado ao CLP: <b>NA</b> (1 quando acionado) ou <b>NF</b> (1 em repouso). Boias: acionada = boia levantada. Pode mudar com o CLP conectado.</summary>
       <table class="t3">${Object.keys(DEF.x).map(rowX).join("")}${Object.keys(DEF.y).map(rowY).join("")}
       <tr><td>Setpoint de temperatura (do painel, 10 = 1 °C)</td><td>${dIn("ispDs", c.dSp, 200, 4)}</td></tr>
@@ -160,13 +161,14 @@
       <button class="b3" id="ispClr">Limpar tudo</button></details>
       ${on ? ioPanel() : ""}`;
     box.querySelectorAll("button[data-x]").forEach(b => b.onclick = () => { const n = +b.dataset.x, current = Object.prototype.hasOwnProperty.call(ISP.manualX, n) ? ISP.manualX[n] : !!(ISP.sentX && ISP.sentX[n]); ISP.manualX[n] = !current; ISP.render(); });
+    const prep = box.querySelector("#ispPrep"); if (prep) prep.ontoggle = () => { ISP.prepOpen = prep.open; };   // mantém aberta nos redesenhos
     const rel = box.querySelector("#ispRel"); if (rel) rel.onclick = () => { App3D.releaseForce(); ISP.render(); };
     box.querySelector("#ispBtn").onclick = () => on ? ISP.disconnect() : ISP.connect();
     box.querySelector("#ispClr").onclick = () => ISP.clear();
     box.querySelectorAll("select[data-k]").forEach(i => i.onchange = e => { const v = e.target.value === "" ? null : +e.target.value; if (i.dataset.g === "x") c.x[i.dataset.k].n = v; else c.y[i.dataset.k] = v; save(); ISP.render(); });
     box.querySelectorAll("button[data-ct]").forEach(b => b.onclick = () => { c.x[b.dataset.k].nf = b.dataset.ct === "NF"; save(); ISP.render(); });
     if (!on) {
-      box.querySelectorAll("button[data-tipo]").forEach(b => b.onclick = () => { if (c.tipo === b.dataset.tipo) return; c.tipo = b.dataset.tipo; ISP.msg = "Desconectado."; save(); ISP.render(); });
+      box.querySelector("#ispTipo").onchange = e => { c.tipo = e.target.value === "rede" ? "rede" : "sim"; ISP.msg = "Desconectado."; save(); ISP.render(); };
       const ip = box.querySelector("#ispPort"); if (ip) ip.onchange = e => { c.port = +e.target.value || DEF.port; save(); };
       const ih = box.querySelector("#ispHost"); if (ih) ih.oninput = ih.onchange = e => { c.host = e.target.value.trim().slice(0, 253); save(); };
       const im = box.querySelector("#ispMport"); if (im) im.onchange = e => { const v = Math.floor(+e.target.value); c.mport = v > 0 && v < 65536 ? v : 502; save(); };
