@@ -536,7 +536,8 @@ body:not([data-view="bancada3d"]) .help-pop-wrap{display:none!important}
 .sala-sem select,.clpcard select[data-atr]{background:#fff;color:var(--ink);border-radius:6px;padding:3px 6px}
 .sala-espera{margin:16px 0;padding:22px;text-align:center;border:1px dashed rgba(255,255,255,.25);border-radius:12px;font-size:16px}
 .sala-gnome{display:flex;align-items:center;gap:10px;font:800 clamp(26px,3.4vw,36px)/1.1 "Bricolage Grotesque","IBM Plex Sans",sans-serif;color:#FFD3AE}
-.sala-gnome .ic{width:30px!important;height:30px!important}@media (max-width:720px){.sala-chip span{display:none}.sala-chip{padding:6px}}@media (max-width:1000px){.clppage{grid-template-columns:1fr}}
+.sala-gnome .ic{width:30px!important;height:30px!important}.sala-diag{margin-top:14px;max-width:980px;font-size:12.5px;color:var(--muted)}.sala-diag summary{cursor:pointer;font-weight:600}.sala-diag ol{margin:6px 0 0;padding:8px 12px 8px 28px;background:#fff;border:1px solid var(--line);border-radius:8px;max-height:220px;overflow:auto;font-family:"IBM Plex Mono",ui-monospace,monospace}.sala-diag li{margin:2px 0}
+@media (max-width:720px){.sala-chip span{display:none}.sala-chip{padding:6px}}@media (max-width:1000px){.clppage{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -915,7 +916,7 @@ const pt = (() => {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("max")) { box.classList.remove("max"); document.body.style.overflow = ""; label(); if (typeof closeWiring === "function") closeWiring(); } });
 })();
 let load3dP = null;
-const BUILD = "20261203-160"; // muda a cada versão para o navegador não usar arquivos antigos do cache
+const BUILD = "20261203-161"; // muda a cada versão para o navegador não usar arquivos antigos do cache
 // Reportar erro: mesmo formulário dos outros simuladores, já com o programa e a versão preenchidos
 (() => { const a = document.getElementById("btnReport"); if (a) a.href = "https://docs.google.com/forms/d/e/1FAIpQLScvwhxR_dPJLsjz-sLVfchfGrIAKXNVmgeXWEyI-qpZTwqw0g/viewform?usp=pp_url&entry.1089698257=" + encodeURIComponent("NívelWEB (bancada de nível)") + "&entry.1902876557=" + encodeURIComponent("Beta " + BUILD); })();
 function load3dAll() { if (!load3dP) load3dP = loadScript("vendor/three-bundle.js").then(() => loadScript("app-clp.js?v=" + BUILD)).then(() => loadScript("modo-direto.js?v=" + BUILD)).then(() => loadScript("modo-ispsoft.js?v=" + BUILD)).then(() => loadScript("vendor/cfw500-img.js?v=" + BUILD)).then(() => loadScript("app-drives.js?v=" + BUILD)).then(() => loadScript("app-3d.js?v=" + BUILD)).then(() => loadScript("painel-clp.js?v=" + BUILD)); return load3dP; }

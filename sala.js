@@ -44,7 +44,7 @@
     lastIn: null, inAt: 0, canal: null        // grupo: últimas entradas vindas do telão
   };
   const MALHAS = { nivel: "nível", temp: "temperatura" };
-  const FRESCO = 1500;                        // sem dados há mais de 1,5 s = ligação caiu (saídas desligadas por segurança)
+  const FRESCO = 3000;                        // sem dados há mais de 3 s = ligação caiu (saídas desligadas por segurança)
 
   /* ---------- transporte local (BroadcastChannel): abas do mesmo navegador ---------- */
   function txLocal(code, me, h) {
@@ -68,27 +68,32 @@
 
   /* ---------- transporte Supabase Realtime (WebSocket, protocolo Phoenix) ---------- */
   function txSupabase(code, me, h) {
-    const topic = "realtime:nivelweb-sala-" + code;
+    const topic = "realtime:nivelweb-sala-" + code, curto = code.length > 8 ? "canal do grupo" : "sala";
     const url = CFG.url.replace(/^http/, "ws").replace(/\/$/, "") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(CFG.key) + "&vsn=1.0.0";
-    let ws = null, ref = 0, joinRef = null, joined = false, st = null, hb = null, retry = 0, closed = false, tRetry = null;
+    let ws = null, ref = 0, joinRef = null, joined = false, st = null, hb = null, retry = 0, closed = false, tRetry = null, tRejoin = null;
     const pres = {};            // chave → metas
-    const emitPres = () => { const list = []; for (const k in pres) { const m = pres[k][pres[k].length - 1]; if (m) list.push(m); } h.presence(list); };
+    // o servidor pode ter mais de um estado do mesmo computador (conexão refeita): vale sempre o mais recente (t)
+    const emitPres = () => { const list = []; for (const k in pres) { let m = null; for (const x of pres[k]) if (!m || (x.t || 0) >= (m.t || 0)) m = x; if (m) list.push(m); } h.presence(list); };
     const put = (event, payload, tp) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ topic: tp || topic, event, payload, ref: String(++ref), join_ref: tp ? undefined : joinRef })); };
+    const tok = () => { const t = SALA.token(); return /^eyJ/.test(t) ? t : undefined; };   // só manda token quando é JWT (login do professor)
+    function join() {
+      if (!ws || ws.readyState !== 1 || closed) return;
+      joinRef = String(++ref);
+      ws.send(JSON.stringify({ topic, event: "phx_join", ref: joinRef, join_ref: joinRef,
+        payload: { config: { broadcast: { self: false, ack: false }, presence: { key: me }, postgres_changes: [] }, access_token: tok() } }));
+    }
+    // o canal caiu mas a conexão continua: entra de novo (antes ficava parado para sempre)
+    const rejoin = motivo => { joined = false; if (closed || tRejoin) return; diag(`${curto}: ${motivo}, entrando de novo`); tRejoin = setTimeout(() => { tRejoin = null; join(); }, 1000); };
     function open() {
       h.status("conectando");
       ws = new WebSocket(url);
-      ws.onopen = () => {
-        retry = 0; joinRef = String(++ref);
-        ws.send(JSON.stringify({ topic, event: "phx_join", ref: joinRef, join_ref: joinRef,
-          payload: { config: { broadcast: { self: false, ack: false }, presence: { key: me }, postgres_changes: [] }, access_token: /^eyJ/.test(SALA.token()) ? SALA.token() : undefined } }));   // só manda token quando é JWT (login do professor ou chave antiga)
-        hb = setInterval(() => put("heartbeat", {}, "phoenix"), 25000);
-      };
+      ws.onopen = () => { retry = 0; join(); clearInterval(hb); hb = setInterval(() => put("heartbeat", {}, "phoenix"), 25000); };
       ws.onmessage = e => {
         let m; try { m = JSON.parse(e.data); } catch (er) { return; }
         if (m.topic !== topic) return;
         if (m.event === "phx_reply" && m.ref === joinRef) {
-          if (m.payload && m.payload.status === "ok") { joined = true; h.status("on"); if (st) put("presence", { type: "presence", event: "track", payload: st }); }
-          else { h.status("erro", "O servidor recusou a entrada na sala."); }
+          if (m.payload && m.payload.status === "ok") { const era = joined; joined = true; h.status("on"); if (!era) diag(`${curto}: conectado ao servidor`); if (st) put("presence", { type: "presence", event: "track", payload: st }); }
+          else { const r = m.payload && m.payload.response; diag(`${curto}: servidor recusou a entrada (${esc(JSON.stringify(r || m.payload)).slice(0, 120)})`); h.status("erro", "O servidor recusou a entrada na sala."); rejoin("recusado"); }
         } else if (m.event === "presence_state") {
           for (const k in pres) delete pres[k];
           for (const k in m.payload) pres[k] = m.payload[k].metas || [];
@@ -99,11 +104,13 @@
           for (const k in j) pres[k] = (pres[k] || []).concat(j[k].metas || []);
           emitPres();
         } else if (m.event === "broadcast" && m.payload) h.msg(m.payload.event, m.payload.payload);
-        else if (m.event === "phx_error" || m.event === "phx_close") { joined = false; }
+        else if (m.event === "system" && m.payload && m.payload.status && m.payload.status !== "ok") diag(`${curto}: aviso do servidor: ${esc(String(m.payload.message || m.payload.status)).slice(0, 120)}`);
+        else if (m.event === "phx_error" || m.event === "phx_close") rejoin(m.event === "phx_error" ? "erro no canal" : "canal fechado pelo servidor");
       };
-      ws.onclose = () => {
+      ws.onclose = e => {
         clearInterval(hb); joined = false;
         if (closed) return;
+        diag(`${curto}: conexão caiu (código ${e.code}${e.reason ? ", " + esc(e.reason).slice(0, 80) : ""}), reconectando`);
         h.status("conectando");
         retry++; tRetry = setTimeout(open, Math.min(10000, 1000 * retry));
       };
@@ -113,10 +120,14 @@
     return {
       track(s) { st = s; if (joined) put("presence", { type: "presence", event: "track", payload: s }); },
       send(ev, p) { if (joined) put("broadcast", { type: "broadcast", event: ev, payload: p }); },
-      close() { closed = true; clearTimeout(tRetry); clearInterval(hb); try { if (joined) put("phx_leave", {}); ws && ws.close(); } catch (e) { } }
+      close() { closed = true; clearTimeout(tRetry); clearTimeout(tRejoin); clearInterval(hb); try { if (joined) put("phx_leave", {}); ws && ws.close(); } catch (e) { } }
     };
   }
 
+  /* ---------- registro da conexão (aparece no fim da aba Sala, para diagnóstico) ---------- */
+  SALA.log = [];
+  function diag(t) { const d = new Date(); SALA.log.push({ h: d.toLocaleTimeString("pt-BR"), t }); if (SALA.log.length > 40) SALA.log.shift(); if (typeof renderSoon === "function") renderSoon(); }
+  SALA.diag = diag;
   /* ---------- login do professor (Supabase Auth: e-mail e senha) ----------
      As contas de professor são criadas no painel do Supabase (Authentication → Users). Sem servidor configurado = modo local, sem login. */
   const AKEY = "nivel-prof-sessao";
@@ -166,8 +177,8 @@
     } catch (e) { }
   }
   const meuEstado = () => SALA.role === "prof"
-    ? { id: SALA.id, role: "prof", entrouTs: SALA.entrouTs, link: { nivel: SALA.link.nivel, temp: SALA.link.temp }, turma: SALA.turma.map(t => ({ nome: t.nome, pc: t.pc || null })) }
-    : { id: SALA.id, role: "grupo", pronto: SALA.pronto, prontoTs: SALA.prontoTs, entrouTs: SALA.entrouTs, clp: clpInfo() };
+    ? { t: Date.now(), id: SALA.id, role: "prof", entrouTs: SALA.entrouTs, link: { nivel: SALA.link.nivel, temp: SALA.link.temp }, turma: SALA.turma.map(t => ({ nome: t.nome, pc: t.pc || null })) }
+    : { t: Date.now(), id: SALA.id, role: "grupo", pronto: SALA.pronto, prontoTs: SALA.prontoTs, entrouTs: SALA.entrouTs, clp: clpInfo() };
   const nomePc = id => { const t = SALA.turma.find(x => x.pc === id); return t ? t.nome : "computador sem grupo"; };
   SALA.nomePc = nomePc;
   // redesenho da aba limitado a ~3 por segundo (as leituras ao vivo chegam várias vezes por segundo)
@@ -301,7 +312,7 @@
   const novoTx = (sufixo, h) => (online ? txSupabase : txLocal)(SALA.code + "-" + sufixo, SALA.id, Object.assign({ status() { }, presence() { } }, h));
   function clpInfo() {
     const I = window.ISP, P = window.PLC, est = window.App3D && App3D.estado ? App3D.estado() : {};
-    return { on: !!(I && I.active), ok: !!(I && I.active && I.ok), y: P ? [0, 1, 2, 3, 4].map(i => P.io.Y[i] ? 1 : 0).join("") : "00000", ref: P ? Math.round((P.io.D[1116] || 0) / 40) : 0, ln: !!est.ln, tq: !!est.tq };
+    return { on: !!(I && I.active), ok: !!(I && I.active && I.ok), msg: I && I.msg ? String(I.msg).replace(/<[^>]+>/g, "").slice(0, 90) : "", y: P ? [0, 1, 2, 3, 4].map(i => P.io.Y[i] ? 1 : 0).join("") : "00000", ref: P ? Math.round((P.io.D[1116] || 0) / 40) : 0, ln: !!est.ln, tq: !!est.tq };
   }
   function minhasMalhas() { return SALA.role === "grupo" ? Object.keys(MALHAS).filter(m => SALA.profLink && SALA.profLink[m] === SALA.id) : []; }
   SALA.minhasMalhas = minhasMalhas;
@@ -335,6 +346,7 @@
     if (SALA.role !== "prof" || !(m in MALHAS)) return "";
     const est = window.App3D && App3D.estado ? App3D.estado() : null;
     if (gid && est && !(m === "nivel" ? est.ln : est.tq)) return "Monte a bancada antes (ela monta sozinha ao abrir a aba Bancada 3D).";
+    if ((SALA.link[m] || null) !== (gid || null)) diag(gid ? `malha de ${MALHAS[m]}: ${esc(nomePc(gid))} passa a comandar` : `malha de ${MALHAS[m]}: volta para a bancada local`);
     SALA.link[m] = gid || null;
     const usados = new Set(Object.values(SALA.link).filter(Boolean));
     for (const [g, c] of canais) if (!usados.has(g)) { c.close(); canais.delete(g); delete SALA.outs[g]; }
@@ -383,10 +395,27 @@
     return m;
   }
 
+  // relógio da sala num Worker: o navegador não congela este relógio quando a janela fica escondida atrás do software do CLP
+  // (o setInterval da página cai para 1 vez por segundo ou menos, e a animação da bancada para de vez)
+  function relogio(fn, ms) {
+    try { const w = new Worker(URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: "text/javascript" }))); w.onmessage = fn; return; } catch (e) { }
+    setInterval(fn, ms);
+  }
+  // a animação da bancada parou (janela escondida/minimizada): o grupo continua trocando dados com o software do CLP por aqui
+  let ultRaf = performance.now(), ultTick = performance.now(), avisouFundo = false;
+  (function raf() { ultRaf = performance.now(); requestAnimationFrame(raf); })();
+  relogio(() => {
+    const now = performance.now(), dt = Math.min(0.5, (now - ultTick) / 1000); ultTick = now;
+    const parado = now - ultRaf > 400;
+    if (parado && SALA.role === "grupo" && window.App3D && App3D._tick) { App3D._tick(dt); if (!avisouFundo) { avisouFundo = true; diag("janela em segundo plano: a troca com o CLP continua"); } }
+    else if (!parado && avisouFundo) { avisouFundo = false; diag("janela visível de novo"); }
+  }, 100);
+
   // ciclo da sala (5 por segundo): envia entradas/saídas, vigia as ligações e atualiza o estado do CLP do grupo
-  let tPres = 0, ultClp = "", eraFresco = {};
-  setInterval(() => {
+  let tPres = 0, ultClp = "", eraFresco = {}, ultIsp = "";
+  relogio(() => {
     if (!SALA.role || !SALA.tx) return;
+    { const I = window.ISP, e = I ? (I.active ? (I.ok ? "comunicando" : "sem comunicação") : "desconectado") + (I.msg ? " · " + String(I.msg).replace(/<[^>]+>/g, "").slice(0, 80) : "") : ""; if (SALA.role === "grupo" && e !== ultIsp) { ultIsp = e; diag("CLP deste computador: " + esc(e)); } }
     const now = Date.now();
     if (SALA.role === "grupo") {
       const ci = JSON.stringify(clpInfo());
@@ -399,8 +428,8 @@
       for (const m in SALA.link) {
         const g = SALA.link[m]; if (!g) { delete eraFresco[m]; continue; }
         const f = fresco(g), o = SALA.outs[g];
-        if (eraFresco[m] === true && !f) { toast(`${icon("signal")}Sem sinal do <b>${esc(nomePc(g))}</b>: ${m === "nivel" ? "bomba" : "resistência"} desligada por segurança`, "bad"); }
-        if (eraFresco[m] === false && f) { toast(`${icon("check")}<b>${esc(nomePc(g))}</b> comandando a malha de ${MALHAS[m]}`); }
+        if (eraFresco[m] === true && !f) { diag(`malha de ${MALHAS[m]}: sem dados do ${esc(nomePc(g))} há mais de ${FRESCO / 1000} s (${o ? (o.ok ? "mensagens pararam" : "CLP do grupo sem comunicação") : "nada recebido"})`); toast(`${icon("signal")}Sem sinal do <b>${esc(nomePc(g))}</b>: ${m === "nivel" ? "bomba" : "resistência"} desligada por segurança`, "bad"); }
+        if (eraFresco[m] === false && f) { diag(`malha de ${MALHAS[m]}: recebendo do ${esc(nomePc(g))}`); toast(`${icon("check")}<b>${esc(nomePc(g))}</b> comandando a malha de ${MALHAS[m]}`); }
         eraFresco[m] = f; if (o === null && eraFresco[m] === undefined) eraFresco[m] = false;
       }
       if (SALA.link.nivel || SALA.link.temp) renderSoon();
@@ -412,8 +441,8 @@
   const leds = (y, ref) => `<span class="sala-leds">${[["Bomba", 0], ["VY", 1], ["Resist.", 4]].map(([t, i]) => `<i class="${y && y[i] ? "on" : ""}" title="${t}: ${y && y[i] ? "ligada" : "desligada"}">${t}</i>`).join("")}<em title="Referência de velocidade (D1116)">${ref | 0} %</em></span>`;
   function clpCel(g) {
     const c = g.clp || {};
-    if (!c.on) return `<span class="sala-tag">CLP desconectado</span><div class="sala-sub">ainda não conectou ao software do CLP</div>`;
-    if (!c.ok) return `<span class="sala-tag bad">Sem comunicação</span><div class="sala-sub">confira o simulador no software do CLP</div>`;
+    if (!c.on) return `<span class="sala-tag">CLP desconectado</span><div class="sala-sub">${esc(c.msg && c.msg !== "Desconectado." ? c.msg : "ainda não conectou ao software do CLP")}</div>`;
+    if (!c.ok) return `<span class="sala-tag bad">Sem comunicação</span><div class="sala-sub">${esc(c.msg || "confira o simulador no software do CLP")}</div>`;
     const ehLink = SALA.link.nivel === g.id || SALA.link.temp === g.id, o = SALA.outs[g.id], vivo = ehLink && fresco(g.id);
     const y = vivo ? o.Y.map(v => v ? 1 : 0) : (c.y || "").split("").map(Number), ref = vivo ? Math.round(o.d / 40) : c.ref;
     return `<span class="sala-tag ok">${icon("signal")}Comunicando</span>${leds(y, ref)}`;
@@ -534,11 +563,13 @@
       h += t === "aluno" ? telaAluno() : t === "login" && !SALA.auth ? telaLogin() : (t === "login" || t === "criar") && SALA.auth ? telaCriar() : telaInicio();
     } else h += SALA.role === "prof" ? telaProf() : telaGrupo();
     h += modoNota();
+    if (SALA.role && SALA.log.length) h += `<details class="sala-diag" ${SALA.diagOpen ? "open" : ""}><summary>Registro da conexão (${SALA.log.length})</summary><ol>${SALA.log.slice().reverse().map(l => `<li><b>${l.h}</b> ${l.t}</li>`).join("")}</ol></details>`;
     if (segura || (box._h === h && box.firstChild)) { chip(); return; }
     if (box.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) { chip(); return; }   // não apaga o que está sendo digitado
     box._h = h; box.innerHTML = h;
     const g = id => box.querySelector(id), on = (id, f) => { const e = g(id); if (e) e.onclick = f; }, err = t => { const e = g("#salaErr"); if (e) e.textContent = t || ""; };
     const tela = t => { SALA.tela = t; SALA.aviso = ""; render(); const i = box.querySelector("input"); if (i) i.focus(); };
+    { const d = g(".sala-diag"); if (d) d.ontoggle = () => { SALA.diagOpen = d.open; }; }
     on("#salaVouEntrar", () => tela("aluno"));
     on("#salaSouProf", () => tela(SALA.auth ? "criar" : "login"));
     on("#salaVoltar", () => tela("inicio"));
