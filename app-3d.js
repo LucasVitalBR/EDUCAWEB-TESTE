@@ -1964,6 +1964,8 @@
     } else if (tip) tip.style.display = "none";
   }
 
+  // sala de aula: nome do grupo que comanda a malha na bancada do telão
+  const salaNm = m => { const SL = window.SALA; if (!SL || SL.role !== "prof" || !SL.link[m]) return ""; return "CLP do " + SL.nomePc(SL.link[m]) + " (sala)"; };
   function renderHud() {
     const h = $("#h3d");
     let html = `<div class="hudtop"><b>Painel do processo</b><span><button class="b3" id="hudTrend" title="Abrir os gráficos de tendência (setpoint e valor atual)">${icon("chart")}Gráficos</button><button class="b3 ico" id="hudHide" title="Ocultar o painel" aria-label="Ocultar o painel">${icon("x")}</button></span></div>`;
@@ -1997,8 +1999,8 @@
     if (tq || ln) {
       const wired = !!window.__ttWired, isp = !!(window.ISP && ISP.active);
       html += `<div class="sec3"><details id="detBox" ${S.detOpen ? "open" : ""}><summary class="hh" style="cursor:pointer">Detalhes (sinais e registros)</summary>`;
-      if (ln) html += `<div class="small" style="margin-top:6px">Nível: <b>${isp ? "programa no software do CLP" : clp0 ? "CLP em RUN" : "simulação sem programa"}</b></div><table class="t3" id="t4"></table>`;
-      if (tq) html += `<div class="small" style="margin-top:8px">Temperatura: ${wired ? "TT-104 ligado ao CLP ✔" : "TT-104 sem ligação (o CLP lê 0 mA)"} · comando <b>${clp0 ? "CLP (Y4)" : "local (TIC-104)"}</b></div><table class="t3" id="t3"></table>`;
+      if (ln) html += `<div class="small" style="margin-top:6px">Nível: <b>${salaNm("nivel") || (isp ? "programa no software do CLP" : clp0 ? "CLP em RUN" : "simulação sem programa")}</b></div><table class="t3" id="t4"></table>`;
+      if (tq) html += `<div class="small" style="margin-top:8px">Temperatura: ${wired ? "TT-104 ligado ao CLP ✔" : "TT-104 sem ligação (o CLP lê 0 mA)"} · comando <b>${salaNm("temp") || (clp0 ? "CLP (Y4)" : "local (TIC-104)")}</b></div><table class="t3" id="t3"></table>`;
       html += `</details></div>`;
     }
     html += `<div class="sec3"><details id="profBox" ${S.profOpen ? "open" : ""}><summary class="hh" style="cursor:pointer">Professor (erros injetados)</summary>
@@ -2071,7 +2073,10 @@
     io.D[201] = lvlSpCounts();                                                     // SP de nível (painel), mesma escala do D1110
     io.D[222] = Math.round(L.av * RAO / 100);
   }
-  function plcCycle(dt) { if (!window.PLC) return; plcInputs(); const AD = window.DRV && window.DRV.active(); PLCo().io.X[7] = !!(AD && AD.faulted); if (window.ISP && ISP.active) { ISP.cycle(dt, PLCo().io); return; } PLCo().scan(dt); }
+  function plcCycle(dt) { if (!window.PLC) return; plcInputs(); const AD = window.DRV && window.DRV.active(); PLCo().io.X[7] = !!(AD && AD.faulted);
+    const SL = window.SALA; if (SL && SL.remoto && SL.remoto(dt, PLCo().io)) return;   // professor: as saídas vêm dos CLPs dos grupos (sala de aula)
+    if (SL && SL.entradas) SL.entradas(PLCo().io);                                     // grupo ligado ao telão: as entradas do CLP vêm da bancada do professor
+    if (window.ISP && ISP.active) { ISP.cycle(dt, PLCo().io); return; } PLCo().scan(dt); }
   // inversor (CFW500): roda em tempo real (as rampas valem em segundos de verdade).
   // Só o inversor selecionado (modo CLP + inversor) recebe o comando (Y0 → borne 02 / LI1 / DI1) e a referência (D1116 → AI) e gira o motor.
   function stepDrive(dt) {
@@ -2202,6 +2207,7 @@
   }
   function stepProc(dt) {
     const P = S.proc;
+    if (S.espelho && S.espelho.T != null) P.T = S.espelho.T;   // grupo ligado ao telão: a temperatura acompanha a bancada do professor
     const wired = !!window.__ttWired;
     const PL = window.PLC, clp = !!(PL && PL.run);
     let ctrl = false;
@@ -2325,6 +2331,7 @@
   function releaseForce() { S.force.LSL = S.force.LSH = S.force.TSH = null; }
   function stepLevel(dt) {
     const L = S.lvl, PL = PLCo();
+    if (S.espelho && S.espelho.L != null) L.L = S.espelho.L;   // grupo ligado ao telão: o nível acompanha a bancada do professor
     let pumpCmd, vyCmd;
     if (PL.run) {
       pumpCmd = PL.io.Y[0]; vyCmd = PL.io.Y[1]; L.trip = false; L.pump = false;
@@ -3072,6 +3079,8 @@
     start(wrap) { if (!started) { started = true; init(wrap); } else { resize(); renderHud(); renderClp(); } },
     _state: S,
     refreshHud() { if (S.renderer) renderHud(); },
+    espelho(v) { S.espelho = v || null; },
+    estado() { return { ln: ready("ln"), tq: ready("tq"), wired: !!window.__ttWired, L: S.lvl ? S.lvl.L : 0, T: S.proc ? S.proc.T : 25, Q: S.lvl ? S.lvl.Q || 0 : 0, rot: pumpPct(), heat: !!(S.proc && S.proc.heat) }; },
     renderClpTab,
     _anim(dt) { stepAnims(dt); return A; },
     _clamp() { clampCam(); return S.cam.position.toArray().map(v => +v.toFixed(2)); },
