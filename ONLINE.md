@@ -93,6 +93,8 @@ Bloqueios:
 2. ~~PLCSIM Advanced em Softbus~~ **resolvido** (autorizado pelo Lucas): modo `TCPIPSingleAdapter`. O PLCSIM tem licença (o CLP virtual liga). `tia/plcsim-ligar.ps1` liga o CLP virtual "EducaWEB_Bancada" em 169.254.124.10 e o mantém ligado (responde ao ping); criar `tia/plcsim-run.txt` pede RUN e `tia/plcsim-parar.txt` desliga.
 3. Prontos e ainda não executados: `tia/fontes/` (DB `Bancada`, FBs `Comunicacao` e `Controle`, OB1, OB `PID_Ciclico` com PID_Compact) e `tia/criar-projeto.ps1` (Openness: projeto, CPU, IP, PID_Compact, importa as fontes, compila e carrega no PLCSIM). O Openness confirmou o bloqueio 1: "Owner 'SFIEMS\lucas.vital' ... is not member of the windows group 'Siemens TIA Openness'".
 
+**Andamento (04/12, 18:24):** grupo liberado (UAC), rodando via `runas` (senha a cada vez). `criar-projeto.ps1` já cria o projeto, CPU 1511-1 PN **V2.9** (única no catálogo), IP, segurança sem senha (Full access, dados confidenciais sem senha), PID_Compact **V2.4** e gera os blocos das 3 fontes; **compila com 0 erros**. Falta: o carregamento no PLCSIM dá "Connect to module PLC_Bancada failed" (o CLP virtual responde ao ping em 169.254.124.10). Depois de sair e entrar no Windows, rodar direto daqui, sem runas.
+
 Próximos passos depois dos bloqueios: script Openness (projeto `EducaWEB_Bancada`, CPU 1511-1 PN, IP 169.254.124.10, DB `Bancada` não otimizado com `HR` Array[0..9] of Word, `MB_SERVER` porta 502, OB1 com `MOVE HR[0] → %IW0`, partida com selo, PID_Compact do nível em OB30 → `HR[5]`, temperatura com histerese), compilar, carregar no PLCSIM Advanced, testar com a ponte e a página, e escrever o tutorial no Passo a passo.
 
 ## Plano: CLP Siemens (TIA Portal) por Modbus TCP (04/12/2026)
