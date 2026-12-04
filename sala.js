@@ -214,13 +214,13 @@
           }
           for (const p of SALA.peers.values()) { const a = prev.get(p.id); if (p.role === "grupo" && p.pronto && a && !a.pronto) toast(`${icon("check")}<b>${esc(nomePc(p.id))}</b> está pronto`); }
           // computador que comandava uma malha saiu da sala: a malha volta para a bancada local
-          for (const m in SALA.link) { const g = SALA.link[m]; if (g && !SALA.peers.has(g) && prev.has(g)) { toast(`${icon("x")}<b>${esc(nomePc(g))}</b> saiu: a malha de ${MALHAS[m]} parou`, "bad"); SALA.setLink(m, null); } }
+          // (o computador some da lista por um instante quando atualiza o estado no servidor: só conta como saída depois de 8 s sumido, no ciclo da sala)
+          for (const m in SALA.link) { const g = SALA.link[m]; if (!g) continue; if (SALA.peers.has(g)) delete sumiu[g]; else if (!sumiu[g]) sumiu[g] = Date.now(); }
           if (distribuir()) publicar();
         } else if (SALA.role === "grupo") {
           const pf = [...SALA.peers.values()].find(p => p.role === "prof"), antes = minhasMalhas().join(), nomeAntes = SALA.nome;
-          SALA.profLink = pf && pf.link ? pf.link : { nivel: null, temp: null };
-          const t = pf && pf.turma ? pf.turma.find(x => x.pc === SALA.id) : null;
-          SALA.nome = t ? t.nome : "";
+          // o professor some da lista por um instante quando atualiza o estado: mantém o último estado dele (some de vez só depois de 8 s, no ciclo da sala)
+          if (pf) { SALA.profVisto = Date.now(); SALA.profLink = pf.link || { nivel: null, temp: null }; const t = pf.turma ? pf.turma.find(x => x.pc === SALA.id) : null; SALA.nome = t ? t.nome : ""; }
           if (SALA.nome && SALA.nome !== nomeAntes) toast(`${icon("users")}Este computador está no <b>${esc(SALA.nome)}</b>`);
           const agora = minhasMalhas();
           if (agora.join() !== antes) { syncCanalGrupo(); if (agora.length) toast(`${icon("screen")}O programa do grupo agora comanda a malha de <b>${agora.map(m => MALHAS[m]).join(" e ")}</b> no telão`); else if (antes) toast(`${icon("out")}O professor desligou o grupo da bancada do telão`); }
@@ -309,6 +309,7 @@
      Professor → grupo ("in", 5 por segundo): entradas da malha (boias, nível, temperatura, setpoints, botões) e o estado do processo.
      Grupo → professor ("out", 5 por segundo): saídas que o CLP do grupo calculou (Y0–Y4 e D1116). */
   const canais = new Map();                   // professor: id do grupo → canal
+  const sumiu = {};                           // professor: id do grupo ligado → quando sumiu da lista
   const novoTx = (sufixo, h) => (online ? txSupabase : txLocal)(SALA.code + "-" + sufixo, SALA.id, Object.assign({ status() { }, presence() { } }, h));
   function clpInfo() {
     const I = window.ISP, P = window.PLC, est = window.App3D && App3D.estado ? App3D.estado() : {};
@@ -352,7 +353,7 @@
     for (const [g, c] of canais) if (!usados.has(g)) { c.close(); canais.delete(g); delete SALA.outs[g]; }
     for (const g of usados) if (!canais.has(g)) {
       SALA.outs[g] = null;
-      canais.set(g, novoTx(g, { msg(ev, p) { if (ev === "out" && p) { const rtt = p.ts ? Date.now() - p.ts : null; SALA.outs[g] = { Y: p.Y || [], d: p.d | 0, ok: !!p.ok, at: Date.now(), rtt: rtt != null && rtt >= 0 && rtt < 10000 ? rtt : null }; } } }));
+      canais.set(g, novoTx(g, { msg(ev, p) { if (ev === "out" && p) { const rtt = p.ts ? Date.now() - p.ts : null; SALA.outs[g] = { Y: p.Y || [], d: p.d | 0, ok: !!p.ok, ref: !!p.ref, drv: typeof p.drv === "string" ? p.drv : null, dr: p.dr && typeof p.dr === "object" ? { on: !!p.dr.on, pct: +p.dr.pct || 0 } : null, at: Date.now(), rtt: rtt != null && rtt >= 0 && rtt < 10000 ? rtt : null }; } } }));
     }
     if (!usados.size) liberarBancada();
     SALA.tx && SALA.tx.track(meuEstado());
@@ -361,21 +362,24 @@
   };
 
   // professor: a bancada do telão passa a ser comandada pelos CLPs dos grupos
-  let tomada = null;
+  let tomada = null, drenoCopiado = null;
   function tomarBancada() {
     if (tomada) return; const P = window.PLC; if (!P) return;
     if (window.ISP && ISP.active) ISP.disconnect();
     if (window.MD && MD.demo) { const bd = document.getElementById("b3demo"); if (bd) bd.click(); else MD.toggleDemo(); }
-    tomada = { aoUsed: P.aoUsed };
+    tomada = { aoUsed: P.aoUsed, drv: window.DRV ? DRV.sel : null };
     P.aoUsed = () => true; P.run = true; P.firstScan = false; P.io.Y.fill(false); P.io.D[1116] = 0;
     if (window.App3D && App3D.refreshHud) App3D.refreshHud();
   }
   function liberarBancada() {
     if (!tomada) return; const P = window.PLC;
     if (P) { P.aoUsed = tomada.aoUsed; P.run = false; P.io.Y.fill(false); P.io.D[1116] = 0; }
+    if (window.DRV && tomada.drv && DRV.sel !== tomada.drv && DRV.list && (DRV.list[tomada.drv] || tomada.drv === "direta")) { DRV.setSel(tomada.drv); diag("partida da bomba do telão voltou ao que era"); }
     tomada = null;
     if (window.App3D && App3D.refreshHud) App3D.refreshHud();
   }
+  // professor: a referência de velocidade (D1116) vem do CLP do grupo que comanda o nível e ele tem o D1116 no mapa (0 = velocidade mínima, sem o atalho de 100 %)
+  SALA.refRemota = () => { if (SALA.role !== "prof" || !SALA.link.nivel) return false; const o = SALA.outs[SALA.link.nivel]; return !!(o && o.ref); };
   const fresco = g => { const o = g && SALA.outs[g]; return !!(o && o.ok && Date.now() - o.at < FRESCO); };
   SALA.fresco = fresco;
   // professor: chamado pela simulação a cada passo; true = as saídas já vieram dos grupos (não roda o CLP local)
@@ -385,6 +389,10 @@
     const gn = SALA.link.nivel, gt = SALA.link.temp, on = fresco(gn), ot = fresco(gt), N = on ? SALA.outs[gn] : null, Tt = ot ? SALA.outs[gt] : null;
     io.Y[0] = !!(N && N.Y[0]); io.Y[1] = !!(N && N.Y[1]); io.Y[2] = !!(N && N.Y[2]); io.Y[3] = !!(N && N.Y[3]);
     io.D[1116] = N ? N.d : 0;
+    if (N && N.dr && gn && drenoCopiado !== gn && window.App3D && App3D.setDrain) { drenoCopiado = gn; App3D.setDrain(N.dr.on, N.dr.pct); diag(`dreno do telão igual ao do ${esc(nomePc(gn))}: ${N.dr.on ? "aberto " + N.dr.pct + " %" : "fechado"}`); }
+    if (!gn) drenoCopiado = null;
+    // a bomba do telão usa a mesma partida do computador do grupo (inversor ou direta): com partida direta o PID vira liga/desliga
+    if (N && N.drv && window.DRV && DRV.sel !== N.drv && (N.drv === "direta" || (DRV.list && DRV.list[N.drv]))) { DRV.setSel(N.drv); diag(`partida da bomba do telão igual à do ${esc(nomePc(gn))}: ${esc(DRV.names ? DRV.names[N.drv] || N.drv : N.drv)}`); }
     io.Y[4] = !!(Tt && Tt.Y[4]);
     return true;
   };
@@ -420,11 +428,14 @@
     if (SALA.role === "grupo") {
       const ci = JSON.stringify(clpInfo());
       if (ci !== ultClp && now - tPres > 1000) { ultClp = ci; tPres = now; SALA.tx.track(meuEstado()); }
+      if (SALA.profVisto && now - SALA.profVisto > 8000 && !SALA.profOnline() && (SALA.profLink.nivel || SALA.profLink.temp)) { SALA.profLink = { nivel: null, temp: null }; diag("professor sumiu da sala há 8 s: ligação com o telão desfeita"); }
       syncCanalGrupo();
-      if (SALA.canal) { const P = window.PLC, I = window.ISP; SALA.canal.send("out", { ts: SALA.lastIn ? SALA.lastIn.ts : 0, Y: [0, 1, 2, 3, 4].map(i => !!(P && P.io.Y[i])), d: P ? P.io.D[1116] | 0 : 0, ok: !!(I && I.active && I.ok) }); }
+      if (window.App3D && App3D.estado) { const e = App3D.estado(); SALA.drenoLocal = { on: e.drain, pct: e.drainPct }; }   // o dreno do grupo não é espelhado: é o que ele usou para testar o programa
+      if (SALA.canal) { const P = window.PLC, I = window.ISP; SALA.canal.send("out", { ts: SALA.lastIn ? SALA.lastIn.ts : 0, Y: [0, 1, 2, 3, 4].map(i => !!(P && P.io.Y[i])), d: P ? P.io.D[1116] | 0 : 0, ok: !!(I && I.active && I.ok), ref: !!(I && I.cfg && I.cfg.dRef != null), drv: window.DRV ? DRV.sel : "direta", dr: SALA.drenoLocal || null }); }
       if (SALA.canal) renderSoon();
     } else if (SALA.role === "prof" && window.PLC) {
       for (const [g, c] of canais) c.send("in", entradasPara(g));
+      for (const m in SALA.link) { const g = SALA.link[m]; if (g && sumiu[g] && !SALA.peers.has(g) && now - sumiu[g] > 8000) { delete sumiu[g]; diag(`${esc(nomePc(g))} saiu da sala: malha de ${MALHAS[m]} parada`); toast(`${icon("x")}<b>${esc(nomePc(g))}</b> saiu: a malha de ${MALHAS[m]} parou`, "bad"); SALA.setLink(m, null); } }
       for (const m in SALA.link) {
         const g = SALA.link[m]; if (!g) { delete eraFresco[m]; continue; }
         const f = fresco(g), o = SALA.outs[g];

@@ -2084,7 +2084,7 @@
     const PL = PLCo(), clp = !!(PL && PL.run);
     const cmd = !S.ui.emerg && (clp ? !!PL.io.Y[0] : !!L.pump);                                   // Y0 (ou botão local) fecha a entrada de partida
     let ai = clp ? (PL.aoUsed() ? clamp((PL.io.D[1116] || 0) / RAO, 0, 1) : clamp(L.fvCmd / 100, 0, 1)) : null;   // AO CH0 do CLP (D1116) → entrada 4–20 mA
-    const refDoAluno = !!(window.ISP && ISP.active && ISP.cfg.dRef != null);   // o programa do aluno manda a referência (D1116): 0 = frequência mínima do CFW500 (3 Hz, ~5 %), sem forçar 100 %
+    const refDoAluno = !!(window.ISP && ISP.active && ISP.cfg.dRef != null) || !!(window.SALA && SALA.refRemota && SALA.refRemota());   // sala de aula: a referência vem do CLP do grupo (mesma regra do computador dele)   // o programa do aluno manda a referência (D1116): 0 = frequência mínima do CFW500 (3 Hz, ~5 %), sem forçar 100 %
     if (clp && ai != null && !refDoAluno && !((PL.io.D[1116] || 0) > 0)) ai = 1;   // parâmetros automáticos: se o programa não manda velocidade (D1116 = 0), o inversor vai a 100 % (60 Hz) para encher o tanque
     const sel = DV.sel;
     S.vfdT = (S.vfdT || 0) + dt; const pt = S.vfdT > 0.15; if (pt) S.vfdT = 0;
@@ -3080,7 +3080,7 @@
     _state: S,
     refreshHud() { if (S.renderer) renderHud(); },
     espelho(v) { S.espelho = v || null; },
-    estado() { return { ln: ready("ln"), tq: ready("tq"), wired: !!window.__ttWired, L: S.lvl ? S.lvl.L : 0, T: S.proc ? S.proc.T : 25, Q: S.lvl ? S.lvl.Q || 0 : 0, rot: pumpPct(), heat: !!(S.proc && S.proc.heat) }; },
+    estado() { return { ln: ready("ln"), tq: ready("tq"), wired: !!window.__ttWired, L: S.lvl ? S.lvl.L : 0, T: S.proc ? S.proc.T : 25, Q: S.lvl ? S.lvl.Q || 0 : 0, rot: pumpPct(), heat: !!(S.proc && S.proc.heat), drain: !!(S.lvl && S.lvl.drain), drainPct: S.lvl ? S.lvl.drainPct : 0 }; },
     renderClpTab,
     _anim(dt) { stepAnims(dt); return A; },
     _clamp() { clampCam(); return S.cam.position.toArray().map(v => +v.toFixed(2)); },
@@ -3088,7 +3088,7 @@
     setLvlSp(v) { S.lvl.spN = clamp(Math.round(+v || 0), 0, 100); const i = $("#b4sp"); if (i) { i.value = S.lvl.spN; i.oninput && i.oninput({ target: i }); } updateReadings(); },
     pumpPct: () => pumpPct(),
     _fuse(on) { const F = S.fuse; if (!F) return false; F.on = !!on; F.merged.forEach(m => m.visible = on); F.origs.forEach(o => o.visible = !on); if (on) S.fuseQuality(); return true; },
-    setDrain(v) { S.lvl.drain = !!v; renderHud(); },
+    setDrain(v, pct) { S.lvl.drain = !!v; if (pct != null) S.lvl.drainPct = clamp(Math.round(+pct || 0), 0, 100); renderHud(); },
     setFv(v) { S.lvl.fvCmd = clamp(+v || 0, 0, 100); updateReadings(); },
     ready: () => ready("ln"),
     autoInstall() { for (const p of PARTS) if (p.slot && !S.installed[p.tag]) { S.sel = p.tag; install(p, p.slot); const a = S.parts[p.tag].userData.anim; a.t = 1; S.parts[p.tag].position.copy(a.to); } },
