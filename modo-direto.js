@@ -64,17 +64,14 @@
 </svg>`;
   }
 
-  const hud = () => { if (window.App3D && App3D.refreshHud) App3D.refreshHud(); };
+  // aba CLP: só informa o modo de comando (a simulação sem programa liga e desliga na aba Bancada 3D) e mostra o circuito quando ela está ligada
   // aba CLP: escolha do modo e esquema do circuito de comando
   MD.render = function (box, quiet) {
     if (!box) return; MD._box = box;
     const a = active();
-    box.innerHTML = `<div class="small">Modo de comando: <b>${a ? "Simulação sem programa (partida direta + K1)" : (window.PLC && window.PLC.run ? "Programa no software do CLP (inversor)" : "Parada: conecte o software do CLP ou ligue Simular sem programa")}</b></div>
-      <div class="row3"><button class="b3 ${a ? "pri" : ""}" id="mdDir" title="Liga/desliga a simulação sem programa no CLP">Simular sem programa</button><button class="b3 ${a ? "" : "pri"}" id="mdClp">Software do CLP + inversor</button></div>
-      ${a ? `<div id="mdSvg">${svg()}</div><div class="small" id="mdMsg">${MD.msg}</div>` : ""}`;
-    const g = id => box.querySelector(id);
-    g("#mdDir").onclick = () => { const b = document.getElementById("b3demo"); if (b) b.click(); };
-    g("#mdClp").onclick = () => { if (window.DRV && window.DRV.sel === "direta") window.DRV.setSel("cfw500"); if (window.ISP && !window.ISP.active) window.ISP.connect(); };
+    // a escolha do modo saiu daqui: o padrão é o software do CLP + inversor; a simulação sem programa só liga pelo botão da aba Bancada 3D
+    box.innerHTML = a ? `<div class="small">Modo de comando: <b>Simulação sem programa (partida direta + K1)</b>, ligada na aba Bancada 3D. Para voltar ao software do CLP, clique em <b>Parar demonstração</b> lá.</div><div id="mdSvg">${svg()}</div><div class="small" id="mdMsg">${MD.msg}</div>`
+      : `<div class="small">Modo de comando: <b>programa no software do CLP + inversor</b>. ${window.ISP && window.ISP.active ? "" : "Conecte ao software do CLP abaixo."}</div>`;
   };
   // painel 3D: atalhos LIGA / DESLIGA / AUTO do comando direto (só no modo sem programa)
   MD.renderCtl = function (box) {
@@ -97,10 +94,11 @@
   MD.toggleDemo = function () {
     if (!MD.demo) {
       if (window.ISP && window.ISP.active) window.ISP.disconnect();
+      MD._drvPrev = window.DRV ? window.DRV.sel : null;
       if (window.DRV && window.DRV.sel !== "direta") window.DRV.setSel("direta");
       if (window.PLC && window.PLC.run) window.PLC.setRun(false);
       MD._autoPrev = MD.auto; MD._init = true; MD._stop = false; MD.demo = true; MD.auto = true;
-    } else { MD.demo = false; MD._stop = true; MD.auto = MD._autoPrev; }
+    } else { MD.demo = false; MD._stop = true; MD.auto = MD._autoPrev; if (window.DRV && MD._drvPrev && MD._drvPrev !== "direta" && window.DRV.sel !== MD._drvPrev) window.DRV.setSel(MD._drvPrev); }
     if (window.App3D && App3D.refreshHud) App3D.refreshHud();
     return MD.demo;
   };

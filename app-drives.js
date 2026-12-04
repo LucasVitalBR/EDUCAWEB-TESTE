@@ -6,10 +6,10 @@
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
   /* ================= partida da bomba (hub) ================= */
-  const KSEL = "nivel-partida-bomba";
+  const KSEL = "nivel-partida-bomba-v2";   // v2: o padrão passou a ser o inversor (software do CLP + inversor)
   const NAMES = { direta: "Direta (K1)", cfw500: "CF-500" };
-  let sel = "direta";
-  try { const v = localStorage.getItem(KSEL); sel = NAMES[v] ? v : "direta"; } catch (e) { }
+  let sel = "cfw500";
+  try { const v = localStorage.getItem(KSEL); sel = NAMES[v] ? v : "cfw500"; } catch (e) { }
   const subs = [];
   const DRV = {
     get sel() { return sel; }, names: NAMES, list: {},
