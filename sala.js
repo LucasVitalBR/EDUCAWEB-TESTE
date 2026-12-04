@@ -373,10 +373,10 @@
       const A = window.App3D, nb = (mm.includes("nivel") && d.nivel) || {}, tp = mm.includes("temp") && d.temp;
       if (A && A.painel) {
         // (o dreno não volta ao que era: fica igual ao do telão, senão a volta contaria como mudança do grupo e mexeria no dreno de lá)
-        if (!antesTeste) { const p = A.plant(); antesTeste = { emerg: !!A.ui.emerg, selRes: !!A.ui.selRes, spN: p.spN, sp: p.sp }; }
+        if (!antesTeste) { const p = A.plant(); antesTeste = { emerg: !!A.ui.emerg, selRes: !!A.ui.selRes, spN: p.spN, sp: p.sp, ltZero: A.ltZero ? A.ltZero() : 0, ttZero: A.ttZero ? A.ttZero() : 0 }; }
         const v = { emerg: !!d.emerg, liga: !!nb.b2, desl: !!nb.b3 };
-        if (tp) { v.selRes = !!tp.sel; if (tp.sp) v.sp = tp.sp; }
-        if (mm.includes("nivel")) { if (d.dr) { v.drain = !!d.dr.on; v.drainPct = d.dr.pct; } if (nb.spN != null) v.spN = nb.spN; }
+        if (tp) { v.selRes = !!tp.sel; if (tp.sp) v.sp = tp.sp; if (tp.tz != null) v.ttZero = tp.tz; }
+        if (mm.includes("nivel")) { if (d.dr) { v.drain = !!d.dr.on; v.drainPct = d.dr.pct; } if (nb.spN != null) v.spN = nb.spN; if (nb.lz != null) v.ltZero = nb.lz; }
         A.painel(v);
       }
       if (window.ISP) {
@@ -456,8 +456,8 @@
   function entradasPara(g) {
     const P = window.PLC, est = window.App3D && App3D.estado ? App3D.estado() : {}, ui = (window.App3D && App3D.ui) || {}, io = P.io, pl = window.App3D && App3D.plant ? App3D.plant() : {};
     const m = { ts: Date.now(), emerg: !!ui.emerg, teste: vendoBancada(), dr: { on: !!est.drain, pct: est.drainPct | 0 } };
-    if (SALA.link.nivel === g) m.nivel = { x0: !!io.X[0], x1: !!io.X[1], x7: !!io.X[7], d1110: io.D[1110] | 0, d201: io.D[201] | 0, b2: !!io.btn.X2, b3: !!io.btn.X3, b4: !!io.btn.X4, L: Math.round((est.L || 0) * 100) / 100, spN: pl.spN | 0 };
-    if (SALA.link.temp === g) m.temp = { x5: !!io.X[5], d1111: io.D[1111] | 0, d200: io.D[200] | 0, sel: !!ui.selRes, T: Math.round((est.T || 0) * 100) / 100, sp: pl.sp | 0 };
+    if (SALA.link.nivel === g) m.nivel = { x0: !!io.X[0], x1: !!io.X[1], x7: !!io.X[7], d1110: io.D[1110] | 0, d201: io.D[201] | 0, b2: !!io.btn.X2, b3: !!io.btn.X3, b4: !!io.btn.X4, L: Math.round((est.L || 0) * 100) / 100, spN: pl.spN | 0, lz: window.App3D && App3D.ltZero ? App3D.ltZero() : 0 };
+    if (SALA.link.temp === g) m.temp = { x5: !!io.X[5], d1111: io.D[1111] | 0, d200: io.D[200] | 0, sel: !!ui.selRes, T: Math.round((est.T || 0) * 100) / 100, sp: pl.sp | 0, tz: window.App3D && App3D.ttZero ? App3D.ttZero() : 0 };
     return m;
   }
 

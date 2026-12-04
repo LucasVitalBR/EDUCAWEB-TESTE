@@ -3105,6 +3105,9 @@
       if (v.drain != null && S.lvl && (S.lvl.drain !== !!v.drain || (v.drainPct != null && S.lvl.drainPct !== +v.drainPct))) { S.lvl.drain = !!v.drain; if (v.drainPct != null) S.lvl.drainPct = clamp(Math.round(+v.drainPct || 0), 0, 100); hud = true; }
       if (v.spN != null && S.lvl && S.lvl.spN !== +v.spN) { S.lvl.spN = clamp(Math.round(+v.spN || 0), 0, 100); hud = true; }
       if (v.sp != null && S.proc && S.proc.sp !== +v.sp) { S.proc.sp = clamp(Math.round(+v.sp || 60), 20, 200); hud = true; }
+      // descalibração injetada pelo professor no telão: os transmissores daqui medem com o mesmo erro (sem gravar no navegador do aluno)
+      if (v.ltZero != null && ltZero !== +v.ltZero) { ltZero = Math.max(-10, Math.min(10, +v.ltZero || 0)); if (S.proc) updateReadings(); }
+      if (v.ttZero != null && ttZero !== +v.ttZero) { ttZero = Math.max(-10, Math.min(10, +v.ttZero || 0)); if (S.proc) updateReadings(); }
       if (hud && S.renderer) renderHud();
     },
     estado() { return { ln: ready("ln"), tq: ready("tq"), wired: !!window.__ttWired, L: S.lvl ? S.lvl.L : 0, T: S.proc ? S.proc.T : 25, Q: S.lvl ? S.lvl.Q || 0 : 0, rot: pumpPct(), heat: !!(S.proc && S.proc.heat), drain: !!(S.lvl && S.lvl.drain), drainPct: S.lvl ? S.lvl.drainPct : 0 }; },

@@ -10,6 +10,8 @@ Estado: em teste no site de testes (`bancada-instrumentacao.vercel.app`, reposit
 - **Grupo:** aba **Sala** → **Entrar na sala** → só o código. O computador cai sozinho no próximo grupo livre (o aluno não escolhe nome). Conecta o software do CLP na aba **CLP** e marca **Pronto** quando terminar.
 - **Durante a ligação:** o tanque, os setpoints e as entradas do CLP do grupo vêm do telão; a bancada do grupo acompanha o nível e a temperatura de lá. Botões e chaves do painel (LIGA, DESLIGA, AUTO, seletora, emergência) valem dos dois lados. O dreno vale a última mudança (grupo ou telão).
 - **Modo teste:** enquanto o professor estiver na aba **Bancada 3D** com o grupo ligado, só o telão comanda (botões, emergência, seletora, dreno, setpoints). No computador do grupo a bancada só mostra: painel igual ao do telão, setpoints e comandos com cadeado, cliques no painel 3D bloqueados (aviso). Quando o professor sai da bancada (ou clica em Parar), os comandos voltam ao grupo e o painel dele volta ao que era antes do teste (o dreno fica como o do telão).
+- **Quem calcula o quê:** o programa roda só no computador do grupo (software do CLP + simulador); o CLP do telão não varre. Do telão vêm as entradas (X0/X1 boias, X5 TSH, X7 falha do inversor, botões, emergência, seletora, D1110 LT-101, D1111 TT-104, D200/D201 setpoints); do grupo vêm as saídas (Y0–Y4, D1116). As demais memórias (M, T, C, D internos) são do programa do grupo.
+- **Descalibração:** no telão, Painel do processo → *Professor (erros injetados)* → erro de zero do LT-101 / TT-104. Entra no D1110/D1111 que o CLP do grupo lê; no modo teste a bancada do grupo mede com o mesmo erro (sem gravar no navegador dele) e volta ao que era ao fim do teste.
 
 ## Servidor (Supabase)
 
