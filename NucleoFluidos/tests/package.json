@@ -1,1 +1,0 @@
-{"name":"fluidweb-testes","private":true,"scripts":{"test":"node fumaca.js"},"devDependencies":{"playwright-core":"^1.49.1"}}
