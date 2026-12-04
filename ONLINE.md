@@ -1,0 +1,69 @@
+# Sala de aula online (NívelWEB)
+
+Professor abre uma sala no computador do telão; cada grupo entra com um código. O CLP de cada grupo continua rodando no computador dele (ISPSoft + simulador + Comunicação-CLP), e o professor pode pôr esse CLP para comandar a malha de **nível** ou de **temperatura** da bancada do telão, ao vivo para a turma. Não há envio de programa: só os sinais viajam.
+
+Estado: em teste no site de testes (`bancada-instrumentacao.vercel.app`, repositório `LucasVitalBR/bancada-instrumentacao`). Depois de aprovado, levar para `EducaWEB/NivelWEB` (ver "Levar para o EducaWEB").
+
+## Como usar
+
+- **Professor (telão):** aba **Sala** → *Sou professor · entrar com login* → código da sala (ou aleatório) e nomes dos grupos → *Abrir sala*. Na tabela, botões **Nível** / **Temperatura** na linha do grupo ligam o CLP dele àquela malha; *Parar* devolve a malha à bancada local.
+- **Grupo:** aba **Sala** → **Entrar na sala** → só o código. O computador cai sozinho no próximo grupo livre (o aluno não escolhe nome). Conecta o software do CLP na aba **CLP** e marca **Pronto** quando terminar.
+- **Durante a ligação:** o tanque, os setpoints e as entradas do CLP do grupo vêm do telão; a bancada do grupo acompanha o nível e a temperatura de lá. Botões e chaves do painel (LIGA, DESLIGA, AUTO, seletora, emergência) valem dos dois lados. O dreno vale a última mudança (grupo ou telão).
+
+## Servidor (Supabase)
+
+- Organização **EducaWEB**, projeto **educaweb-bancada-nivel**, região São Paulo (plano grátis: 2 projetos ativos por conta; o antigo SENAI - HUB foi apagado em 03/12/2026 para abrir vaga).
+- Usado: **Realtime** (Broadcast + Presence, sem tabelas) e **Auth** (e-mail e senha só do professor).
+- Professores: criados à mão em *Authentication → Users → Add user* (marcar *Auto Confirm User*). Cadastro público **desligado** (*Sign In / Providers → Allow new users to sign up*). Hoje: lucas.vital@ms.senai.br e ederson.cardoso@ms.senai.br.
+- `sala-config.js`: URL do projeto e **publishable key** (pública). Nunca colocar a secret/service_role. Sem URL/chave = modo local (só entre abas do mesmo navegador, professor sem senha) para testes.
+- Plano grátis pausa o projeto após ~1 semana sem uso: antes da aula, abrir o painel e *Restore* se estiver pausado.
+
+## Arquitetura
+
+- `sala.js` (`window.SALA`): login, sala, turma, ligação e a aba Sala. Carregado no fim do `index.html` (`sala-config.js` → `sala.js`).
+- Transporte: WebSocket do Realtime (protocolo Phoenix, sem biblioteca) ou `BroadcastChannel` no modo local. Mesma interface: `track` (presença), `send` (broadcast), `close`.
+- **Canal da sala** `nivelweb-sala-<código>`: presença de todos. Professor publica `turma` (grupo ↔ computador) e `link` (quem comanda cada malha); grupo publica `pronto` e `clp` (comunicação, Y0–Y4, referência, mensagem do software do CLP). Cada estado leva `t` (hora) e vale sempre o mais recente.
+- **Canal do grupo** `nivelweb-sala-<código>-<id>`: só professor e aquele grupo, 5 mensagens/s em cada sentido.
+  - `in` (telão → grupo): X0/X1/X7, D1110, D201, botões (nível); X5, D1111, D200, seletora (temperatura); emergência; nível e temperatura do tanque.
+  - `out` (grupo → telão): Y0–Y4, D1116, comunicação ok, se o D1116 está no mapa (`ref`), partida da bomba (`drv`), dreno (`dr` com hora da mudança).
+- Ganchos na simulação: `plcCycle` chama `SALA.remoto` (professor: saídas vêm dos grupos, CLP local não roda) e `SALA.entradas` (grupo: entradas vêm do telão antes da troca com o software do CLP). `App3D.espelho`, `App3D.estado`, `App3D.setDrain(v, pct)`; em `modo-ispsoft.js`, `ISP.uiOvr` e `ISP.btnOvr`.
+- Segurança da ligação: sem dados do grupo por mais de 3 s, as saídas daquela malha desligam no telão (aviso). Computador que some da lista só conta como saída depois de 8 s.
+- Relógio da sala em Worker: a troca continua com a janela do aluno escondida atrás do ISPSoft; se a animação parar, o grupo roda a simulação por `App3D._tick`.
+
+## Problemas encontrados no teste real (03/12/2026) e correções
+
+| Sintoma | Causa | Correção |
+|---|---|---|
+| Ao clicar *Ver a bancada*, rodava 1–2 s e "desconectava" | Carga do 3D trava a página do telão (atraso subiu a ~800 ms) e o limite era 1,5 s | Limite de 3 s; volta sozinho quando os dados retornam |
+| Coluna do CLP alternando *CLP desconectado* / *Comunicando* | Servidor guardava dois estados do mesmo computador e a tela pegava qualquer um | Campo `t` em cada estado; vale o mais recente |
+| Ligação desfeita sozinha no meio do teste | Computador "piscava" fora da lista ao atualizar o estado | Tolerância de 8 s antes de considerar saída (dos dois lados) |
+| Canal do grupo parava para sempre | Erro no canal não religava (só a conexão) | Reentra no canal após `phx_error`/`phx_close` |
+| Janela do aluno atrás do ISPSoft parava a troca | Chrome congela animação e reduz timers em segundo plano | Relógio em Worker + `App3D._tick` quando a animação para |
+| PID do aluno: tanque do telão enchia até o máximo | Atalho da bancada: D1116 = 0 vira 100 % quando a referência não vem do software do CLP | `SALA.refRemota()`: vale a referência do grupo (0 = velocidade mínima) |
+| PID virava liga/desliga no telão | Telão com partida direta e o aluno com CF-500 | Partida do telão igual à do grupo enquanto ele comanda; volta ao parar |
+| "Programa para de responder" ao entrar na sala | Botões e chaves do aluno (LIGA, AUTO…) eram trocados pelos do telão | Botão/chave acionado em qualquer lado vale |
+| Nível parado em 25 % com a bomba a 100 % | Dreno do telão em 100 % (saída = entrada) e o dreno só era copiado no início | Dreno sincronizado: vale a última mudança |
+
+Observações do teste:
+- O PID do aluno chegou a mandar D1116 acima de 4000 (119–169 %): a escala da bancada é 0–4000. Conferir escala e sentido do PID no programa.
+- O setpoint que vale na ligação é o do **telão** (D200/D201).
+- Atraso medido: ~100–250 ms (inclui o ciclo de 200 ms).
+
+## Pendências
+
+- Teste completo com dois grupos ao mesmo tempo (um no nível, outro na temperatura) em computadores diferentes.
+- Canais privados (Realtime Authorization) para que só quem tem login/código entre nos canais; hoje o canal é público para quem sabe o código.
+- Consumo do plano grátis (mensagens/mês) numa aula inteira.
+- Botão para o professor ver/ajustar setpoints do grupo? Hoje vale o do telão.
+- Histórico/checklist por grupo (etapa 5, opcional).
+
+## Levar para o EducaWEB
+
+1. Copiar `sala.js`, `sala-config.js` e as mudanças de `index.html` (aba Sala, selo `#salaChip`, CSS `.sala-*`, carregamento no fim), `app-3d.js` (ganchos, `espelho`, `estado`, `setDrain`, `refRemota`, aviso no painel) e `modo-ispsoft.js` (`uiOvr`, `btnOvr`) para `EducaWEB/NivelWEB/`.
+2. Manter no EducaWEB o link do logo `../index.html` (aqui aponta para educaweb.online) e não copiar `robots.txt`/`README.md` deste repositório.
+3. Conferir se o `vercel.json` do EducaWEB permite WebSocket para `*.supabase.co` e Worker por `blob:` (cabeçalhos de segurança).
+4. Subir o `BUILD`, testar professor + grupo e publicar.
+
+## Testes
+
+Página de teste temporária com 2–3 `iframe` (professor e grupos) e CLP simulado no lugar do software do CLP (`ISP.cycle` substituído), rodada no Chrome sem janela, com o modo local ou com o Supabase real. Os resultados estão nos commits de 03/12/2026.
