@@ -1,19 +1,11 @@
-# Pacote SCORM do SENAI: contém token de acesso. NUNCA enviar.
-senaiscormhub_*/
-senaiscormhub_*.zip
-*.zip
+# Gerados por scripts/construir.py
+dist/
+ComandoWEB/ComandoWEB.html
 
-# Material do SENAI e arquivos grandes
-bloco1.pptx
-*.pptx
+# Capturas dos testes
+**/tests/saida/
 
-# Backups e ferramentas locais
-backup-*/
-*.v[0-9]*.js
-.claude/
-node_modules/
+# Sistema/editor
 .DS_Store
 Thumbs.db
-desktop.ini
-
-node.exe
+node_modules/

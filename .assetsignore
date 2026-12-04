@@ -1,0 +1,10 @@
+.git
+.gitignore
+.assetsignore
+wrangler.jsonc
+node_modules
+*.md
+**/tests
+**/docs
+**/scripts
+**/dist

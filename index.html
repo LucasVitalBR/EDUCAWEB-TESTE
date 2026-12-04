@@ -1,923 +1,320 @@
-<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Controle de Nível Simples</title>
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="icon" href="favicon.ico" sizes="any">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="manifest" href="site.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
-<meta name="theme-color" content="#0F2236">
-<style>
-:root{
-  --navy:#0F2236; --ink:#0F2236; --bg:#F5F6F8; --card:#FFFFFF; --line:#D5DDE8;
-  --orange:#EE7A10; --blue:#2F6DB5; --teal:#2E8B7A; --amber:#F2A05A; --slate:#8FA3BC; --red:#B83A2E;
-  --muted:#5B6B80; --okbg:#E3F3EF; --badbg:#F8E6E4; --warnbg:#FDF0E4;
-  --water:#E48DB6; --steel1:#C5CFDB; --steel2:#EDF1F5;
-  --r:14px;
-}
-*{box-sizing:border-box}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",Calibri,Carlito,"Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.45}
-button,input,select{font:inherit;color:inherit}
-header{background:linear-gradient(180deg,#13273e 0%,#0c1a29 100%);border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 4px 20px rgba(0,0,0,.35);position:static;flex:none;z-index:20}
-.top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 20px 8px}
-.brand{font-family:"Bricolage Grotesque","IBM Plex Sans",Calibri,sans-serif;display:flex;align-items:center;gap:12px;white-space:nowrap;cursor:default}
-.brand svg{width:40px;height:40px;flex:none;filter:drop-shadow(0 2px 5px rgba(0,0,0,.35))}
-.brand-title{font-weight:800;font-size:18px;color:#fff;letter-spacing:-.015em;display:block;line-height:1.2}
-.brand-sub{font-family:"IBM Plex Sans",Calibri,sans-serif;font-size:12px;color:#9AB2CB;display:block;margin-top:1px;font-weight:400;opacity:.9}
-.brand-sub em{font-style:normal;color:var(--orange);font-weight:800}
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EducaWEB – Simuladores de comandos elétricos, hidráulica, pneumática e controle de nível</title><meta name="description" content="Monte o circuito, simule e veja funcionar. Simuladores de comandos elétricos, hidráulica, pneumática e controle de nível no navegador, em português, sem precisar instalar nada."><link rel="canonical" href="https://educaweb.online/"><meta name="theme-color" content="#0F2236"><meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="EducaWEB"><meta property="og:title" content="EducaWEB – Simuladores de comandos elétricos, hidráulica, pneumática e controle de nível"><meta property="og:description" content="Monte o circuito, simule e veja funcionar. Simuladores de comandos elétricos, hidráulica, pneumática e controle de nível no navegador, em português, sem precisar instalar nada."><meta property="og:url" content="https://educaweb.online/"><meta property="og:image" content="https://educaweb.online/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="EducaWEB – Simuladores de comandos elétricos, hidráulica, pneumática e controle de nível"><meta name="twitter:description" content="Monte o circuito, simule e veja funcionar. Simuladores de comandos elétricos, hidráulica, pneumática e controle de nível no navegador, em português, sem precisar instalar nada."><meta name="twitter:image" content="https://educaweb.online/og-image.png"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Cstyle%3E.h%7Bfill:%230F2236%3Bstroke:%230F2236%7D.e%7Bfill:%23F5F6F8%7D%40media%20%28prefers-color-scheme:dark%29%7B.h%7Bfill:%23F5F6F8%3Bstroke:%23F5F6F8%7D.e%7Bfill:%230F2236%7D%7D%3C/style%3E%3Cdefs%3E%3Cmask%20id=%22m%22%20maskUnits=%22userSpaceOnUse%22%20x=%220%22%20y=%220%22%20width=%2248%22%20height=%2248%22%3E%3Crect%20width=%2248%22%20height=%2248%22%20fill=%22%23fff%22/%3E%3Cg%20fill=%22%23000%22%3E%3Crect%20x=%2213.5%22%20y=%220.5%22%20width=%2212%22%20height=%2237%22/%3E%3Crect%20x=%2213.5%22%20y=%220.5%22%20width=%2231%22%20height=%2212%22/%3E%3Crect%20x=%2213.5%22%20y=%2213%22%20width=%2225%22%20height=%2212%22/%3E%3Crect%20x=%2213.5%22%20y=%2225.5%22%20width=%2231%22%20height=%2212%22/%3E%3C/g%3E%3C/mask%3E%3C/defs%3E%3Cpolygon%20class=%22h%22%20points=%2232%2C4%2056%2C18%2056%2C46%2032%2C60%208%2C46%208%2C18%22%20stroke-width=%225%22%20stroke-linejoin=%22round%22/%3E%3Cg%20transform=%22translate%2814%2014%29%20scale%28.75%29%22%3E%3Cg%20mask=%22url%28%23m%29%22%20fill=%22%23EE7A10%22%3E%3Crect%20x=%226%22%20y=%229%22%20width=%227%22%20height=%2237%22%20rx=%221.5%22/%3E%3Crect%20x=%226%22%20y=%2239%22%20width=%2230%22%20height=%227%22%20rx=%221.5%22/%3E%3C/g%3E%3Cg%20class=%22e%22%3E%3Crect%20x=%2216%22%20y=%223%22%20width=%227%22%20height=%2232%22%20rx=%221.5%22/%3E%3Crect%20x=%2216%22%20y=%223%22%20width=%2226%22%20height=%227%22%20rx=%221.5%22/%3E%3Crect%20x=%2216%22%20y=%2215.5%22%20width=%2220%22%20height=%227%22%20rx=%221.5%22/%3E%3Crect%20x=%2216%22%20y=%2228%22%20width=%2226%22%20height=%227%22%20rx=%221.5%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"><style>
+:root{--bg:#0a0e15;--bg2:#121926;--text:#eef2f8;--muted:#9aa6b8;--line:rgba(255,255,255,.1);--cmd:#ee7a10;--hid:#c0392b;--pne:#2f7fe0;--niv:#2e8b7a;--foco:#ffd166}
+:root[data-theme="light"]{--bg:#f2f0ec;--bg2:#fff;--text:#141a24;--muted:#556070;--line:rgba(20,26,36,.12)}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f2f0ec;--bg2:#fff;--text:#141a24;--muted:#556070;--line:rgba(20,26,36,.12)}}
+*{box-sizing:border-box}html,body{margin:0}
+body{min-height:100vh;background:var(--bg);color:var(--text);font-family:'Archivo',system-ui,sans-serif;overflow-x:hidden}
+.pagina{position:relative;z-index:2;min-height:100vh;display:grid;grid-template-rows:auto 1fr auto;padding:22px clamp(16px,4vw,56px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.marca{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em}
+.marca span{font:400 12px 'IBM Plex Mono',monospace;color:var(--muted)}
+.tema{border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 60%,transparent);color:var(--text);border-radius:999px;padding:8px 14px;font:500 13px 'IBM Plex Mono',monospace;cursor:pointer;backdrop-filter:blur(6px)}
+.tema:focus-visible,.painel:focus-visible,.abrir:focus-visible{outline:3px solid var(--foco);outline-offset:3px}
+footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font:400 12px 'IBM Plex Mono',monospace;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+.marca{color:var(--text);text-decoration:none;font-size:clamp(15px,1.1vw,19px)}.selo{width:32px;height:32px}.selo .mk-hex{fill:var(--text);stroke:var(--text)}.selo .mk-e{fill:var(--bg)}
+.menu{display:flex;align-items:center;gap:clamp(12px,2vw,28px)}.menu a{color:var(--muted);text-decoration:none;font:500 13px 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase}.menu a:hover{color:var(--text)}
+.rodape{display:grid;grid-template-columns:1.4fr 1fr 1.2fr;gap:clamp(20px,4vw,64px);font:inherit;color:var(--text);padding:clamp(28px,4vh,48px) 0 18px;margin-top:clamp(24px,4vh,48px);background:none}
+.rodape p{color:var(--muted);line-height:1.6;max-width:34em;margin:14px 0 0;font-size:15px}
+.rodape h3{font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:6px 0 14px}
+.rodape dl{margin:0;display:grid;gap:4px}.rodape dt{font:400 12px 'IBM Plex Mono',monospace;color:var(--muted);margin-top:8px}.rodape dd{margin:0;font-weight:600;line-height:1.45}
+.contatos{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.contatos a{display:flex;align-items:center;gap:12px;color:var(--text);text-decoration:none;padding:10px 12px;border:1px solid var(--line);border-radius:14px;transition:border-color .2s,transform .2s,background .2s}
+.contatos a:hover{border-color:currentColor;transform:translateX(3px);background:color-mix(in srgb,var(--text) 4%,transparent)}
+.contatos svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.contatos span{display:flex;flex-direction:column;font-weight:600;font-size:15px}.contatos small{font:400 12px 'IBM Plex Mono',monospace;color:var(--muted)}
+.rodape .base{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px;font:400 12px 'IBM Plex Mono',monospace;color:var(--muted)}
+@media (max-width:820px){.menu a{display:none}}
+.menu a.reportar{display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border:1px solid #ee7a10;border-radius:999px;background:rgba(238,122,16,.12);color:#ee7a10;font:600 12px 'IBM Plex Mono',monospace;letter-spacing:.04em;text-transform:none;transition:background .15s,color .15s}.menu a.reportar:hover,.menu a.reportar:focus-visible{background:#ee7a10;color:#fff}@media (max-width:820px){.menu a.reportar span{display:none}.menu a.reportar{padding:6px}}
+.rotulo{font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.chip{font:500 12px 'IBM Plex Mono',monospace;border:1px solid currentColor;border-radius:999px;padding:5px 10px;opacity:.8}
+.abrir{display:inline-flex;align-items:center;gap:8px;background:var(--cor,#ee7a10);color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:11px 18px;border-radius:999px;transition:transform .2s ease,box-shadow .2s ease}
+.abrir:hover{transform:translateY(-2px);box-shadow:0 10px 30px -8px var(--cor)}
+.abrir svg{width:16px;height:16px}
+/* texto animado palavra por palavra */
+.anim .p{display:inline-block;opacity:0;transform:translateY(.55em);transition:opacity .4s ease,transform .5s cubic-bezier(.2,.7,.2,1)}
+.anim.on .p{opacity:1;transform:none;filter:none}
+.entra{opacity:0;transform:translateY(18px);animation:entra .8s cubic-bezier(.2,.7,.2,1) forwards}
+.d1{animation-delay:.08s}.d2{animation-delay:.18s}.d3{animation-delay:.3s}.d4{animation-delay:.45s}
+@keyframes entra{to{opacity:1;transform:none}}
+/* diagrama elétrico */
+.diag .tr{fill:none;stroke:#1d2533;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.diag .fino{stroke-width:1.2}
+.diag .tx{fill:#1d2533;font:600 13px 'IBM Plex Mono',monospace}
+.diag .g{font-size:20px}
+.diag .no{fill:#1d2533}
+.diag .fio{stroke:#1d2533}
+.corrente .fio{stroke:#ee7a10;stroke-width:2.8;stroke-dasharray:6 12;animation:corre 1.1s linear infinite paused}
+.aberto .corrente .fio,.papel-bg .fio{animation-play-state:running}
+@keyframes corre{to{stroke-dashoffset:-18}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
-.hdr-actions{display:flex;align-items:center;gap:8px;flex:none}
-.help-pop-wrap{position:relative}
-.btn-hdr-guide{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);color:#DDE8F4;border-radius:8px;padding:5px 12px;font-size:12.5px;cursor:pointer;transition:all .2s;white-space:nowrap}
-.btn-hdr-guide:hover{background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.3)}
-.hdr-popover{position:absolute;top:calc(100% + 8px);right:0;width:330px;background:rgba(11,23,38,.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.18);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.55);padding:12px 14px;z-index:1000;display:none;color:#DCE6F2;font-size:12.5px}
-.hdr-popover.show{display:block;animation:popFade .15s ease-out}
-@keyframes popFade{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
-.pop-title{font-weight:700;font-size:13.5px;color:#fff;margin-bottom:9px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.12);display:flex;align-items:center;gap:6px}
-.pop-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:7px}
-.pop-k{white-space:nowrap}
-.pop-k kbd,.hdr-popover kbd{background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.22);border-bottom:2px solid rgba(255,255,255,.35);border-radius:4px;padding:1px 5px;font-size:10.5px;font-family:"IBM Plex Mono",monospace;font-weight:700;color:#fff;margin:0 1px}
-.pop-v{color:#A6BED8;text-align:right;font-size:12px}
+#borrao{position:fixed;inset:-60px;z-index:0}
+#borrao .b{position:absolute;inset:0;opacity:0;transition:opacity .7s ease;will-change:opacity}
+#borrao .b.on{opacity:.5}
+#borrao img{width:100%;height:100%;object-fit:cover}
+#borrao::after{content:'';position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 55%,color-mix(in srgb,var(--bg) 55%,transparent),var(--bg) 85%)}
+#fundo{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+:root{--gap:clamp(8px,.8vw,16px);--fech:clamp(96px,7.5vw,160px);--alt:clamp(420px,calc(100svh - 410px),860px);--aberto:min(calc(100vw - 2*clamp(16px,4vw,56px) - 3*var(--fech) - 3*var(--gap)),1280px)}
+main{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:clamp(16px,3vh,40px) 0}
+.chamada{text-align:center;max-width:min(1100px,92vw)}
+h1{font-weight:800;font-size:clamp(34px,min(4.8vw,7vh),88px);line-height:1;letter-spacing:-.025em;margin:clamp(8px,1.4vh,18px) 0 clamp(8px,1.2vh,16px)}
+h1 .c1{color:var(--cmd)}h1 .c2{color:var(--hid)}h1 .c3{color:var(--pne)}h1 .c4{color:var(--niv)}
+.chamada p{color:var(--muted);font-size:clamp(15px,1.25vw,24px);line-height:1.5;margin:0 auto;max-width:44em}
+/* porte do "card-hover" (misbahansar, 21st.dev): largura 5rem → aberta, 500 ms ease-in-out, ruído por cima */
+.paineis{margin-top:clamp(20px,3.5vh,48px);display:flex;gap:var(--gap);justify-content:center;width:100%}
+.painel{--cor:#ee7a10;position:relative;flex:0 0 auto;width:var(--fech);height:var(--alt);border-radius:clamp(20px,1.8vw,32px);overflow:hidden;cursor:pointer;background:var(--bg2);border:1px solid var(--line);transition:width .45s cubic-bezier(.65,0,.35,1);text-decoration:none;color:inherit;opacity:0;transform:translateY(26px);animation:entra .8s cubic-bezier(.2,.7,.2,1) forwards}
+.painel:nth-child(1){animation-delay:.45s}.painel:nth-child(2){animation-delay:.55s}.painel:nth-child(3){animation-delay:.65s}.painel:nth-child(4){animation-delay:.75s}
+.painel.aberto{width:var(--aberto)}
+.painel{will-change:width}.painel .foto,.painel .veu,.painel .info{will-change:opacity,transform}
+.painel .foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left top;opacity:0;transform:scale(1.06);transition:opacity .5s ease,transform .9s ease}
+.papel{background:#f7f5f0;display:flex}.papel .diag{width:100%;height:100%}
+.painel.aberto .foto{opacity:1;transform:none}
+.painel .ruido{position:absolute;inset:0;opacity:.14;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='1' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.painel .veu{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,8,13,.15) 0%,transparent 32%,color-mix(in srgb,#05080d 88%,var(--cor)) 66%);opacity:0;transition:opacity .5s ease}
+.painel.aberto .veu{opacity:1}
+.painel::before{content:'';position:absolute;inset:0;background:radial-gradient(120% 60% at 50% 0%,color-mix(in srgb,var(--cor) 38%,transparent),transparent 70%);transition:opacity .4s ease}
+.painel.aberto::before{opacity:0}
+.icone{position:absolute;top:20px;left:50%;transform:translateX(-50%);width:clamp(54px,4.6vw,92px);height:clamp(54px,4.6vw,92px);transition:left .5s cubic-bezier(.65,0,.35,1),transform .5s cubic-bezier(.65,0,.35,1);z-index:2}
+.painel.aberto .icone{left:clamp(22px,2.4vw,48px);top:clamp(20px,2.2vw,40px);transform:none}
+.icone svg{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 16px rgba(0,0,0,.35))}
+.vertical{position:absolute;bottom:26px;left:50%;transform:translateX(-50%) rotate(180deg);writing-mode:vertical-rl;font-weight:700;font-size:clamp(18px,1.5vw,28px);letter-spacing:.04em;white-space:nowrap;transition:opacity .25s ease}
+.vertical small{font:500 12px 'IBM Plex Mono',monospace;color:var(--muted);margin-top:8px;letter-spacing:.08em}
+.painel.aberto .vertical{opacity:0}
+.info{position:absolute;left:clamp(22px,2.4vw,48px);width:calc(var(--aberto) - 2*clamp(22px,2.4vw,48px));bottom:clamp(22px,2.4vw,44px);color:#fff;opacity:0;transform:translateY(14px);transition:opacity .35s ease,transform .45s ease;pointer-events:none}
+.painel.aberto .info{opacity:1;transform:none;transition-delay:.2s;pointer-events:auto}
+.info .tipo{font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:color-mix(in srgb,var(--cor) 55%,#fff)}
+.info h2{margin:6px 0 8px;font-size:clamp(30px,3.2vw,60px);font-weight:800;letter-spacing:-.01em}
+.info p{margin:0 0 clamp(14px,1.6vw,26px);color:rgba(255,255,255,.88);font-size:clamp(15px,1.15vw,21px);line-height:1.55;max-width:38em}
+.info .tipo{font-size:clamp(12px,.85vw,15px)!important}.info .abrir{font-size:clamp(15px,1.1vw,19px);padding:clamp(11px,.9vw,15px) clamp(18px,1.5vw,26px)}.info .chip{font-size:clamp(12px,.8vw,14px)}
+.linha{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:rgba(255,255,255,.8)}
 
-nav{display:flex;gap:8px;overflow-x:auto;padding:0 20px 10px;scrollbar-width:none}
-nav::-webkit-scrollbar{display:none}
-nav button{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#B2C5DA;padding:6px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:7px;transition:all .2s cubic-bezier(.4,0,.2,1);line-height:1}
-nav button:hover{color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22)}
-nav button.on[data-v="bancada3d"]{background:linear-gradient(135deg,#1C6556 0%,#2E8B7A 100%)!important;color:#fff!important;font-weight:700;border-color:rgba(255,255,255,.3);box-shadow:0 2px 10px rgba(46,139,122,.45)}
-nav button.on[data-v="clpcfg"]{background:linear-gradient(135deg,#EE7A10 0%,#BA4700 100%)!important;color:#fff!important;font-weight:700;border-color:rgba(255,255,255,.3);box-shadow:0 2px 10px rgba(238,122,16,.45)}
-nav button .n{display:inline-grid;place-items:center;padding:0 6px;height:19px;border-radius:6px;font-size:11px;font-weight:800;letter-spacing:.02em;background:rgba(255,255,255,.22)!important;color:#fff;margin-right:0}
-h1,h2,h3{font-family:"Bricolage Grotesque","IBM Plex Sans",Calibri,sans-serif}
-main{max-width:none;margin:0 auto;padding:16px 16px 40px}
-section.view{display:none}
-section.view.on{display:block}
-h1{font-size:30px;line-height:1.15;margin:0 0 4px;color:var(--navy)}
-h2{font-size:21px;margin:0 0 10px;color:var(--navy)}
-h3{font-size:17px;margin:0 0 6px;color:var(--navy)}
-.lead{color:var(--muted);margin:0 0 18px;max-width:820px}
-.kicker{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--orange);margin-bottom:4px}
-.card{background:var(--card);border-radius:var(--r);padding:18px;box-shadow:0 1px 2px rgba(31,42,55,.06),0 4px 14px rgba(31,42,55,.05)}
-.grid{display:grid;gap:18px}
-.g-main{grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr)}
-.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media (max-width:900px){.g-main,.g2,.g3{grid-template-columns:1fr}}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.btn{border:1.5px solid var(--navy);background:#fff;color:var(--navy);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600}
-.btn:hover{background:#F2F6FB}
-.btn.pri{background:var(--orange);border-color:var(--orange);color:#fff}
-.btn.pri:hover{filter:brightness(.95)}
-.btn.on{background:var(--navy);color:#fff}
-.btn.danger{border-color:var(--red);color:var(--red)}
-.btn.danger.on{background:var(--red);color:#fff}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.seg{display:inline-flex;border:1.5px solid var(--navy);border-radius:10px;overflow:hidden}
-.seg button{border:0;background:#fff;color:var(--navy);padding:7px 12px;cursor:pointer;font-weight:600}
-.seg button+button{border-left:1.5px solid var(--navy)}
-.seg button.on{background:var(--navy);color:#fff}
-label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);font-weight:600}
-input[type=number],input[type=text],select{border:1.5px solid var(--line);border-radius:9px;padding:7px 10px;background:#fff;min-width:0}
-input[type=text]{text-transform:uppercase}
-input:focus,select:focus,button:focus-visible{outline:3px solid rgba(232,119,34,.45);outline-offset:1px}
-input[type=range]{width:100%;accent-color:var(--orange)}
-.big{font-size:44px;font-weight:700;line-height:1;color:var(--navy);font-variant-numeric:tabular-nums}
-.mid{font-size:26px;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
-.lbl{font-size:13px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
-.stat{background:var(--bg);border-radius:12px;padding:12px 14px}
-.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:14px;font-weight:700}
-.pill.ok{background:var(--okbg);color:var(--teal)}
-.pill.bad{background:var(--badbg);color:var(--red)}
-.pill.warn{background:var(--warnbg);color:#B35A12}
-.pill.neu{background:var(--bg);color:var(--navy)}
-.msg{border-radius:12px;padding:12px 14px;margin-top:12px}
-.msg.ok{background:var(--okbg);color:#1F5F54}
-.msg.bad{background:var(--badbg);color:#7E2A22}
-.msg.warn{background:var(--warnbg);color:#7A3F0E}
-.msg.neu{background:var(--bg)}
-.note{font-size:14px;color:var(--muted)}
-.formula{font-family:"Courier New",monospace;background:var(--bg);border-radius:8px;padding:2px 8px;font-weight:700;color:var(--navy)}
-.steps{display:grid;gap:8px;margin-top:10px}
-.step{display:grid;grid-template-columns:130px 1fr;gap:10px;align-items:baseline;background:var(--bg);border-radius:10px;padding:9px 12px}
-.step > b.big1{font-family:"Courier New",monospace;font-size:24px;text-transform:none}
-.step > b{color:var(--orange);font-size:14px;text-transform:uppercase;letter-spacing:.04em}
-@media (max-width:600px){.step{grid-template-columns:1fr}}
-svg{display:block;width:100%;height:auto}
-svg text{font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif}
-.bubble{cursor:pointer}
-.bubble circle.b{fill:#fff;stroke:var(--navy);stroke-width:2.2}
-.bubble:hover circle.b,.bubble.sel circle.b{stroke:var(--orange);stroke-width:3.5}
-.bubble.ok circle.b{fill:var(--okbg);stroke:var(--teal)}
-.bubble.shake{animation:shake .35s}
-@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-.flow{stroke-dasharray:10 12;animation:flow 1.2s linear infinite}
-@keyframes flow{to{stroke-dashoffset:-22}}
-@media (prefers-reduced-motion:reduce){.flow{animation:none}}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chip{border:1.5px solid var(--navy);background:#fff;border-radius:9px;padding:6px 12px;font-family:"Courier New",monospace;font-weight:700;color:var(--navy);cursor:pointer}
-.chip.sel{background:var(--orange);border-color:var(--orange);color:#fff}
-.chip.used{opacity:.3;cursor:default}
-.tagbig{font-family:"Courier New",monospace;font-size:52px;font-weight:700;letter-spacing:.04em;line-height:1.1}
-.tv{color:var(--orange)} .tf{color:var(--blue)} .tn{color:var(--teal)}
-.opts{display:grid;gap:8px;margin-top:12px}
-.opt{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 14px;cursor:pointer}
-.opt:hover{border-color:var(--navy)}
-.opt.right{border-color:var(--teal);background:var(--okbg)}
-.opt.wrong{border-color:var(--red);background:var(--badbg)}
-.score{font-weight:700;color:var(--navy)}
-.tabs2{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
-.info-tag{font-family:"Courier New",monospace;font-size:34px;font-weight:700}
-table.t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-table.t th,table.t td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}
-table.t th{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-table.t tr.hl td{background:#FFF4EA;font-weight:700}
-.term{cursor:pointer}
-.term circle{fill:#fff;stroke:var(--navy);stroke-width:2.2}
-.term:hover circle,.term.sel circle{fill:var(--orange);stroke:var(--orange)}
-.wire{fill:none;stroke-width:5;stroke-linecap:round;cursor:pointer}
-.wire:hover{stroke-width:8}
-/* 3D */
-.w3d{position:relative;height:clamp(420px,min(calc(100vh - 150px),88vw),1300px);height:clamp(420px,min(calc(100dvh - 150px),88vw),1300px);border-radius:var(--r);overflow:hidden;background:#3A4552;user-select:none;-webkit-user-select:none}
-.w3d .c3d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-.cam-mode-badge{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:rgba(15,34,54,.92);border:1px solid rgba(46,224,122,.5);color:#E2E8F0;padding:7px 16px;border-radius:999px;font-size:12.5px;display:flex;align-items:center;gap:10px;z-index:20;pointer-events:none;backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.45);user-select:none}
-.cam-mode-badge span{font-weight:700;color:#2EE07A;display:flex;align-items:center;gap:5px}
-.cam-mode-badge small{color:#A0B4C8;font-size:11.5px}
-.cam-mode-badge b{color:#FFF;background:rgba(255,255,255,.14);padding:2px 7px;border-radius:4px;font-weight:600}
-.cam-reticle{position:absolute;top:50%;left:50%;width:8px;height:8px;transform:translate(-50%,-50%);border:1.5px solid rgba(255,255,255,.8);border-radius:50%;pointer-events:none;z-index:19;box-shadow:0 0 5px rgba(0,0,0,.7)}
-.l3layer{position:absolute;inset:0;pointer-events:none}
-.load3d{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:20px;padding:20px;text-align:center}
-.v3d-views{position:absolute;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:3;max-width:calc(100% - 300px)}
-.v3d-views button,.b3{background:rgba(20,30,42,.82);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:9px;padding:6px 11px;cursor:pointer;font-size:14px;font-weight:600}
-.v3d-views button:hover,.b3:hover{background:rgba(30,58,95,.95)}
-.b3.pri{background:var(--orange);border-color:var(--orange)}
-.b3.on{background:var(--red);border-color:var(--red)}
-.h3d{position:absolute;top:12px;right:12px;width:270px;background:rgba(20,30,42,.86);color:#fff;border-radius:12px;padding:12px 14px;z-index:3;font-size:14px}
-.h3d .hh{font-weight:700;font-size:15px;color:#FFD3AE}
-.h3d .small{font-size:13px;opacity:.85;margin-top:4px}
-.prog{height:8px;border-radius:5px;background:rgba(255,255,255,.18);margin-top:8px;overflow:hidden}
-.prog i{display:block;height:100%;background:var(--teal);transition:width .4s}
-.row3{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.t3{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums;font-size:13px}
-.t3 td{padding:4px 4px;border-top:1px solid rgba(255,255,255,.12)}
-.box3d{position:relative}
-.ovl3d{display:none;position:absolute;inset:0;z-index:40;background:rgba(15,22,32,.55);padding:18px;overflow:auto}
-.ovl3d.on{display:block}
-.ovlbox{max-width:1100px;margin:0 auto;background:var(--bg);border-radius:var(--r);padding:12px}
-.ovlhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;color:var(--navy)}
-.ovl3d #wireCard{margin:0}
-.trh{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.trh .b3{font-size:13px}
-.hudtop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-12px -14px 8px;padding:10px 14px 8px;border-bottom:1px solid rgba(255,255,255,.15);position:sticky;top:-12px;background:#1B2836;z-index:2;border-radius:12px 12px 0 0}
-.hudtop .b3{padding:4px 9px;font-size:12px}
-.h3dshow{display:none;position:absolute;top:12px;right:12px;z-index:3;background:rgba(20,30,42,.86);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:9px;padding:7px 12px;font-weight:700;cursor:pointer}
-.hud-off .h3d{display:none}
-.hud-off .h3dshow{display:block}
-.box3d.dock .h3dshow{display:none}
-.adj{background:var(--bg);border-radius:10px;padding:2px 12px 10px;margin-top:10px}
-.adj input[type=range]{width:100%}
-.stage3d{display:flex;gap:10px;align-items:stretch}
-.stage3d > .w3d{flex:1;min-width:0}
-.clpdock{display:none;flex:0 0 46%;max-width:820px;min-width:420px;overflow:auto;background:var(--bg);border-radius:var(--r);padding:10px}
-.box3d.dock .clpdock{display:block}
-.vfddock{display:none;flex:0 0 38%;max-width:560px;min-width:340px;overflow:auto;background:var(--bg);border-radius:var(--r);padding:10px}
-.box3d.vdock .vfddock{display:block}
-.vfdtabs{display:flex;gap:4px;flex-wrap:wrap}.vfdtabs button{border:1.5px solid var(--navy);background:#fff;color:var(--navy);border-radius:8px;padding:4px 9px;font-weight:700;cursor:pointer;font-size:13px}.vfdtabs button.on{background:var(--navy);color:#fff}.vfdtabs button.sel::after{content:" ⚡";color:#EE7A10}
-.box3d.vdock .h3d,.box3d.vdock .h3dshow{display:none}
-.box3d:fullscreen .vfddock,.box3d.max .vfddock{max-height:100%}
-@media (max-width:760px){.box3d.vdock .stage3d{flex-direction:column}.vfddock{min-width:0;max-height:60vh;flex:none}}
-.box3d.dock .bot3d,.box3d.dock .h3d{display:none}
-.dockhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;color:var(--navy)}
-.clpdock .card{padding:12px;margin-bottom:10px}
-.clpdock #plcIO,.clpdock #plcCard .note{display:none}
-.clpdock #plcCard .pbtn{padding:9px 6px}
-.box3d:fullscreen .stage3d,.box3d.max .stage3d{flex:1;min-height:0}
-.box3d:fullscreen .clpdock,.box3d.max .clpdock{max-height:100%}
-.v3d-views button.on{background:var(--orange);border-color:var(--orange)}
-.v3d-views button.clpb{background:var(--blue);border-color:var(--blue)}
-/* rótulos */
-.lab-compact .l3 i{display:none}
-.lab-compact .l3{padding:1px 7px;font-size:11px;opacity:.92}
-.lab-compact .l3 b{font-size:12px}
-.lab-compact .l3.pre,.lab-compact .l3.tank{display:none}
-.lab-compact .l3.hot i,.lab-compact .l3.alarm i{display:block}
-.lab-compact .l3.hot,.lab-compact .l3.alarm{opacity:1;z-index:2}
-.lab-off .l3{display:none}
-.lab-off .l3.hot{display:block}
-.l3.hot{border-color:var(--orange);box-shadow:0 0 0 3px rgba(232,119,34,.3)}
-.bot3d{display:none!important}
-.tray3d{flex:1;min-width:0;background:var(--card);border-radius:var(--r);padding:10px 12px;box-shadow:0 1px 2px rgba(31,42,55,.06),0 4px 14px rgba(31,42,55,.05)}
-.tray3d .trh{color:var(--navy);font-weight:700;font-size:15px;margin-bottom:8px}
-.trs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
-.pc{flex:0 0 84px;height:100px;border-radius:10px;background:var(--bg);border:2px solid var(--line);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:4px}
-.pc svg{width:42px;height:42px}
-.pc span{font-size:11px;line-height:1.1;text-align:center}
-.pc em{font-style:normal;font-family:"Courier New",monospace;font-weight:700;font-size:12px;color:var(--orange)}
-.h3d{max-height:calc(100% - 24px);overflow:auto}
-.sec3{border-top:1px solid rgba(255,255,255,.18);margin-top:10px;padding-top:8px}
-.t3 .al{color:#FF8A78;font-weight:700}
-.clpgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(340px,1fr);gap:18px;align-items:start}
-@media (max-width:1100px){.clpgrid{grid-template-columns:1fr}}
-.clpside{position:sticky;top:96px;display:grid;gap:14px}
-@media (max-width:1100px){.clpside{position:static}}
-.clp3dslot .w3d{height:400px;min-height:320px}
-.clp3dslot .h3d,.clp3dslot #b3full,.clp3dslot #b3reset{display:none}
-.clp3dslot .v3d-views{max-width:calc(100% - 24px)}
-.clp3dslot .l3{font-size:10px;padding:1px 6px}.clp3dslot .l3 b{font-size:11px}.clp3dslot .l3 i{font-size:10px}
-.clp3dslot .l3.pre,.clp3dslot .l3.tank{display:none}
-.clp3dslot #b3clp,.clp3dslot #b3labels{display:none}
-.clp3dslot .v3d-views button{font-size:12px;padding:5px 8px}
-.pal{display:flex;flex-wrap:wrap;gap:6px}
-.pal button{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:#fff;color:var(--navy);border-radius:9px;padding:6px 10px;cursor:pointer;font-weight:700;font-family:"Courier New",monospace}
-.pal button svg{width:30px;height:18px}
-.pal button.on{background:var(--navy);border-color:var(--navy);color:#fff}
-.ldeditor{overflow-x:auto}
-.rung{border:1.5px solid var(--line);border-radius:10px;margin-bottom:8px;background:#FBFCFE}
-.rung.err{border-color:var(--red)}
-.rhead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 10px 0;font-size:13px;color:var(--muted)}
-.rerr{color:var(--red)}
-.rcm{color:var(--teal);font-style:italic}
-.rbtns button{border:0;background:none;cursor:pointer;color:var(--navy);font-weight:700;padding:2px 6px;border-radius:6px}
-.rbtns button:hover{background:var(--bg)}
-.rung svg{width:100%}
-.rung .slot{fill:transparent;cursor:pointer}
-.rung .slot:hover{fill:rgba(232,119,34,.12);stroke:rgba(232,119,34,.5);stroke-dasharray:4 3}
-.rung .w{stroke:#9AA5B1;stroke-width:2.5}.rung .w.on{stroke:#2E8B7A;stroke-width:4}
-.rung .rail{stroke:#0F2236;stroke-width:4}
-.rung .la{font-size:14px;font-weight:700;fill:#0F2236;font-family:"Courier New",monospace}
-.rung .ls{font-size:11px;fill:#5B6B80}
-.rung .lb{font-size:14px;font-weight:700;fill:#0F2236;font-family:"Courier New",monospace}
-.rung .lv{font-size:11px;fill:#2E8B7A;font-family:"Courier New",monospace}
-.ldpop{position:fixed;z-index:80;background:#fff;border-radius:12px;box-shadow:0 10px 32px rgba(0,0,0,.25);padding:12px 14px;width:270px}
-.pbtn{flex:1;min-width:90px;border:0;border-radius:12px;padding:12px 8px;font-weight:800;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 4px 0 rgba(0,0,0,.25);user-select:none;touch-action:none}
-.pbtn small{font-weight:600;opacity:.85;font-size:11px}
-.pbtn.g{background:#2E8B4A}.pbtn.r{background:#B83A2E}.pbtn.s{background:#3E5068}
-.pbtn.on{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.25);filter:brightness(1.15)}
-.pbtn.s.on{background:var(--orange)}
-#plcRun.on{background:var(--red);border-color:var(--red);color:#fff}
-.ladwrap{background:#FBFCFE;border:1px solid var(--line);border-radius:12px;padding:10px;overflow-x:auto}
-.ladwrap svg{min-width:620px}
-#clpRun.on{background:var(--red);border-color:var(--red);color:#fff}
-#clpFail.on{background:var(--red);color:#fff}
-.v3d-views{position:absolute;top:12px;left:12px;bottom:12px;width:184px;max-width:none;display:flex;flex-direction:column;flex-wrap:nowrap;gap:6px;z-index:4;overflow:auto;background:rgba(20,30,42,.8);border-radius:12px;padding:8px}
-.v3d-views button{width:100%;text-align:left}
-.v3d-views .vgrp{display:flex;flex-direction:column;gap:5px}
-.v3d-views .vlbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#C9D6E6;margin:6px 2px 0}
-.v3d-views .vtog{background:var(--navy);border-color:rgba(255,255,255,.35)}
-.v3d-views.col{bottom:auto;width:auto;background:transparent;padding:0;overflow:visible}
-.v3d-views.col .vgrp{display:none}
-.v3d-views.col .vtog{width:auto}
-.clp3dslot .v3d-views{width:150px}
-@media (max-width:760px){.v3d-views{width:150px}}
-.pc:hover{border-color:var(--navy)}
-.pc.sel{border-color:var(--orange);background:#FFF4EA;box-shadow:0 0 0 3px rgba(232,119,34,.25)}
-.pc.empty{cursor:default;opacity:.55}
-.tip3d{width:330px;background:var(--card);color:var(--ink);border-radius:var(--r);padding:12px 14px;font-size:15px;line-height:1.4;overflow:auto;max-height:136px;box-shadow:0 1px 2px rgba(31,42,55,.06),0 4px 14px rgba(31,42,55,.05)}
-.v3d-views button.full{background:var(--orange);border-color:var(--orange)}
-.box3d:fullscreen,.box3d.max{background:#1d2733;display:flex;flex-direction:column;padding:10px}
-.box3d.max{position:fixed;inset:0;z-index:100}
-.box3d.splitview{position:fixed;inset:0;z-index:200;box-sizing:border-box;width:100vw;height:100vh;display:flex;flex-direction:column;padding:8px;background:#1d2733}
-.box3d.splitview .stage3d{flex:1;min-height:0;gap:0}
-.box3d.splitview .w3d{flex:1;height:auto;min-height:0}
-.box3d.splitview .bot3d{display:none}
-.box3d.tray-collapsed .bot3d{align-items:center}
-.box3d.tray-collapsed .tray3d{flex:none;width:100%;padding:6px 10px}
-.box3d.tray-collapsed .tray3d .trs,.box3d.tray-collapsed .tip3d{display:none}
-.box3d.tray-collapsed .tray3d .trh{margin:0}
-.tray3d .trh{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.tray3d .trh .tray-toggle{background:transparent;border:1px solid var(--line);border-radius:8px;color:var(--navy);padding:4px 9px;cursor:pointer;font-weight:700}
-.box3d.splitview .v3d-views{top:8px;left:8px;bottom:auto;width:auto;max-width:calc(100% - 16px);padding:6px}
-.box3d.splitview .v3d-views.col{background:transparent;padding:0}
-.box3d.splitview .v3d-views.col .vgrp:first-of-type{display:flex;flex-direction:row;gap:6px}
-.box3d.splitview .v3d-views.col .vgrp:first-of-type .vlbl,.box3d.splitview .v3d-views.col .vgrp:first-of-type button:not(#b3split):not(#b3full):not(#b3auto){display:none}
-.box3d.splitview .v3d-views button{width:auto;text-align:center;padding:6px 9px;font-size:13px}
-.box3d.splitview .h3d{top:8px;right:8px;max-height:calc(100% - 16px);width:min(270px,40%)}
-body.splitview-on{overflow:hidden}
-.box3d:fullscreen .w3d,.box3d.max .w3d{flex:1;height:auto;min-height:0}
-.box3d:fullscreen .bot3d,.box3d.max .bot3d{margin-top:10px}
-.tip3d .dica{display:inline-block;background:var(--blue);color:#fff;font-size:11px;font-weight:700;padding:1px 8px;border-radius:0 8px 8px 0;margin-right:6px}
-.tip3d.bad .dica{background:var(--red)} .tip3d.ok .dica{background:var(--teal)}
-.tip3d .b3{margin-top:6px}
-.l3{background:rgba(255,255,255,.95);border:2px solid var(--navy);border-radius:9px;padding:2px 8px;font-size:12px;color:var(--navy);white-space:nowrap;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.25);transform:translateY(-6px)}
-.l3 b{font-family:"Courier New",monospace;font-size:13px;display:block}
-.l3 i{font-style:normal;font-size:11px;color:var(--muted)}
-.l3 i:empty{display:none}
-.l3.pre{border-color:var(--slate)}
-.l3.tank{background:rgba(30,58,95,.85);color:#fff;border-color:transparent}.l3.tank i{color:#C9D6E6}
-.l3.alarm{border-color:var(--red);background:#FBE3E0}
-@media (max-height:820px) and (min-width:761px){.w3d{height:clamp(400px,calc(100vh - 140px),1300px);height:clamp(400px,calc(100dvh - 140px),1300px)}}
-@media (max-width:760px){
-  .w3d{height:78vh;height:78dvh}
-  .v3d-views{max-width:calc(100% - 24px)}
-  .bot3d{flex-direction:column}
-  .tip3d{width:auto;max-height:90px}
+/* tudo numa tela só: os painéis ocupam o espaço que sobra entre o título e o rodapé */
+.rodape{display:flex;align-items:center;justify-content:space-between;gap:clamp(12px,2vw,32px);flex-wrap:wrap;border-top:1px solid var(--line);padding:clamp(8px,1.4vh,14px) 0 0;margin-top:clamp(10px,1.8vh,22px);font:400 12px 'IBM Plex Mono',monospace;color:var(--muted)}
+.rodape .cred{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:clamp(12px,.8vw,14px)}.rodape b{color:var(--text);font-family:'Archivo',sans-serif;font-weight:600}
+.contatos{list-style:none;margin:0;padding:0;display:flex;gap:8px;flex-wrap:wrap}
+.contatos a{display:flex;align-items:center;gap:8px;color:var(--text);text-decoration:none;padding:6px 12px 6px 10px;border:1px solid var(--line);border-radius:999px;transition:border-color .2s,background .2s}
+.contatos a:hover{border-color:currentColor;background:color-mix(in srgb,var(--text) 5%,transparent)}
+.contatos svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.contatos span{display:flex;align-items:baseline;gap:6px;font:600 13px 'Archivo',sans-serif}.contatos small{font:400 12px 'IBM Plex Mono',monospace;color:var(--muted)}
+.copy{font-size:12px}
+@media (min-width:721px){
+ .pagina{height:100svh;min-height:0;overflow:hidden;grid-template-rows:auto minmax(0,1fr) auto;padding:clamp(12px,2vh,22px) clamp(16px,4vw,56px)}
+ main{min-height:0;justify-content:flex-start;padding:clamp(6px,1.6vh,22px) 0 0}
+ .chamada .rotulo{font-size:11px}
+ h1{font-size:clamp(28px,min(3.8vw,5.6vh),70px);margin:clamp(4px,.8vh,10px) 0 clamp(4px,.8vh,10px)}
+ .chamada p{font-size:clamp(14px,min(1.05vw,2vh),20px)}
+ .paineis{flex:1 1 auto;min-height:0;margin-top:clamp(10px,2.2vh,30px)}
+ .painel{height:auto;min-height:0}
 }
-footer{max-width:none;margin:0 auto;padding:0 16px 24px;color:var(--muted);font-size:13px}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
-.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.2);opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
-.toast.on{opacity:1}
-/* Bancada 3D fixa: a página ocupa exatamente a janela, sem rolagem */
-html,body{height:100%;overflow:hidden}
-body{display:flex;flex-direction:column;height:100vh;height:100dvh}
-header{position:static;flex:none}
-main{flex:1 1 0;min-height:0;overflow:auto;padding:8px 10px;position:relative;width:100%;margin:0}
-footer{display:none}
-#v-bancada3d.on{position:absolute;inset:8px 10px;display:flex;flex-direction:column}
-#v-bancada3d .box3d{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
-#v-bancada3d .stage3d{flex:1 1 0;min-height:0;display:flex}
-#v-bancada3d .stage3d>.w3d{height:auto;min-height:0;flex:1;align-self:stretch}
-main:has(#v-bancada3d.on){overflow:hidden}
-.navhelp{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px 8px;justify-content:flex-end;align-self:center;max-width:70%;padding-bottom:4px}
-.navhelp span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#DCE6F2;border-radius:999px;padding:3px 11px;font-size:13px;white-space:nowrap}
-.navhelp b{color:#fff}
-body:not([data-view="bancada3d"]) .help-pop-wrap{display:none!important}
-@media (max-width:760px){
-  .top{padding:8px 12px 6px;gap:8px}
-  .brand{gap:8px}.brand svg{width:32px;height:32px}.brand-title{font-size:15px}.brand-sub{display:none}
-  nav{padding:0 12px 8px;gap:6px}nav button{padding:5px 11px;font-size:13px}
-  .btn-hdr-guide b{display:none}
-  main{padding:4px 6px}
-  .box3d.splitview{padding:4px}
-  .box3d.splitview .v3d-views.col .vgrp:first-of-type{flex-wrap:wrap}
-  .clpcard{padding:10px 12px}
-  .clpcard .t3 td{display:block;border-top:0;padding:2px 0}
-  .clpcard .t3 tr{display:block;border-top:1px solid rgba(255,255,255,.12);padding:4px 0}
-  .ctsel button{padding:2px 5px}
-  h1{font-size:22px}.lead{font-size:14px;margin-bottom:8px}
+@media (max-width:1440px) and (min-width:721px){.contatos small{display:none}}
+/* painel aberto: texto numa coluna escura à esquerda, circuito inteiro à direita */
+@media (min-width:721px){
+ .painel .papel{justify-content:flex-end;align-items:center}
+ .painel .papel .diag{width:min(57%,calc(var(--alt) * 1.45));height:94%;margin-right:2.5%}
+ .painel .veu{background:linear-gradient(90deg,color-mix(in srgb,#05080d 92%,var(--cor)) 0%,color-mix(in srgb,#05080d 88%,var(--cor)) 30%,color-mix(in srgb,#05080d 40%,transparent) 38%,transparent 44%)}
+ .info{width:min(36%,30em)!important}
+ .info p{font-size:clamp(14px,1.05vw,19px)}
 }
-@media (max-width:480px){
-  .brand-title{font-size:13.5px}.brand svg{width:28px;height:28px}
-  nav button{padding:4px 9px;font-size:12px}
-}
-/* ---- painéis laterais adaptáveis: acompanham a largura da janela (vista dividida) ---- */
-@media (max-width:1100px){
-  .v3d-views{width:clamp(92px,17vw,184px);top:clamp(6px,1.2vw,12px);left:clamp(6px,1.2vw,12px);bottom:clamp(6px,1.2vw,12px);padding:clamp(4px,.8vw,8px);gap:clamp(3px,.5vw,6px)}
-  .v3d-views button{font-size:clamp(9.5px,1.45vw,14px);padding:clamp(3px,.55vw,6px) clamp(4px,.9vw,11px);border-radius:8px}
-  .v3d-views .vlbl{font-size:clamp(8.5px,1.1vw,11px);margin:3px 2px 0}
-  .h3d{width:clamp(150px,30vw,270px);top:clamp(6px,1.2vw,12px);right:clamp(6px,1.2vw,12px);max-height:calc(100% - 2 * clamp(6px,1.2vw,12px));padding:clamp(6px,1.1vw,12px) clamp(7px,1.3vw,14px);font-size:clamp(10px,1.5vw,14px)}
-  .h3d .hh{font-size:clamp(11px,1.65vw,15px)}
-  .h3d .small{font-size:clamp(9.5px,1.4vw,13px)}
-  .h3d .b3{font-size:clamp(9.5px,1.4vw,14px);padding:clamp(3px,.5vw,6px) clamp(5px,.9vw,11px)}
-  .hudtop{margin:calc(-1 * clamp(6px,1.1vw,12px)) calc(-1 * clamp(7px,1.3vw,14px)) 6px;padding:clamp(5px,.9vw,10px) clamp(7px,1.3vw,14px) 6px;top:calc(-1 * clamp(6px,1.1vw,12px))}
-  .t3{font-size:clamp(9.5px,1.4vw,13px)}.t3 td{padding:clamp(2px,.4vw,4px) 3px;word-break:break-word}
-  .h3dshow{top:clamp(6px,1.2vw,12px);right:clamp(6px,1.2vw,12px);padding:clamp(4px,.7vw,7px) clamp(7px,1.1vw,12px);font-size:clamp(10px,1.5vw,14px)}
-  .box3d.splitview .h3d{width:clamp(150px,30vw,270px);top:clamp(6px,1.2vw,12px);right:clamp(6px,1.2vw,12px)}
-  #perf3d{max-width:calc(100% - clamp(250px,48vw,330px))}
-}
-@media (max-width:760px){#perf3d{top:clamp(6px,1.2vw,12px);max-width:calc(100% - clamp(250px,48vw,330px));font-size:10.5px}}
-.v3d-views button.demo{background:var(--orange);border-color:var(--orange);color:#fff}
-.v3d-views button.demo:hover{background:#ff8a1f}
-.v3d-views button.demo.on{background:var(--red);border-color:var(--red)}
-#perf3d{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;background:rgba(10,18,28,.82);color:#E8EEF5;border:1px solid rgba(255,255,255,.2);border-radius:9px;padding:4px 8px;font:12px/1.3 "IBM Plex Mono","Courier New",monospace;max-width:calc(100% - 330px)}
-#perf3d b{font-size:13px;min-width:62px;text-align:center}
-#perf3d button{background:rgba(255,255,255,.1);color:#E8EEF5;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:1px 7px;font:inherit;cursor:pointer}
-#perf3d button:hover{background:rgba(238,122,16,.35)}
-#lookBanner{display:none;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--ink,#0F2236);color:#F5F6F8;border:1px solid var(--orange);border-left:4px solid var(--orange);border-radius:8px;padding:5px 12px;font:600 11.5px/1.3 "IBM Plex Sans",system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none}
-#perf3d .pfq{display:inline-flex;gap:3px}
-#perf3d .pfq button.on{background:var(--orange);border-color:var(--orange);color:#fff}
-.clppage{display:grid;grid-template-columns:minmax(440px,1.7fr) minmax(300px,1fr);gap:14px;align-items:start;margin-top:8px}
-.clpcol{display:grid;gap:14px}
-.clpcard{background:var(--navy);color:#fff;border-radius:var(--r);padding:14px 16px;font-size:14px;box-shadow:0 1px 2px rgba(15,34,54,.15),0 6px 18px rgba(15,34,54,.12)}
-.clpcard.main{border-top:4px solid var(--orange)}
-.clpcard.main .hh{font-size:19px}
-.clpcard .hh{font-weight:700;font-size:17px;color:#FFD3AE;margin-bottom:4px;font-family:"Bricolage Grotesque","IBM Plex Sans",Calibri,sans-serif}
-.clpcard .small{font-size:13px;opacity:.88;margin-top:4px}
-.clpcard .b3:hover{background:rgba(238,122,16,.25)}
-.ctsel{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}
-.ctsel button{display:inline-flex;flex-direction:column;align-items:center;gap:0;line-height:1;background:rgba(255,255,255,.08);color:#C9D6E6;border:1px solid rgba(255,255,255,.28);border-radius:8px;padding:3px 6px 2px;cursor:pointer}
-.ctsel button b{font-size:10px;letter-spacing:.04em}
-.ctsel button:hover{background:rgba(238,122,16,.25);color:#fff}
-.ctsel button.on{background:var(--orange);border-color:var(--orange);color:#fff}
-.clpcard input[type=number],.clpcard select{border-radius:6px;border:1px solid #9FB1C6;padding:2px 4px}
-@media (max-width:1000px){.clppage{grid-template-columns:1fr}}
-</style>
-</head>
-<body>
-<header id="mainHeader">
-  <div class="top"><div class="brand" title="Idealizado por Lucas Ferreira Vital e Ederson Ivan Cardoso · desenvolvido por Lucas Ferreira Vital"><svg viewBox="0 0 64 64" role="img" aria-label="Logo EducaWEB"><defs><mask id="mhx" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/><g fill="#000"><rect x="13.5" y="0.5" width="12" height="37"/><rect x="13.5" y="0.5" width="31" height="12"/><rect x="13.5" y="13" width="25" height="12"/><rect x="13.5" y="25.5" width="31" height="12"/></g></mask></defs><polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#F5F6F8" stroke="#F5F6F8" stroke-width="5" stroke-linejoin="round"/><g transform="translate(14 14) scale(0.75)"><g mask="url(#mhx)" fill="#EE7A10"><rect x="6" y="9" width="7" height="37" rx="1.5"/><rect x="6" y="39" width="30" height="7" rx="1.5"/></g><g fill="#0F2236"><rect x="16" y="3" width="7" height="32" rx="1.5"/><rect x="16" y="3" width="26" height="7" rx="1.5"/><rect x="16" y="15.5" width="20" height="7" rx="1.5"/><rect x="16" y="28" width="26" height="7" rx="1.5"/></g></g></svg><div><span class="brand-title">Controle de Nível Simples</span><small class="brand-sub">Educa<em>WEB</em> · Simulador didático</small></div></div>
-  <div class="hdr-actions">
-    <div class="help-pop-wrap">
-      <button id="btnHdrGuide" class="btn-hdr-guide" type="button" title="Guia visual de atalhos e controles 3D"><b>Controles 3D</b></button>
-      <div id="popHdrGuide" class="hdr-popover">
-        <div class="pop-title"><b>Guia de Controles 3D</b></div>
-        <div class="pop-row"><span class="pop-k"><kbd>Clique do scroll</kbd></span><span class="pop-v">Liga/desliga a Câmera Livre (mouse olha)</span></div>
-        <div class="pop-row"><span class="pop-k"><kbd>Arrastar</kbd> (mouse)</span><span class="pop-v">Girar câmera / órbita</span></div>
-        <div class="pop-row"><span class="pop-k"><kbd>Roda do mouse</kbd></span><span class="pop-v">Zoom aproxima / afasta</span></div>
-        <div class="pop-row"><span class="pop-k"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / <kbd>Setas</kbd></span><span class="pop-v">Andar pelo laboratório</span></div>
-        <div class="pop-row"><span class="pop-k"><kbd>Q</kbd> / <kbd>E</kbd></span><span class="pop-v">Subir / descer visão</span></div>
-        <div class="pop-row"><span class="pop-k"><kbd>Shift</kbd></span><span class="pop-v">Velocidade rápida</span></div>
-        <div class="pop-row"><span class="pop-k"><kbd>Esc</kbd></span><span class="pop-v">Sai da Câmera Livre e solta o cursor</span></div>
-      </div>
-    </div>
-  </div>
-  </div>
-  <nav id="nav">
-    <button data-v="bancada3d"><span class="n" style="background:var(--teal)">3D</span>Bancada 3D</button>
-    <button data-v="clpcfg"><span class="n" style="background:var(--orange)">PLC</span>CLP</button>
-  </nav>
-</header>
+@media (max-height:800px) and (min-width:721px){.painel.aberto .icone{opacity:0;transition:opacity .2s}}
+@media (max-width:720px){.paineis{flex-direction:column;gap:8px}.painel,.painel.aberto{width:100%}.painel{height:84px;transition:height .5s cubic-bezier(.65,0,.35,1)}.painel.aberto{height:min(560px,calc(100svh - 300px));min-height:470px}
+.icone{top:15px;left:16px;transform:none}.painel.aberto .icone{left:16px}.vertical{writing-mode:horizontal-tb;transform:none;left:84px;bottom:auto;top:24px}.vertical small{margin:0 0 0 10px}
+.info{left:18px;right:18px;width:auto;bottom:18px}.info h2{font-size:24px}.info p{font-size:14px}}
 
-<main>
-<!-- ============ BANCADA 3D ============ -->
-<section class="view" id="v-bancada3d">
-  <div class="box3d" id="box3d">
-    <div class="stage3d" id="stage3d">
-    <div class="clpdock" id="clpDock"><div class="dockhead"><b>CLP DVP20SX2 · programação</b><button class="btn" id="dockClose">✕ Fechar painel</button></div></div>
-    <div class="vfddock" id="vfdDock"><div class="dockhead"><span class="vfdtabs" id="vfdTabs"><button data-d="pf525">PF525</button><button data-d="atv12">ATV12</button><button data-d="cfw500">CFW500</button></span><span style="display:flex;gap:6px"><button class="btn" id="vfdBig" title="Abre a IHM ampliada numa janela">IHM ampliada</button><button class="btn" id="vfdDockClose">✕ Fechar</button></span></div><div id="vfdDockBody"></div></div>
-    <div class="w3d" id="w3d">
-      <div class="load3d" id="load3d">Carregando a cena 3D…</div>
-      <div class="v3d-views" id="v3d-views">
-        <button id="v3dToggle" class="vtog" title="Mostrar ou ocultar o menu">☰ Menu</button>
-        <div class="vgrp"><div class="vlbl">Ações</div><button id="b3split" class="full" aria-pressed="false">◫ Vista lado a lado</button><button id="b3full">⛶ Tela cheia</button><button id="b3auto">⚡ Montar automaticamente</button><button id="b3vfd">🎛 Inversores</button><button id="b3cond">🔌 Eletrodutos: visíveis</button><button id="b3prof" title="Abre a área do professor (erros de zero do TT-104 e do LT-101)">🎓 Professor</button><button id="b3therm">🌡 Visão térmica</button><button id="b3reset">↺ Recomeçar</button><button id="b3demo" class="demo" aria-pressed="false" title="Monta a bancada e simula sem programa: enche até a boia superior e esvazia até a inferior">▶ Simular sem programa</button></div>
-        <div class="vgrp"><div class="vlbl">Vistas</div><button data-view="geral">Vista geral</button><button data-view="topo">Topo do tanque</button><button data-view="lateral">Lateral do tanque</button><button data-view="acrilico">Tanque de acrílico</button><button data-view="tubulacao">Tubulação</button><button data-view="painel">Painel</button><button data-view="clp">CLP</button><button data-view="inversor">Inversores</button></div>
-      </div>
-      <div class="h3d" id="h3d"></div>
-      <button class="h3dshow" id="h3dShow" title="Mostrar o painel do processo">📊 Painel</button>
-    </div>
-    </div>
-    <div class="bot3d"><div class="tray3d" id="tray3d"></div><div class="tip3d" id="tip3d"></div></div>
-    <div class="ovl3d" id="ovl3d"><div class="ovlbox"><div class="ovlhead"><b>Ligação do PT100 · TE-104 → TT-104 → CLP</b><button class="btn" id="ovlClose">✕ Fechar e voltar à bancada</button></div><div id="ovlBody"></div></div></div>
-    <div class="ovl3d" id="ovlVfd"><div class="ovlbox" style="max-width:1180px"><div class="ovlhead"><b id="vfdTitle">Inversor</b><button class="btn" id="vfdClose">✕ Fechar e voltar à bancada</button></div><div id="vfdBody"></div></div></div>
-  </div>
+.diag .tr{fill:none;stroke:#1d2533;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.diag .fino{stroke-width:1.2}.diag .ch{fill:#f7f5f0}
+.diag .tx{fill:#1d2533;font:600 13px 'IBM Plex Mono',monospace}.diag .g{font-size:20px}.diag .peq{font-size:11px}
+.diag .no{fill:#1d2533}.diag .cheio{fill:#1d2533}
+.diag .l{fill:none;stroke:#8d96a3;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.diag .l.on{stroke:var(--fio);stroke-width:3;stroke-dasharray:7 9;animation:flui .55s linear infinite}
+.diag .l.ret{stroke:var(--ret);stroke-width:2.4;stroke-dasharray:4 9;animation:flui2 .9s linear infinite}
+.diag .l.cheia{stroke:var(--fio);stroke-width:3}
+.diag .l.rev{animation-direction:reverse}
+@keyframes flui{to{stroke-dashoffset:-16}}@keyframes flui2{to{stroke-dashoffset:-13}}
+.diag[data-tipo="cmd"]{--fio:#ee7a10;--ret:#ee7a10}
+.diag[data-tipo="hid"]{--fio:#c0392b;--ret:#2f6fd0}
+.diag[data-tipo="pne"]{--fio:#1f6fd1;--ret:#7fb2ff}.diag[data-tipo="niv"]{--fio:#2e8b7a;--ret:#2e8b7a}.diag .agua{fill:rgba(47,127,224,.32);transform-box:fill-box;transform-origin:50% 100%;animation:nivel 9s ease-in-out infinite alternate}.diag .brilho{animation:brilho 1.4s ease-in-out infinite alternate}@keyframes nivel{from{transform:scaleY(.28)}to{transform:scaleY(.86)}}@keyframes brilho{from{opacity:.35}to{opacity:1}}
+.painel .papel video.vid{position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;object-fit:cover;object-position:72% 62%;border-radius:0;background:#0f2236}@media (max-width:720px){.painel .papel video.vid{object-position:60% 55%}}.diag .lamp.acesa{fill:#ffd166;stroke:#d39b00}
+.diag .bob.on{fill:rgba(238,122,16,.25);stroke:#ee7a10}
+.diag .bolha{fill:#7fb2ff;opacity:0}
+
+/* conteúdo indexável abaixo da primeira tela */
+.conteudo{position:relative;z-index:2;max-width:1100px;margin:0 auto;padding:clamp(40px,8vh,96px) clamp(16px,4vw,56px) clamp(48px,8vh,96px);border-top:1px solid var(--line)}
+.conteudo h2{font-weight:800;font-size:clamp(24px,2.6vw,38px);letter-spacing:-.015em;line-height:1.15;margin:clamp(32px,5vh,56px) 0 14px}
+.conteudo h2:first-child{margin-top:0}
+.conteudo p{color:var(--muted);line-height:1.65;font-size:clamp(15px,1.1vw,18px);max-width:46em;margin:0 0 12px}
+.conteudo .lead{color:var(--text);font-size:clamp(16px,1.25vw,20px)}
+.cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:22px}
+.cartoes article{border:1px solid var(--line);border-top:3px solid var(--cor);border-radius:16px;padding:18px 18px 8px;background:var(--bg2)}
+.cartoes h3{margin:0 0 8px;font-size:clamp(17px,1.3vw,20px);line-height:1.3}
+.cartoes a{color:var(--text);text-decoration:none}.cartoes a:hover{text-decoration:underline;text-decoration-color:var(--cor);text-underline-offset:4px}
+.cartoes a:focus-visible,.faq summary:focus-visible{outline:3px solid var(--foco);outline-offset:3px}
+.passos{margin:0;padding-left:1.3em;color:var(--muted);line-height:1.7;font-size:clamp(15px,1.1vw,18px);max-width:46em}.passos b{color:var(--text)}
+.faq{display:grid;gap:8px;max-width:52em}
+.faq details{border:1px solid var(--line);border-radius:12px;background:var(--bg2);padding:0 16px}
+.faq summary{cursor:pointer;font-weight:600;padding:14px 0;list-style-position:outside}
+.faq details p{margin:0 0 14px}
+.conteudo .cred-fim{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font:400 12px "IBM Plex Mono",monospace}.cred-fim b{color:var(--text);font-family:"Archivo",sans-serif}
+</style><meta name="robots" content="index,follow,max-image-preview:large"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://educaweb.online/#site","url":"https://educaweb.online/","name":"EducaWEB","description":"Simuladores de comandos elétricos, hidráulica, pneumática e controle de nível no navegador, em português.","inLanguage":"pt-BR","publisher":{"@id":"https://educaweb.online/#org"}},{"@type":"Organization","@id":"https://educaweb.online/#org","name":"EducaWEB","url":"https://educaweb.online/","logo":"https://educaweb.online/og-image.png","founder":[{"@type":"Person","name":"Lucas Ferreira Vital"},{"@type":"Person","name":"Ederson Ivan Cardoso"}]},{"@type":"WebApplication","name":"ComandoWEB","url":"https://educaweb.online/ComandoWEB/index.html","description":"Simulador de comandos elétricos industriais no navegador, com contatores, relés, botoeiras e motores.","applicationCategory":"EducationalApplication","operatingSystem":"Qualquer sistema com navegador","browserRequirements":"Requer JavaScript","inLanguage":"pt-BR","isPartOf":{"@id":"https://educaweb.online/#site"}},{"@type":"WebApplication","name":"HidráulicaWEB","url":"https://educaweb.online/HidraulicaWEB/index.html","description":"Editor e simulador de circuitos hidráulicos e eletro-hidráulicos com simbologia ISO 1219.","applicationCategory":"EducationalApplication","operatingSystem":"Qualquer sistema com navegador","browserRequirements":"Requer JavaScript","inLanguage":"pt-BR","isPartOf":{"@id":"https://educaweb.online/#site"}},{"@type":"WebApplication","name":"PneumáticaWEB","url":"https://educaweb.online/PneumaticaWEB/index.html","description":"Editor e simulador de circuitos pneumáticos e eletropneumáticos com simbologia ISO 1219 e GRAFCET.","applicationCategory":"EducationalApplication","operatingSystem":"Qualquer sistema com navegador","browserRequirements":"Requer JavaScript","inLanguage":"pt-BR","isPartOf":{"@id":"https://educaweb.online/#site"}},{"@type":"WebApplication","name":"NívelWEB","url":"https://educaweb.online/NivelWEB/index.html","description":"Bancada 3D de controle de nível e temperatura no navegador, com CLP, inversor de frequência, boias, resistência e sensor PT100.","applicationCategory":"EducationalApplication","operatingSystem":"Qualquer sistema com navegador","browserRequirements":"Requer JavaScript e WebGL","inLanguage":"pt-BR","isPartOf":{"@id":"https://educaweb.online/#site"}}]}</script></head><body>
+<div id="borrao" aria-hidden="true"><div class="b" data-i="0"><img src="data:image/jpeg;base64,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" alt=""></div><div class="b" data-i="1"><img src="data:image/jpeg;base64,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" alt=""></div><div class="b" data-i="2"><img src="data:image/jpeg;base64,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" alt=""></div></div><canvas id="fundo" aria-hidden="true"></canvas>
+<div class="pagina">
+<header class="entra"><a class="marca" href="#"><svg class="selo" viewBox="0 0 64 64" aria-hidden="true"><defs><mask id="mEWp" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/><g fill="#000"><rect x="13.5" y="0.5" width="12" height="37"/><rect x="13.5" y="0.5" width="31" height="12"/><rect x="13.5" y="13" width="25" height="12"/><rect x="13.5" y="25.5" width="31" height="12"/></g></mask></defs><polygon class="mk-hex" points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#0F2236" stroke="#0F2236" stroke-width="5" stroke-linejoin="round"/><g transform="translate(14 14) scale(0.75)"><g mask="url(#mEWp)" fill="#EE7A10"><rect x="6" y="9" width="7" height="37" rx="1.5"/><rect x="6" y="39" width="30" height="7" rx="1.5"/></g><g class="mk-e" fill="#F5F6F8"><rect x="16" y="3" width="7" height="32" rx="1.5"/><rect x="16" y="3" width="26" height="7" rx="1.5"/><rect x="16" y="15.5" width="20" height="7" rx="1.5"/><rect x="16" y="28" width="26" height="7" rx="1.5"/></g></g></svg>EducaWEB</a><nav class="menu" aria-label="Seções"><a class="reportar" href="https://docs.google.com/forms/d/e/1FAIpQLScvwhxR_dPJLsjz-sLVfchfGrIAKXNVmgeXWEyI-qpZTwqw0g/viewform?usp=pp_url&amp;entry.1089698257=Portal+%28p%C3%A1gina+inicial%29" target="_blank" rel="noopener" title="Reportar um erro" aria-label="Reportar um erro"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3 3 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6zM12 20v-9M6.5 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg><span>Reportar erro</span></a><button class="tema" id="tema" type="button">Tema</button></nav></header>
+<main><div class="chamada">
+<h1 class="entra d2">Comandos <span class="c1">elétricos</span>,<br><span class="c2">hidráulica</span>,<br><span class="c3">pneumática</span> e <span class="c4">controle de nível</span></h1>
+<p class="entra d3">Monte o circuito, simule e veja funcionar, sem precisar instalar nada.</p></div>
+<nav class="paineis" id="simuladores" aria-label="Simuladores"><a class="painel" href="ComandoWEB/index.html" style="--cor:#ee7a10" data-i="0">
+  <div class="foto papel"><svg class="diag circ" data-tipo="cmd" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><text x="60" y="22" class="tx" text-anchor="middle">L1</text><path class="l" data-l="sup" d="M60 30v40" /><path class="tr" d="M60 70v8M60 110v8"/><rect class="tr" x="54" y="78" width="12" height="32"/><path class="tr fino" d="M60 78v32"/><text x="72" y="98" class="tx"></text><path class="l" data-l="sup" d="M60 118v42" /><path class="tr" d="M60 160v12M60 196v12"/><line class="tr lam" data-c="K1" data-t="NA" data-x="60" data-y="160" x1="60" y1="196" x2="0" y2="0"/><text x="72" y="190" class="tx"></text><path class="l" data-l="pot" d="M60 208v32" /><path class="l" data-l="pot" d="M60 274v28" /><text x="95" y="22" class="tx" text-anchor="middle">L2</text><path class="l" data-l="sup" d="M95 30v40" /><path class="tr" d="M95 70v8M95 110v8"/><rect class="tr" x="89" y="78" width="12" height="32"/><path class="tr fino" d="M95 78v32"/><text x="107" y="98" class="tx"></text><path class="l" data-l="sup" d="M95 118v42" /><path class="tr" d="M95 160v12M95 196v12"/><line class="tr lam" data-c="K1" data-t="NA" data-x="95" data-y="160" x1="95" y1="196" x2="0" y2="0"/><text x="107" y="190" class="tx"></text><path class="l" data-l="pot" d="M95 208v32" /><path class="l" data-l="pot" d="M95 274v28" /><text x="130" y="22" class="tx" text-anchor="middle">L3</text><path class="l" data-l="sup" d="M130 30v40" /><path class="tr" d="M130 70v8M130 110v8"/><rect class="tr" x="124" y="78" width="12" height="32"/><path class="tr fino" d="M130 78v32"/><text x="142" y="98" class="tx">F1</text><path class="l" data-l="sup" d="M130 118v42" /><path class="tr" d="M130 160v12M130 196v12"/><line class="tr lam" data-c="K1" data-t="NA" data-x="130" data-y="160" x1="130" y1="196" x2="0" y2="0"/><text x="142" y="190" class="tx">K1</text><path class="l" data-l="pot" d="M130 208v32" /><path class="l" data-l="pot" d="M130 274v28" /><rect class="tr" x="48" y="240" width="94" height="34"/><path class="tr fino" d="M60 250h20v14h20v-14h20"/><text x="150" y="262" class="tx">F7</text><path class="l" data-l="pot" d="M60 302l20 18M95 302v14M130 302l-20 18" /><g class="motor"><circle class="tr" cx="95" cy="350" r="32"/><g class="rotor"><path class="tr fino" d="M95 320v5M95 375v5M65 350h5M120 350h5"/></g><text x="95" y="346" class="tx g" text-anchor="middle">M</text><text x="95" y="366" class="tx" text-anchor="middle">3~</text></g><text x="232" y="22" class="tx">L1</text><path class="l" data-l="sup" d="M240 30H480" /><text x="232" y="398" class="tx">N</text><path class="l" data-l="neu" d="M240 390H480" /><path class="l" data-l="sup" d="M300 30v20" /><path class="tr" d="M300 50v8M300 90v8"/><rect class="tr" x="294" y="58" width="12" height="32"/><path class="tr fino" d="M300 58v32"/><text x="312" y="78" class="tx">F2</text><path class="l" data-l="sup" d="M300 98v12" /><path class="tr" d="M300 110v12M300 146v12"/><path class="tr" d="M300 122h9"/><line class="tr lam" data-c="F7" data-t="NF" data-x="300" data-y="110" x1="300" y1="146" x2="0" y2="0"/><text x="312" y="140" class="tx">F7</text><path class="l" data-l="sup" d="M300 158v8" /><path class="tr" d="M300 166v12M300 202v12"/><path class="tr" d="M300 178h9"/><line class="tr lam" data-c="S0" data-t="NF" data-x="300" data-y="166" x1="300" y1="202" x2="0" y2="0"/><g class="bot" data-c="S0"><path class="tr fino" stroke-dasharray="3 3" d="M270 190H294"/><path class="tr" d="M270 182v16M270 182h5M270 198h5"/></g><text x="312" y="196" class="tx">S0</text><path class="l" data-l="ram" d="M300 214v10" /><path class="l" data-l="s1" d="M300 224v8" /><path class="l" data-l="sel" d="M300 224H390v8" /><path class="tr" d="M300 232v12M300 268v12"/><line class="tr lam" data-c="S1" data-t="NA" data-x="300" data-y="232" x1="300" y1="268" x2="0" y2="0"/><g class="bot" data-c="S1"><path class="tr fino" stroke-dasharray="3 3" d="M270 256H294"/><path class="tr" d="M270 248v16M270 248h5M270 264h5"/></g><text x="312" y="262" class="tx">S1</text><path class="tr" d="M390 232v12M390 268v12"/><line class="tr lam" data-c="K1" data-t="NA" data-x="390" data-y="232" x1="390" y1="268" x2="0" y2="0"/><text x="402" y="262" class="tx">K1</text><path class="l" data-l="s1" d="M300 280v12" /><path class="l" data-l="sel" d="M390 280v12H300" /><path class="l" data-l="ram" d="M300 292v16" /><rect class="tr bob" x="284" y="308" width="32" height="26"/><text x="324" y="326" class="tx">K1</text><path class="l" data-l="ram" d="M300 334v56" /><path class="l" data-l="sup" d="M460 30v202" /><path class="tr" d="M460 232v12M460 268v12"/><line class="tr lam" data-c="K1" data-t="NA" data-x="460" data-y="232" x1="460" y1="268" x2="0" y2="0"/><text x="472" y="262" class="tx">K1</text><path class="l" data-l="lam" d="M460 280v26" /><circle class="tr lamp" cx="460" cy="322" r="16"/><path class="tr fino" d="M449 311l22 22M471 311l-22 22"/><text x="482" y="326" class="tx">H1</text><path class="l" data-l="lam" d="M460 338v52" /><circle cx="300" cy="30" r="3.5" class="no"/><circle cx="460" cy="30" r="3.5" class="no"/><circle cx="300" cy="390" r="3.5" class="no"/><circle cx="460" cy="390" r="3.5" class="no"/><circle cx="300" cy="224" r="3.5" class="no"/><circle cx="300" cy="292" r="3.5" class="no"/></svg></div>
+  <div class="ruido"></div>
+  <div class="veu"></div>
+  <div class="icone"><svg viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="8" fill="#ee7a10"/><rect x="4.5" y="5.5" width="23" height="21" rx="3.2" fill="none" stroke="#fff" stroke-width="2.1"/><path d="M4.5 10.3H27.5" stroke="#fff" stroke-width="1.6"/><circle cx="7.7" cy="7.9" r=".9" fill="#fff"/><circle cx="10.3" cy="7.9" r=".9" fill="#fff"/><circle cx="12.9" cy="7.9" r=".9" fill="#fff"/><path d="M13.5 12.6V14.6M13.5 21.6V23.8" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><rect x="8.6" y="14.6" width="9.8" height="7" rx="1.2" fill="none" stroke="#fff" stroke-width="2.1"/><path d="M17 17.4L25 21.2L21.6 22.2L23.6 25.9L22 26.8L20 23.1L17.5 25.4Z" fill="#fff" stroke="#ee7a10" stroke-width="1" stroke-linejoin="round"/></svg></div>
+  <div class="vertical">Comandos elétricos <small>ComandoWEB</small></div>
+  <div class="info"><div class="tipo">ComandoWEB</div><h2>Comandos elétricos</h2>
+    <p class="anim" data-txt="Software de simulação de comandos elétricos que roda direto no navegador. Monte partidas com contatores, relés, botoeiras e motores, simule o circuito e veja a corrente passar. Traz soft-starter SSW06 e inversor CFW500 com parametrização e os manuais WEG."></p>
+    <div class="linha"><span class="abrir">Abrir <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span><span class="chip">IEC 60617</span><span class="chip">WEG SSW06 / CFW500</span><span class="chip">PDF e imagem</span></div></div>
+</a><a class="painel" href="HidraulicaWEB/index.html" style="--cor:#c0392b" data-i="1">
+  <div class="foto papel"><svg class="diag circ" data-tipo="hid" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect class="tr" x="120" y="50" width="240" height="50"/><g class="emb"><rect class="tr ch" x="130" y="52" width="10" height="46"/><rect class="tr ch" x="140" y="71" width="232" height="8"/></g><text x="120" y="40" class="tx">1A1</text><path class="tr" d="M140 100v6M340 100v6"/><path class="l" data-l="A" d="M140 106V150H270V190" /><path class="l" data-l="B" d="M340 106V165H300V190" /><g class="valv"><rect class="tr" x="195" y="190" width="60" height="50"/><rect class="tr" x="255" y="190" width="60" height="50"/><path class="tr seta" d="M210 236V196M240 196V236"/><path class="tr pont" d="M205 202l5-8 5 8M235 230l5 8 5-8"/><path class="tr seta" d="M270 236L300 196M270 196L300 236"/><path class="tr pont" d="M293 197l7-2-1 7M293 233l7 3-1-7"/><rect class="tr" x="177" y="203" width="18" height="24"/><path class="tr fino" d="M181 227l10-24"/><path class="tr" d="M315 215l6-8 6 16 6-16 6 16 6-8"/></g><text x="322" y="264" class="tx">1V1</text><text x="160" y="252" class="tx">Y1</text><path class="l" data-l="P" d="M270 330V240" /><path class="l" data-l="R" d="M270 280H180V292" /><path class="l" data-l="T" d="M300 240V300H460V384" /><rect class="tr" x="166" y="292" width="28" height="40"/><path class="tr fino lim" d="M174 296v32"/><path class="tr" d="M194 312l6-4-6-4"/><path class="tr" d="M194 322h4l3-5 3 10 3-10 3 5"/><text x="140" y="318" class="tx">0V1</text><path class="l" data-l="R2" d="M180 332V384" /><path class="l" data-l="P2" d="M232 280V262" /><circle class="tr" cx="232" cy="250" r="12"/><path class="tr fino ponteiro" d="M232 250l-7 5"/><circle class="tr" cx="270" cy="348" r="18"/><path d="M270 332l-7 11h14z" class="cheio"/><g class="girar" data-cx="270" data-cy="348"><path class="tr fino" d="M270 352v10"/></g><path class="tr fino" d="M252 346h-14M252 350h-14"/><circle class="tr" cx="224" cy="348" r="14"/><text x="224" y="353" class="tx" text-anchor="middle">M</text><text x="296" y="352" class="tx">0P1</text><path class="l" data-l="S" d="M270 366V384" /><path class="tr" d="M256 384v12h28v-12"/><path class="tr" d="M166 384v12h28v-12"/><path class="tr" d="M446 384v12h28v-12"/><circle cx="270" cy="280" r="3.5" class="no"/><circle cx="232" cy="280" r="3.5" class="no"/></svg></div>
+  <div class="ruido"></div>
+  <div class="veu"></div>
+  <div class="icone"><svg viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="8" fill="#a3221c"/><rect x="5" y="12" width="15" height="9" fill="none" stroke="#fff" stroke-width="2"/><path d="M10 12v9" stroke="#fff" stroke-width="2.6"/><path d="M11.3 16.5H27" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M22 5.5c-1.6 2.2-2.4 3.5-2.4 4.6a2.4 2.4 0 0 0 4.8 0c0-1.1-.8-2.4-2.4-4.6z" fill="#fff"/></svg></div>
+  <div class="vertical">Hidráulica <small>HidráulicaWEB</small></div>
+  <div class="info"><div class="tipo">HidráulicaWEB</div><h2>Hidráulica</h2>
+    <p class="anim" data-txt="Simulador de hidráulica e eletro-hidráulica em português, com símbolos pela ISO 1219. Bombas, válvulas, cilindros e motores com pressões e vazões calculadas, diagramas trajeto-passo e diagrama de estado."></p>
+    <div class="linha"><span class="abrir">Abrir <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span><span class="chip">ISO 1219</span><span class="chip">Arquivos .ct</span><span class="chip">Trajeto-passo</span></div></div>
+</a><a class="painel" href="PneumaticaWEB/index.html" style="--cor:#2f7fe0" data-i="2">
+  <div class="foto papel"><svg class="diag circ" data-tipo="pne" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect class="tr" x="120" y="50" width="240" height="50"/><g class="emb"><rect class="tr ch" x="130" y="52" width="10" height="46"/><rect class="tr ch" x="140" y="71" width="232" height="8"/></g><text x="120" y="40" class="tx">1A1</text><path class="tr" d="M140 100v6M340 100v6"/><path class="l" data-l="A" d="M140 106V150H262V190" /><path class="l" data-l="B" d="M340 106V165H298V190" /><g class="valv"><rect class="tr" x="160" y="190" width="80" height="50"/><path class="tr seta" d="M200 236L182 196M218 196L228 236"/><path class="tr pont" d="M179 204l3-8 5 7M222 230l6 6 1-8"/><path class="tr" d="M167 236v-8M163 228h8"/><rect class="tr" x="240" y="190" width="80" height="50"/><path class="tr seta" d="M280 236L298 196M262 196L252 236"/><path class="tr pont" d="M291 201l7-5 1 8M247 230l5 6 4-7"/><path class="tr" d="M308 236v-8M304 228h8"/><rect class="tr" x="142" y="203" width="18" height="24"/><path class="tr fino" d="M146 227l10-24"/><path class="tr" d="M320 215l6-8 6 16 6-16 6 16 6-8"/></g><text x="345" y="264" class="tx">1V1</text><text x="125" y="252" class="tx">Y1</text><path class="l" data-l="P" d="M280 330V240" /><path class="l" data-l="E5" d="M252 240V262" /><path class="l" data-l="E3" d="M308 240V262" /><rect class="tr" x="246" y="262" width="12" height="18"/><path class="tr fino" d="M246 268h12M246 274h12"/><text x="234" y="256" class="tx peq">5</text><g class="sopro" data-e="E5"><circle class="bolha" cx="252" cy="286" r="3"/><circle class="bolha" cx="252" cy="286" r="3"/><circle class="bolha" cx="252" cy="286" r="3"/><circle class="bolha" cx="252" cy="286" r="3"/><circle class="bolha" cx="252" cy="286" r="3"/></g><rect class="tr" x="302" y="262" width="12" height="18"/><path class="tr fino" d="M302 268h12M302 274h12"/><text x="317" y="256" class="tx peq">3</text><g class="sopro" data-e="E3"><circle class="bolha" cx="308" cy="286" r="3"/><circle class="bolha" cx="308" cy="286" r="3"/><circle class="bolha" cx="308" cy="286" r="3"/><circle class="bolha" cx="308" cy="286" r="3"/><circle class="bolha" cx="308" cy="286" r="3"/></g><text x="285" y="256" class="tx peq">1</text><text x="248" y="186" class="tx peq">4</text><text x="302" y="186" class="tx peq">2</text><circle class="tr" cx="280" cy="348" r="18"/><path class="tr" d="M280 334l-7 11h14z"/><text x="306" y="352" class="tx">0Z1</text><circle class="tr" cx="200" cy="300" r="12"/><path class="tr fino ponteiro" d="M200 300l-6 5"/><path class="l" data-l="M" d="M212 300H280" /><circle cx="280" cy="300" r="3.5" class="no"/></svg></div>
+  <div class="ruido"></div>
+  <div class="veu"></div>
+  <div class="icone"><svg viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="8" fill="#1f6fd1"/><rect x="5" y="12" width="15" height="9" fill="none" stroke="#fff" stroke-width="2"/><path d="M10 12v9" stroke="#fff" stroke-width="2.6"/><path d="M11.3 16.5H27" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><g fill="none" stroke="#fff" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 5.6h7.4a1.3 1.3 0 1 0-1.3-1.3"/><path d="M14.5 7.7h12.4a1.3 1.3 0 1 1-1.3 1.3"/><path d="M17.5 9.8h3.6"/></g></svg></div>
+  <div class="vertical">Pneumática <small>PneumáticaWEB</small></div>
+  <div class="info"><div class="tipo">PneumáticaWEB</div><h2>Pneumática</h2>
+    <p class="anim" data-txt="Simulador de pneumática e eletropneumática que roda direto no navegador. Cilindros, válvulas, temporizadores, módulo lógico e GRAFCET, diagrama de estado e exemplos prontos para abrir."></p>
+    <div class="linha"><span class="abrir">Abrir <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span><span class="chip">ISO 1219</span><span class="chip">GRAFCET</span><span class="chip">CLP</span></div></div>
+</a>
+<a class="painel" href="NivelWEB/index.html" style="--cor:#2e8b7a" data-i="3">
+  <div class="foto papel"><video class="vid" src="NivelWEB/bancada.webm" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
+  <div class="ruido"></div>
+  <div class="veu"></div>
+  <div class="icone"><svg viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="8" fill="#2e8b7a"/><rect x="8" y="6" width="16" height="20" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 16c3-2.4 5 2.4 8 0s5 2.4 8 0v10H8z" fill="#fff"/></svg></div>
+  <div class="vertical">Controle de nível <small>NívelWEB</small></div>
+  <div class="info"><div class="tipo">NívelWEB</div><h2>Controle de nível</h2>
+    <p class="anim" data-txt="Bancada 3D de controle de nível e temperatura que roda direto no navegador. Programe o CLP em ladder, comande a bomba por inversor, ajuste o setpoint da resistência e calibre o sensor PT100 em um laboratório com quadro elétrico e instrumentos."></p>
+    <div class="linha"><span class="abrir">Abrir <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span><span class="chip">CLP 20 E/S</span><span class="chip">Ladder</span><span class="chip">Inversor 4–20 mA</span><span class="chip">3D</span></div></div>
+</a></nav></main>
+<footer class="rodape" id="contato">
+  <div class="cred"><span>Desenvolvido por <b>Lucas Ferreira Vital</b> e <b>Ederson Ivan Cardoso</b></span></div>
+  <span class="copy">© 2026 EducaWEB · Todos os direitos reservados</span>
+</footer>
+</div>
+<section class="conteudo" id="sobre" aria-labelledby="t-sobre">
+<h2 id="t-sobre">Simuladores online de comandos elétricos, hidráulica, pneumática e controle de nível</h2>
+<p class="lead">O EducaWEB reúne quatro simuladores para estudar automação industrial: monte o circuito, simule e acompanhe corrente, pressão, vazão e nível. Tudo roda no navegador, em português, sem precisar instalar nada.</p>
+<div class="cartoes">
+<article style="--cor:#ee7a10"><h3><a href="ComandoWEB/index.html">ComandoWEB: comandos elétricos</a></h3><p>Monte partidas com contatores, relés, botoeiras e motores, simule o circuito e veja a corrente passar. Inclui soft-starter e inversor de frequência com parametrização.</p>+
++</div>+
++<h2>Como funciona</h2>
+<article style="--cor:#c0392b"><h3><a href="HidraulicaWEB/index.html">HidráulicaWEB: hidráulica e eletro-hidráulica</a></h3><p>Símbolos pela ISO 1219, com bombas, válvulas, cilindros e motores. Pressões e vazões calculadas, diagrama trajeto-passo e diagrama de estado.</p>+
++</div>+
++<h2>Como funciona</h2>
+<article style="--cor:#2f7fe0"><h3><a href="PneumaticaWEB/index.html">PneumáticaWEB: pneumática e eletropneumática</a></h3><p>Cilindros, válvulas, temporizadores, módulo lógico e GRAFCET, com diagrama de estado e exemplos prontos para abrir e estudar.</p>+
++</div>+
++<h2>Como funciona</h2>
+</div>
+<h2>Como funciona</h2>
+<ol class="passos">
+<li><b>Escolha o simulador</b> de acordo com o assunto da aula.</li>
+<li><b>Monte o circuito</b> arrastando componentes da biblioteca e ligando um ao outro.</li>
+<li><b>Simule</b> e acompanhe o funcionamento: corrente, pressão, vazão e movimento dos atuadores.</li>
+<li><b>Salve o desenho</b> no seu computador e abra de novo quando quiser.</li>
+</ol>
+<h2>Para quem é</h2>
+<p>Para estudantes e professores de cursos técnicos e de engenharia que trabalham com automação industrial, comandos elétricos, hidráulica e pneumática, em sala de aula ou no estudo individual.</p>
+<h2>Perguntas frequentes</h2>
+<div class="faq">
+<details><summary>Preciso instalar algum programa?</summary><p>Não. Os simuladores abrem direto no navegador do computador, sem instalação e sem cadastro.</p></details>
+<details><summary>Em qual idioma estão os simuladores?</summary><p>Em português do Brasil, incluindo menus, ajuda e mensagens.</p></details>
+<details><summary>Quais normas de simbologia são usadas?</summary><p>Os símbolos de hidráulica e pneumática seguem a ISO 1219, e a parte elétrica segue a IEC 60617.</p></details>
+<details><summary>Posso salvar e reabrir meus circuitos?</summary><p>Sim. Os desenhos são salvos em arquivos no seu computador (.fwh na hidráulica e .fwp na pneumática) e podem ser abertos depois.</p></details>
+<details><summary>Como informo um erro ou sugiro uma melhoria?</summary><p>Use o botão de reportar erro no topo desta página e nos simuladores, ou o item Reportar um erro do menu Ajuda.</p></details>
+<details><summary>Quem desenvolveu o EducaWEB?</summary><p>O EducaWEB foi desenvolvido por Lucas Ferreira Vital e Ederson Ivan Cardoso.</p></details>
+</div>
+<p class="cred-fim">Desenvolvido por <b>Lucas Ferreira Vital</b> e <b>Ederson Ivan Cardoso</b> · © 2026 EducaWEB</p>
 </section>
-
-<!-- ============ PROGRAMAR CLP ============ -->
-<section class="view" id="v-clpcfg">
-  <div class="kicker">CLP Delta DVP20SX2 · ISPSoft</div>
-  <h1>Configuração do CLP</h1>
-  <p class="lead">Escolha o modo de comando, conecte ao ISPSoft e defina quais entradas (X) e saídas (Y) o simulador usa. A simulação continua rodando na aba Bancada 3D.</p>
-  <div class="clppage">
-    <div class="clpcard main"><div class="hh">Conexão com o ISPSoft e mapa de E/S</div><div id="cfgIsp"></div></div>
-    <div class="clpcol">
-      <div class="clpcard"><div class="hh">Modo de comando</div><div id="cfgMd"></div></div>
-      <div class="clpcard"><div class="hh">Partida da bomba · inversor</div><div id="cfgDrv"></div></div>
-    </div>
-  </div>
-</section>
-
-<section class="view" id="v-clp">
-  <div class="kicker">CLP Delta DVP-SX2 · programação em ladder</div>
-  <h1>Programe o CLP e controle a bancada</h1>
-  <p class="lead">Escolha uma ferramenta na paleta e toque numa célula da rede. Contatos ficam à esquerda; bobinas e blocos (OUT, SET, RST, CMP, MOV) ficam à direita. Coloque em RUN e opere pelos botões do painel: a cena 3D segue o seu programa.</p>
-  <div id="clpLock2" class="msg warn" style="margin-bottom:14px">A bancada ainda não está montada: o CLP precisa das chaves boia, da bomba e da VY-01 instalados. <button class="btn pri" id="clpAuto" style="margin-left:8px">Montar a bancada automaticamente</button> ou monte na aba Bancada 3D.</div>
-  <div class="row" style="margin:-4px 0 14px"><button class="btn pri" id="clpFull">⛶ Programar em tela cheia, com a bancada grande</button><span class="note">Recomendado para projetar em sala.</span></div>
-  <div class="clpgrid" id="clpGrid">
-    <div class="card" id="ldCard">
-      <div class="pal" id="ldPal">
-        <button data-tool="NO" title="Contato normalmente aberto"><svg viewBox="0 0 40 24"><path d="M0 12h13M27 12h13M14 3v18M26 3v18" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>NA</button>
-        <button data-tool="NC" title="Contato normalmente fechado"><svg viewBox="0 0 40 24"><path d="M0 12h13M27 12h13M14 3v18M26 3v18M15 20L25 4" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>NF</button>
-        <button data-tool="OUT" title="Bobina de saída"><svg viewBox="0 0 40 24"><path d="M0 12h12M28 12h12M16 3q-6 9 0 18M24 3q6 9 0 18" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>OUT</button>
-        <button data-tool="PU" title="Contato de pulso de subida (LDP)"><svg viewBox="0 0 40 24"><path d="M0 12h13M27 12h13M14 3v18M26 3v18M20 18V6M16 10l4-5 4 5" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>↑P</button>
-        <button data-tool="SET">SET</button><button data-tool="RST">RST</button>
-        <button data-tool="CMP">CMP</button><button data-tool="MOV">MOV</button><button data-tool="ADD">ADD</button><button data-tool="SUB">SUB</button><button data-tool="MUL">MUL</button><button data-tool="DIV">DIV</button>
-        <button data-tool="SEL">✎ Editar</button><button data-tool="DEL">🗑 Apagar</button>
-      </div>
-      <div class="row" style="margin:10px 0 12px;gap:6px">
-        <span class="note">Programas-padrão:</span><select id="ldExSel" style="flex:1;min-width:220px"></select><button class="btn pri" id="ldExLoad">Carregar</button><button class="btn danger" id="ldClear">Limpar</button>
-      </div>
-      <div id="ldExInfo" class="note" style="margin:-4px 0 10px"></div>
-      <div id="ldEditor" class="ldeditor"></div>
-      <div id="ldMsg" class="msg neu">Comece por uma rede: escolha <b>NA</b> e toque na primeira célula; depois escolha <b>OUT</b> e toque na saída à direita.</div>
-      <datalist id="ldAddrs"><option value="X0">LSL-101</option><option value="X1">LSH-101</option><option value="X2">Botão LIGA</option><option value="X3">Botão DESLIGA (NF)</option><option value="X4">Seletora AUTO</option><option value="X5">TSH-104</option><option value="X6">Seletora da resistência</option><option value="X7">Falha do inversor</option><option value="D222">Velocidade pedida</option><option value="D1116">Referência do inversor</option><option value="M1012">clock 100 ms</option><option value="M1013">clock 1 s</option><option value="Y4">Resistência TZ-104</option><option value="D1111">TT-104</option><option value="D200">SP temperatura</option><option value="K600">60 °C</option><option value="Y0">Bomba</option><option value="Y1">VY-01</option><option value="Y2">Alarme</option><option value="Y3">Sinaleiro</option><option value="M0"></option><option value="M10"></option><option value="M20"></option><option value="M1000">sempre ON</option><option value="D1115">Modo AI/AO (K7967 = 4–20 mA)</option><option value="D1116">FY-102</option><option value="D1117">Velocidade do inversor (4000 = 100%)</option><option value="X7">Falha do inversor</option><option value="K800">40%</option><option value="K1400">70%</option></datalist>
-    </div>
-    <div class="clpside">
-      <div class="clp3dslot" id="clp3dSlot"></div>
-      <div class="card" id="plcCard">
-        <div class="row" style="justify-content:space-between"><h3 style="margin:0">Painel do CLP DVP20SX2</h3><button class="btn" id="plcRun">▶ RUN</button></div>
-        <div class="small" id="plcStatus" style="margin-top:6px"></div>
-        <div class="row" style="margin-top:12px;gap:12px">
-          <button class="pbtn g" id="pbOn">LIGA<small>X2 · NA</small></button>
-          <button class="pbtn r" id="pbOff">DESLIGA<small>X3 · NF</small></button>
-          <button class="pbtn s" id="pbAuto">AUTO<small>X4 · seletora</small></button>
-        </div>
-        <div class="row" style="margin-top:12px">
-          <button class="btn" id="plcDrain">Abrir dreno</button>
-        </div>
-        <div class="adj">
-          <div class="lbl" style="margin-top:12px">Ajustes do processo · ao vivo</div>
-          <label class="small" style="display:block;margin-top:6px">Setpoint de temperatura (D200): <b id="plcSpT"></b></label>
-          <input type="range" id="plcSp" min="30" max="95" step="1" value="60">
-          <label class="small" style="display:block;margin-top:6px">Referência de velocidade pedida (D222): <b id="plcAvT"></b></label>
-          <input type="range" id="plcAv" min="0" max="100" step="1" value="50">
-        </div>
-        <label class="small" style="display:block;margin-top:10px">Referência de velocidade do inversor (manual, ou pelo MOV em D1116): <b id="plcFvT"></b></label>
-        <input type="range" id="plcFv" min="0" max="100" step="5" value="60">
-        <table class="t" id="plcIO" style="margin-top:10px;font-size:14px"></table>
-        <p class="note">Endereços e escalas conforme o manual do DVP-SX2: entrada D1111 = temperatura (4–20 mA = 0 a 2000), saída D1116 = referência de velocidade do inversor (4–20 mA = 0 a 4000 = 0 a 60 Hz), modo 4–20 mA em D1115 = H1F1F (K7967). O programa fica salvo neste navegador.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ============ PT100 ============ -->
-<section class="view" id="v-pt100">
-  <div class="kicker">Bloco 2 · TE-104 → TT-104 → CLP</div>
-  <h1>Ligação do PT100</h1>
-  <p class="lead">O PT100 (TE-104) muda a resistência com a temperatura. O transmissor TT-104 converte essa resistência em 4 a 20 mA. Primeiro faça a ligação, depois veja por que se usam 3 ou 4 fios.</p>
-  <div class="card" id="wireCard">
-    <h2>Parte A · Monte a ligação a 3 fios</h2>
-    <p class="note" style="margin-top:-4px">Toque em um borne e depois em outro para ligar um fio. Toque em um fio para removê-lo. O laço de corrente deve passar por fonte, transmissor, multímetro e entrada do CLP, em série e com a polaridade certa.</p>
-    <svg id="wireSvg" viewBox="0 0 1000 470" aria-label="Bancada de ligação do PT100"></svg>
-    <div class="row" style="margin-top:8px"><button class="btn pri" id="wCheck">Verificar ligação</button><button class="btn" id="wClear">Limpar</button><button class="btn" id="wSol">Mostrar solução</button></div>
-    <div id="wMsg"></div>
-    <p class="note" style="margin:10px 0 0">Numeração dos bornes ilustrativa. Na bancada, confira no manual do transmissor do cabeçote e no diagrama da instalação.</p>
-  </div>
-  <div class="grid g2" style="margin-top:18px">
-    <div class="card">
-      <h2>Parte B · 2, 3 ou 4 fios?</h2>
-      <div class="row"><span class="note" style="min-width:120px">Temperatura real</span><input type="range" id="pT" min="0" max="200" step="1" value="60" style="flex:1" aria-label="Temperatura real"><b id="pTt" style="min-width:64px;text-align:right"></b></div>
-      <div class="row"><span class="note" style="min-width:120px">Distância até o transmissor</span><input type="range" id="pL" min="0" max="200" step="5" value="50" style="flex:1" aria-label="Comprimento do cabo"><b id="pLt" style="min-width:64px;text-align:right"></b></div>
-      <div class="row" style="margin-top:4px"><span class="note" style="min-width:120px">Seção do fio</span><div class="seg" id="pS"><button data-s="0.5" class="on">0,5 mm²</button><button data-s="1">1,0 mm²</button><button data-s="1.5">1,5 mm²</button></div></div>
-      <table class="t" id="pTable" style="margin-top:12px"></table>
-      <div class="msg neu" id="pMsg"></div>
-    </div>
-    <div class="card">
-      <h2>Resistência × temperatura</h2>
-      <svg id="ptChart" viewBox="0 0 520 330" aria-label="Curva do PT100"></svg>
-      <p class="note">PT100: <b>100 Ω a 0 °C</b> e cerca de <b>0,385 Ω a mais por °C</b>. Não confundir com PT-101, que é a tag de um transmissor de pressão.</p>
-    </div>
-  </div>
-</section>
-
-</main>
-<footer>Controle de Nível Simples · Os valores de faixa, cabo e resistência são ilustrativos: confira sempre o manual e o diagrama da instalação.</footer>
-<div class="toast" id="toast"></div>
-
 <script>
-"use strict";
-/* ---------- helpers ---------- */
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const NS = "http://www.w3.org/2000/svg";
-function el(tag, attrs = {}, parent, text) {
-  const e = document.createElementNS(NS, tag);
-  for (const k in attrs) e.setAttribute(k, attrs[k]);
-  if (text !== undefined) e.textContent = text;
-  if (parent) parent.appendChild(e);
-  return e;
-}
-const fmt = (x, d = 2) => Number(x).toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: d });
-const fmtS = (x, d = 1) => { const r = Math.round(x * 10 ** d) / 10 ** d; return (r > 0 ? "+" : r < 0 ? "−" : "") + fmt(Math.abs(r), d); };
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const pick = a => a[Math.floor(Math.random() * a.length)];
-function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 2400); }
-function segBind(sel, cb) { $$(sel + " button").forEach(b => b.addEventListener("click", () => { $$(sel + " button").forEach(x => x.classList.remove("on")); b.classList.add("on"); cb(b.dataset); })); }
-const CSS = n => getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim();
+/* Tema claro/escuro (lembrado neste navegador). */
+(function(){const r=document.documentElement;try{const t=localStorage.getItem('tema');if(t)r.dataset.theme=t}catch(e){}
+document.getElementById('tema').addEventListener('click',()=>{const escuro=r.dataset.theme?r.dataset.theme==='dark':!matchMedia('(prefers-color-scheme: light)').matches;r.dataset.theme=escuro?'light':'dark';try{localStorage.setItem('tema',r.dataset.theme)}catch(e){}})})();
+/* Troca o texto com as palavras entrando uma a uma. */
+function animarTexto(el,txt,passo){passo=passo||22;el.classList.remove('on');el.innerHTML=txt.split(' ').map((w,i)=>'<span class="p" style="transition-delay:'+(i*passo)+'ms">'+w+'</span>').join(' ');requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')))}
 
-/* ---------- navegação ---------- */
-const views = {};
-function show(v) {
-  if (!document.getElementById("v-" + v)) v = "bancada3d";
-  $$("section.view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
-  $$("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
-  document.body.dataset.view = v;
-  if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
-  window.scrollTo(0, 0);
-  if (views[v]) views[v]();
-}
-$$("#nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.v)));
-window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+document.querySelectorAll('img').forEach(i=>{if(i.decode)i.decode().catch(()=>{})});
+(function(){const ps=[...document.querySelectorAll('.painel')],bs=[...document.querySelectorAll('#borrao .b')];let atual=-1;
+const abrir=(i)=>{if(i===atual)return;atual=i;ps.forEach((p,k)=>p.classList.toggle('aberto',k===i));ps.forEach((p,k)=>{const v=p.querySelector('video');if(v){if(k===i&&!matchMedia('(prefers-reduced-motion: reduce)').matches){v.play().catch(()=>{})}else{v.pause()}}});bs.forEach((b,k)=>b.classList.toggle('on',k===i));
+if(i<0){window.__cor='#8a97aa';return}const p=ps[i].querySelector('.anim');animarTexto(p,p.dataset.txt,20);if(window.reiniciarCircuito)reiniciarCircuito(ps[i]);window.__cor=ps[i].style.getPropertyValue('--cor')};
+abrir(-1);const nav=document.querySelector('.paineis');nav.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')abrir(-1)});nav.addEventListener('focusout',e=>{if(!nav.contains(e.relatedTarget))abrir(-1)});document.addEventListener('pointerdown',e=>{if(!e.target.closest('.painel'))abrir(-1)});ps.forEach((p,i)=>{p.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')abrir(i)});p.addEventListener('focus',()=>{if(p.matches(':focus-visible'))abrir(i)});p.addEventListener('click',(e)=>{if(atual!==i){e.preventDefault();abrir(i)}})})})();
+/* Fundo: trilhas de circuito (só ângulos retos) com pulsos de corrente na cor do programa aberto; o mouse acende as trilhas por perto. */
+(function(){const cv=document.getElementById('fundo'),ctx=cv.getContext('2d'),calmo=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W,H,dpr,trilhas=[],pulsos=[],mx=-1e4,my=-1e4;const G=28;
+function rgb(h){h=(h||'#ee7a10').trim().replace('#','');return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)].join(',')}
+function medir(){dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);trilhas=[];
+const n=Math.round(W*H/26000);for(let k=0;k<n;k++){let x=Math.round(Math.random()*W/G)*G,y=Math.round(Math.random()*H/G)*G,d=Math.random()*4|0;const pts=[[x,y]];
+for(let s=0;s<6;s++){const L=(2+Math.random()*6|0)*G;x+=[L,0,-L,0][d];y+=[0,L,0,-L][d];pts.push([x,y]);d=(d+(Math.random()<.5?1:3))%4}
+let len=0;const seg=[];for(let s=1;s<pts.length;s++){const l=Math.abs(pts[s][0]-pts[s-1][0])+Math.abs(pts[s][1]-pts[s-1][1]);seg.push(l);len+=l}trilhas.push({pts,seg,len})}}
+function ponto(t,dist){let d=dist;for(let s=0;s<t.seg.length;s++){if(d<=t.seg[s]){const a=t.pts[s],b=t.pts[s+1],f=d/t.seg[s];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}d-=t.seg[s]}return t.pts[t.pts.length-1]}
+function claro(){const t=document.documentElement.dataset.theme;return t?t==='light':matchMedia('(prefers-color-scheme: light)').matches}
+function quadro(){ctx.clearRect(0,0,W,H);const c=rgb(window.__cor);const base=claro()?'20,26,36':'255,255,255';
+for(const t of trilhas){const m=t.pts.some(p=>Math.hypot(p[0]-mx,p[1]-my)<160);ctx.strokeStyle=m?'rgba('+c+',.55)':'rgba('+base+',.07)';ctx.lineWidth=m?1.6:1;ctx.beginPath();ctx.moveTo(t.pts[0][0],t.pts[0][1]);for(const p of t.pts)ctx.lineTo(p[0],p[1]);ctx.stroke();
+ctx.fillStyle='rgba('+base+',.18)';const e=t.pts[t.pts.length-1];ctx.beginPath();ctx.arc(e[0],e[1],2.4,0,7);ctx.fill()}
+if(pulsos.length<trilhas.length*.5&&Math.random()<.3){pulsos.push({t:trilhas[Math.random()*trilhas.length|0],d:0,v:2+Math.random()*3})}
+for(const p of pulsos){p.d+=p.v;const[x,y]=ponto(p.t,p.d),[x2,y2]=ponto(p.t,Math.max(0,p.d-40));const g=ctx.createLinearGradient(x2,y2,x,y);g.addColorStop(0,'rgba('+c+',0)');g.addColorStop(1,'rgba('+c+',.95)');
+ctx.strokeStyle=g;ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x,y);ctx.stroke();ctx.fillStyle='rgba('+c+',.25)';ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();ctx.fillStyle='rgba('+c+',1)';ctx.beginPath();ctx.arc(x,y,2.2,0,7);ctx.fill()}
+pulsos=pulsos.filter(p=>p.d<p.t.len);if(!calmo)requestAnimationFrame(quadro)}
+addEventListener('resize',medir);addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY});medir();quadro()})();
 
-/* =====================================================
-   2 · PT100 – ligação e 2/3/4 fios
-   ===================================================== */
-const pt = (() => {
-  // terminais
-  const T = {
-    R: { x: 120, y: 120, c: "#C0392B", lbl: "vermelho", comp: "pt" },
-    W1: { x: 120, y: 190, c: "#9AA5B1", lbl: "branco", comp: "pt" },
-    W2: { x: 120, y: 260, c: "#9AA5B1", lbl: "branco", comp: "pt" },
-    S1: { x: 400, y: 120, lbl: "1", comp: "tt" }, S2: { x: 400, y: 190, lbl: "2", comp: "tt" }, S3: { x: 400, y: 260, lbl: "3", comp: "tt" },
-    TP: { x: 560, y: 120, lbl: "+", comp: "tt" }, TN: { x: 560, y: 260, lbl: "−", comp: "tt" },
-    FP: { x: 860, y: 70, lbl: "+", comp: "fo" }, FN: { x: 940, y: 70, lbl: "−", comp: "fo" },
-    MA: { x: 720, y: 400, lbl: "mA", comp: "mm" }, MC: { x: 800, y: 400, lbl: "COM", comp: "mm" },
-    AP: { x: 860, y: 300, lbl: "AI+", comp: "ai" }, AN: { x: 940, y: 300, lbl: "AI−", comp: "ai" },
-  };
-  const svg = $("#wireSvg");
-  let wires = [], sel = null, wireG, termEls = {};
-  function build() {
-    svg.innerHTML = "";
-    // PT100
-    el("rect", { x: 20, y: 80, width: 70, height: 220, rx: 35, fill: "#E6EBF1", stroke: "#7E8EA3", "stroke-width": 2 }, svg);
-    el("text", { x: 55, y: 330, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: CSS("navy") }, svg, "TE-104 · PT100");
-    el("text", { x: 55, y: 348, "text-anchor": "middle", "font-size": 12, fill: CSS("muted") }, svg, "3 fios");
-    for (const k of ["R", "W1", "W2"]) { el("line", { x1: 90, y1: T[k].y, x2: T[k].x, y2: T[k].y, stroke: T[k].c, "stroke-width": 6 }, svg); }
-    el("path", { d: "M55 120 L55 260", stroke: "#7E8EA3", "stroke-width": 2, fill: "none", "stroke-dasharray": "4 4" }, svg);
-    // TT-104
-    el("rect", { x: 380, y: 80, width: 200, height: 220, rx: 18, fill: "#fff", stroke: CSS("navy"), "stroke-width": 2.5 }, svg);
-    el("text", { x: 480, y: 150, "text-anchor": "middle", "font-size": 16, "font-weight": 700, fill: CSS("navy") }, svg, "TT-104");
-    el("text", { x: 480, y: 170, "text-anchor": "middle", "font-size": 12, fill: CSS("muted") }, svg, "transmissor no cabeçote");
-    el("text", { x: 420, y: 320, "font-size": 12, fill: CSS("muted") }, svg, "sensor");
-    el("text", { x: 538, y: 320, "font-size": 12, fill: CSS("muted") }, svg, "laço");
-    el("text", { x: 480, y: 220, "text-anchor": "middle", "font-size": 13, fill: CSS("navy") }, svg, "Ω → 4–20 mA");
-    // Fonte
-    el("rect", { x: 830, y: 20, width: 140, height: 120, rx: 12, fill: "#fff", stroke: CSS("navy"), "stroke-width": 2.5 }, svg);
-    el("text", { x: 892, y: 108, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: CSS("navy") }, svg, "Fonte");
-    el("text", { x: 892, y: 127, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: CSS("orange") }, svg, "24 Vcc");
-    // multímetro
-    el("rect", { x: 690, y: 330, width: 140, height: 120, rx: 14, fill: "#2B3440" }, svg);
-    el("rect", { x: 702, y: 342, width: 116, height: 34, rx: 6, fill: "#CFE3C9" }, svg);
-    pt.meter = el("text", { x: 810, y: 367, "text-anchor": "end", "font-size": 22, "font-weight": 700, "font-family": "Courier New, monospace", fill: "#1F2A37" }, svg, "--,--");
-    el("text", { x: 760, y: 440, "text-anchor": "middle", "font-size": 12, fill: "#fff" }, svg, "Multímetro");
-    // CLP AI
-    el("rect", { x: 830, y: 250, width: 140, height: 110, rx: 12, fill: "#fff", stroke: CSS("navy"), "stroke-width": 2.5 }, svg);
-    el("text", { x: 892, y: 335, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: CSS("navy") }, svg, "CLP");
-    el("text", { x: 892, y: 352, "text-anchor": "middle", "font-size": 12, fill: CSS("muted") }, svg, "entrada AI");
-    wireG = el("g", {}, svg);
-    for (const k in T) {
-      const t = T[k];
-      const g = el("g", { class: "term", tabindex: 0, role: "button", "aria-label": "Borne " + (t.comp === "pt" ? "fio " + t.lbl : t.lbl) }, svg);
-      el("circle", { cx: t.x, cy: t.y, r: 11 }, g);
-      if (t.comp !== "pt") el("text", { x: t.x, y: t.y - 17, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: t.comp === "mm" ? "#fff" : CSS("navy") }, g, t.lbl);
-      g.addEventListener("click", () => clickTerm(k));
-      g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clickTerm(k); } });
-      termEls[k] = g;
-    }
-  }
-  const pt = {};
-  function wireColor(a, b) { if (T[a].c) return T[a].c; if (T[b].c) return T[b].c; const s = [a, b]; if (s.includes("FP") || s.includes("TP") && !s.includes("TN")) return "#C0392B"; return "#2F3A48"; }
-  function clickTerm(k) {
-    if (!sel) { sel = k; termEls[k].classList.add("sel"); return; }
-    termEls[sel].classList.remove("sel");
-    if (sel === k) { sel = null; return; }
-    const a = sel; sel = null;
-    if (wires.some(w => w.includes(a)) || wires.some(w => w.includes(k))) { toast("Cada borne recebe um fio só. Remova o fio antigo tocando nele."); return; }
-    wires.push([a, k]); drawWires(); $("#wMsg").innerHTML = "";
-  }
-  function drawWires() {
-    wireG.innerHTML = "";
-    wires.forEach((w, i) => {
-      const A = T[w[0]], B = T[w[1]];
-      const mx = (A.x + B.x) / 2;
-      const d = `M${A.x} ${A.y} C ${mx} ${A.y}, ${mx} ${B.y}, ${B.x} ${B.y}`;
-      const p = el("path", { d, class: "wire", stroke: wireColor(w[0], w[1]) }, wireG);
-      p.addEventListener("click", () => { wires.splice(i, 1); drawWires(); $("#wMsg").innerHTML = ""; });
-    });
-    updateMeter();
-  }
-  function correct() {
-    const has = (a, b) => wires.some(w => (w[0] === a && w[1] === b) || (w[0] === b && w[1] === a));
-    const issues = [];
-    const okSensor = has("R", "S1") && ((has("W1", "S2") && has("W2", "S3")) || (has("W1", "S3") && has("W2", "S2")));
-    if (!okSensor) {
-      if (["R", "W1", "W2"].some(k => !wires.some(w => w.includes(k)))) issues.push("Os três fios do PT100 precisam ir para os bornes de sensor do TT-104 (1, 2 e 3).");
-      else issues.push("Sensor: o fio vermelho vai no borne 1 e os dois brancos nos bornes 2 e 3. Os dois brancos são do mesmo lado do resistor: é assim que o transmissor compensa a resistência do cabo.");
-    }
-    // laço: seguir de FP
-    const other = (k) => { const w = wires.find(w => w.includes(k)); return w ? (w[0] === k ? w[1] : w[0]) : null; };
-    const thru = { TP: "TN", MA: "MC", AP: "AN" };
-    const names = { TP: "TT-104 (+)", TN: "TT-104 (−)", MA: "multímetro (mA)", MC: "multímetro (COM)", AP: "CLP (AI+)", AN: "CLP (AI−)", FN: "fonte (−)" };
-    let cur = "FP", seen = [], okLoop = true, n = 0;
-    while (n++ < 10) {
-      const nx = other(cur);
-      if (!nx) { issues.push(cur === "FP" ? "O + da fonte não está ligado a nada." : `O laço está aberto depois de ${names[cur] || cur}.`); okLoop = false; break; }
-      if (nx === "FN") { if (seen.length < 3) { issues.push("O laço precisa passar pelo transmissor, pelo multímetro e pela entrada do CLP antes de voltar ao − da fonte."); okLoop = false; } break; }
-      if (!thru[nx]) {
-        if (["TN", "MC", "AN"].includes(nx)) issues.push(`Polaridade invertida em ${names[nx]}: a corrente sai do + da fonte e deve entrar pelo + de cada equipamento (no multímetro, pelo borne mA).`);
-        else issues.push(`Ligação estranha no laço: ${names[nx] || nx} não deveria estar aí.`);
-        okLoop = false; break;
-      }
-      seen.push(nx); cur = thru[nx];
-    }
-    if (okLoop && !seen.includes("MA")) { issues.push("Falta o multímetro em série no laço."); okLoop = false; }
-    if (okLoop && !seen.includes("AP")) { issues.push("Falta a entrada do CLP no laço."); okLoop = false; }
-    return { ok: okSensor && okLoop, issues, okSensor, okLoop };
-  }
-  function updateMeter() {
-    const c = correct();
-    if (c.okLoop) { const T0 = +$("#pT").value; const mA = 4 + 16 * clamp(T0, 0, 200) / 200; pt.meter.textContent = c.okSensor ? mA.toFixed(2).replace(".", ",") : "22,00"; }
-    else pt.meter.textContent = "0,00";
-  }
-  $("#wCheck").onclick = () => {
-    const c = correct();
-    window.__ttWired = c.ok;
-    $("#wMsg").innerHTML = c.ok ? `<div class="msg ok"><b>Ligação correta!</b> O multímetro em série mostra a corrente do laço. Mude a temperatura na Parte B e veja a leitura acompanhar.${window.App3D ? ` <button class="btn pri" onclick="backFromWiring()" style="margin-left:6px">Voltar para a Bancada 3D</button>` : ""}</div>`
-      : `<div class="msg bad"><b>Ainda não.</b><ul style="margin:6px 0 0 18px;padding:0">${c.issues.map(i => `<li>${i}</li>`).join("")}</ul></div>`;
-  };
-  $("#wClear").onclick = () => { wires = []; drawWires(); $("#wMsg").innerHTML = ""; };
-  $("#wSol").onclick = () => { wires = [["R", "S1"], ["W1", "S2"], ["W2", "S3"], ["FP", "TP"], ["TN", "MA"], ["MC", "AP"], ["AN", "FN"]]; drawWires(); $("#wMsg").innerHTML = `<div class="msg neu">Solução: + da fonte → + do TT-104 → − do TT-104 → mA do multímetro → COM → AI+ do CLP → AI− → − da fonte. Uma só corrente passa por todos.</div>`; };
-  Object.assign(pt, {});
-  window.__pt = pt;
-  build(); drawWires();
-
-  // Parte B
-  const A = 3.9083e-3, B = -5.775e-7;
-  const Rpt = t => 100 * (1 + A * t + B * t * t);
-  const Tof = r => (-A + Math.sqrt(A * A - 4 * B * (1 - r / 100))) / (2 * B);
-  let sec = 0.5;
-  segBind("#pS", d => { sec = +d.s; renderB(); });
-  function renderB() {
-    const t = +$("#pT").value, L = +$("#pL").value;
-    $("#pTt").textContent = t + " °C"; $("#pLt").textContent = L + " m";
-    const rw = L * 0.0172 / sec, r = Rpt(t);
-    const rows = [["2 fios", r + 2 * rw, "Soma a resistência dos dois fios: o transmissor lê temperatura a mais."], ["3 fios", r, "O terceiro fio mede a resistência do cabo e o transmissor desconta (supondo fios iguais)."], ["4 fios", r, "Dois fios levam a corrente e dois medem a tensão: o cabo não entra na conta."]];
-    $("#pTable").innerHTML = `<tr><th>Ligação</th><th>R lida</th><th>Temp. lida</th><th>Erro</th><th>Sinal (0–200 °C)</th></tr>` + rows.map((rw2, i) => {
-      const tl = Tof(rw2[1]), e = tl - t, mA = 4 + 16 * clamp(tl, 0, 200) / 200;
-      return `<tr class="${i === 0 && e > 0.5 ? "hl" : ""}"><td>${rw2[0]}</td><td>${fmt(rw2[1], 2)} Ω</td><td>${fmt(tl, 1)} °C</td><td style="color:${Math.abs(e) > 0.5 ? CSS("red") : CSS("teal")}">${fmtS(e, 1)} °C</td><td>${fmt(mA, 2)} mA</td></tr>`;
-    }).join("");
-    const e2 = Tof(r + 2 * rw) - t;
-    $("#pMsg").innerHTML = `Cada fio de ${fmt(L, 0)} m tem ${fmt(rw, 2)} Ω. A 2 fios, esses ${fmt(2 * rw, 2)} Ω parecem <b>${fmt(e2, 1)} °C a mais</b> (cada 0,385 Ω ≈ 1 °C). Por isso, quando o transmissor fica longe do sensor, usa-se 3 ou 4 fios. No TQ-01 o TT-104 fica no próprio cabeçote, com cabo curtíssimo.`;
-    drawChart(t, r);
-    updateMeter();
-  }
-  function drawChart(t, r) {
-    const s = $("#ptChart"); s.innerHTML = "";
-    const L = 50, Rr = 14, TP = 14, BT = 40, W = 520, H = 330;
-    const X = v => L + v / 200 * (W - L - Rr), Y = v => TP + (1 - (v - 90) / 100) * (H - TP - BT);
-    for (let v = 100; v <= 180; v += 20) { el("line", { x1: L, x2: W - Rr, y1: Y(v), y2: Y(v), stroke: "#E3E9F1" }, s); el("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 12, fill: CSS("muted") }, s, v + " Ω"); }
-    for (let v = 0; v <= 200; v += 50) el("text", { x: X(v), y: H - 16, "text-anchor": "middle", "font-size": 12, fill: CSS("muted") }, s, v + " °C");
-    let pts = []; for (let v = 0; v <= 200; v += 5) pts.push(X(v) + "," + Y(Rpt(v)));
-    el("polyline", { points: pts.join(" "), fill: "none", stroke: CSS("navy"), "stroke-width": 3 }, s);
-    el("line", { x1: X(t), x2: X(t), y1: Y(r), y2: H - BT, stroke: CSS("orange"), "stroke-dasharray": "5 4" }, s);
-    el("line", { x1: L, x2: X(t), y1: Y(r), y2: Y(r), stroke: CSS("orange"), "stroke-dasharray": "5 4" }, s);
-    el("circle", { cx: X(t), cy: Y(r), r: 7, fill: CSS("orange") }, s);
-    el("text", { x: X(t) + (t > 140 ? -10 : 10), y: Y(r) - 10, "text-anchor": t > 140 ? "end" : "start", "font-size": 14, "font-weight": 700, fill: CSS("navy") }, s, `${t} °C → ${fmt(r, 2)} Ω`);
-  }
-  $("#pT").addEventListener("input", renderB); $("#pL").addEventListener("input", renderB);
-  renderB();
-  return { renderB };
+(function(){
+const lerp=(a,b,f)=>a+(b-a)*f, sua=f=>f<0?0:f>1?1:f*f*(3-2*f);
+function seg(t,a,b){return sua((t-a)/(b-a))}
+function pega(svg){if(svg.__p)return svg.__p;const p={l:{},lam:[...svg.querySelectorAll('.lam')],bot:[...svg.querySelectorAll('.bot')],emb:svg.querySelector('.emb'),valv:svg.querySelector('.valv'),
+ rotor:svg.querySelector('.rotor'),lamp:svg.querySelector('.lamp'),bob:svg.querySelector('.bob'),giro:svg.querySelector('.girar'),pont:[...svg.querySelectorAll('.ponteiro')],sopro:[...svg.querySelectorAll('.sopro')]};
+ svg.querySelectorAll('.l').forEach(e=>{(p.l[e.dataset.l]=p.l[e.dataset.l]||[]).push(e)});return svg.__p=p}
+function fio(p,nome,modo,rev){(p.l[nome]||[]).forEach(e=>{e.classList.toggle('on',modo==='on');e.classList.toggle('ret',modo==='ret');e.classList.toggle('cheia',modo==='cheia');e.classList.toggle('rev',!!rev)})}
+function lamina(e,fechado){const x=+e.dataset.x,y=+e.dataset.y;let x2,y2;
+ if(e.dataset.t==='NA'){x2=lerp(x-13,x,fechado);y2=lerp(y+15,y+12,fechado)}else{x2=lerp(x+17,x+12,fechado);y2=lerp(y+20,y+9,fechado)}
+ e.setAttribute('x2',x2.toFixed(1));e.setAttribute('y2',y2.toFixed(1))}
+const CIC={cmd:8,hid:7.4,pne:5.2};
+const EST={
+ cmd(p,t){const s1=t>1&&t<1.7?1:0,s0=t>5.6&&t<6.3?1:0,k=t>1.15&&t<5.75?1:0;
+  p.lam.forEach(e=>{const c=e.dataset.c;let f=1;if(c==='K1')f=k;else if(c==='S1')f=s1;else if(c==='S0')f=1-s0;else f=1;lamina(e,f)});
+  p.bot.forEach(b=>{const on=b.dataset.c==='S1'?s1:s0;b.setAttribute('transform','translate('+(on*6)+' 0)')});
+  const ram=(s1||k)&&!s0;fio(p,'sup','on');fio(p,'ram',ram?'on':'');fio(p,'neu',ram||k?'on':'');fio(p,'s1',s1&&!s0?'on':'');fio(p,'sel',k&&!s0?'on':'');fio(p,'pot',k?'on':'');fio(p,'lam',k?'on':'');
+  p.lamp.classList.toggle('acesa',!!k);p.bob.classList.toggle('on',!!k);
+  p.rot=(p.rot||0)+(k?9:0);p.rotor.setAttribute('transform','rotate('+p.rot+' 95 350)')},
+ fluido(p,t,ehAr){const T=ehAr?CIC.pne:CIC.hid;
+  // ciclo: comuta (0..0.3) → avança → segura no fim → volta (mola) → recua → segura
+  const ida=ehAr?[0.3,1.5]:[0.3,3.0], fimI=ehAr?2.4:3.6, volta=[fimI,fimI+0.3], rec=ehAr?[2.7,3.6]:[3.9,5.6];
+  const v=t<0.3?seg(t,0,.3):t<fimI?1:1-seg(t,volta[0],volta[1]);
+  const x=t<ida[1]?seg(t,ida[0],ida[1]):t<rec[0]?1:1-seg(t,rec[0],rec[1]);
+  p.valv.setAttribute('transform','translate('+(v*(ehAr?80:60)).toFixed(1)+' 0)');
+  p.emb.setAttribute('transform','translate('+(x*178).toFixed(1)+' 0)');
+  const avan=t>=ida[0]&&t<ida[1],recu=t>=rec[0]&&t<rec[1],parado=!avan&&!recu,ladoA=v>.5;
+  if(ehAr){fio(p,'P','on');fio(p,'M','on');
+   fio(p,'A',ladoA?(avan?'on':'cheia'):(recu?'ret':''),ladoA);fio(p,'B',ladoA?(avan?'ret':''):(recu?'on':'cheia'),!ladoA);
+   fio(p,'E3',ladoA&&avan?'ret':'');fio(p,'E5',!ladoA&&recu?'ret':'');
+   p.sopro.forEach(g=>{const ativo=(g.dataset.e==='E3'&&ladoA&&avan)||(g.dataset.e==='E5'&&!ladoA&&recu);[...g.children].forEach((c,i)=>{const f=((t*1.6+i/5)%1);c.setAttribute('cy',(286+f*26).toFixed(1));c.setAttribute('cx',(+c.getAttribute('cx')||0));c.setAttribute('r',(2+f*5).toFixed(1));c.style.opacity=ativo?(1-f)*.8:0;c.setAttribute('transform','translate('+((i%2?1:-1)*f*10).toFixed(1)+' 0)')})})}
+  else{fio(p,'P','on',true);fio(p,'S','on',true);
+   fio(p,'A',ladoA?(avan?'on':'cheia'):(recu?'ret':''),ladoA);fio(p,'B',ladoA?(avan?'ret':''):(recu?'on':'cheia'),!ladoA);
+   fio(p,'T',(avan||recu)?'ret':'');fio(p,'R',parado?'on':'');fio(p,'R2',parado?'ret':'');fio(p,'P2','cheia')}
+  p.pont.forEach(e=>e.setAttribute('transform','rotate('+(parado?120:avan||recu?60:20)+' '+(ehAr?200:232)+' '+(ehAr?300:250)+')'));
+  if(p.giro){p.g=(p.g||0)+14;p.giro.setAttribute('transform','rotate('+p.g+' 270 348)')}},
+ hid(p,t){this.fluido(p,t,false)},pne(p,t){this.fluido(p,t,true)}};
+const quietos=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function passo(svg,dt){const tipo=svg.dataset.tipo,p=pega(svg);svg.__t=((svg.__t||0)+dt)%CIC[tipo];EST[tipo](p,svg.__t)}
+let ant=performance.now();
+const svgs=[...document.querySelectorAll('svg.circ')];
+svgs.forEach(s=>{s.__t=quietos?2:0;passo(s,0)});
+function laco(agora){const dt=Math.min(.05,(agora-ant)/1000);ant=agora;
+ for(const s of svgs){const pai=s.closest('.painel');if(!pai||pai.classList.contains('aberto'))passo(s,dt)}
+ if(!quietos)requestAnimationFrame(laco)}
+requestAnimationFrame(laco);
+window.reiniciarCircuito=function(el){const s=el&&el.querySelector('svg.circ');if(s){s.__t=0;passo(s,0)}};
 })();
-/* =====================================================
-   BANCADA 3D (carregada só quando a aba é aberta)
-   ===================================================== */
-(() => {
-  const box = document.getElementById("box3d"), b = document.getElementById("b3full");
-  const isFull = () => document.fullscreenElement === box || box.classList.contains("max");
-  const label = () => { b.textContent = isFull() ? "✕ Sair da tela cheia" : "⛶ Tela cheia"; };
-  // "Tela cheia" = ocupa só a janela da página (sem tela cheia do navegador/sistema); Esc ou o botão saem
-  b.addEventListener("click", () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    if (isFull()) { box.classList.remove("max"); document.body.style.overflow = ""; if (box.classList.contains("dock") && typeof dockOpen === "function") dockOpen(false); if (typeof closeWiring === "function") closeWiring(); }
-    else { box.classList.add("max"); document.body.style.overflow = "hidden"; }
-    label();
-  });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("max")) { box.classList.remove("max"); document.body.style.overflow = ""; label(); if (typeof closeWiring === "function") closeWiring(); } });
-})();
-let load3dP = null;
-const BUILD = "20261125-127"; // muda a cada versão para o navegador não usar arquivos antigos do cache
-function load3dAll() { if (!load3dP) load3dP = loadScript("vendor/three-bundle.js").then(() => loadScript("app-clp.js?v=" + BUILD)).then(() => loadScript("modo-direto.js?v=" + BUILD)).then(() => loadScript("modo-ispsoft.js?v=" + BUILD)).then(() => loadScript("vendor/pf525-img.js?v=" + BUILD)).then(() => loadScript("app-pf525.js?v=" + BUILD)).then(() => loadScript("vendor/cfw500-img.js?v=" + BUILD)).then(() => loadScript("vendor/atv12-img.js?v=" + BUILD)).then(() => loadScript("app-drives.js?v=" + BUILD)).then(() => loadScript("app-3d.js?v=" + BUILD)).then(() => loadScript("painel-clp.js?v=" + BUILD)); return load3dP; }
-(() => {
-  const box = document.getElementById("box3d");
-  try { box.classList.toggle("tray-collapsed", localStorage.getItem("nivel-tray3d-collapsed") === "1"); } catch (e) { }
-})();
-(() => {
-  const v = document.getElementById("v3d-views"), t = document.getElementById("v3dToggle");
-  const set = (col) => { v.classList.toggle("col", col); t.textContent = col ? "☰ Menu" : "✕ Recolher menu";    /* tela estreita: menu e painel nunca abertos juntos */ try { localStorage.setItem("nivel-menu3d", col ? "1" : "0"); } catch (e) { } };
-  let col = window.innerWidth <= 760; try { const m0 = localStorage.getItem("nivel-menu3d"); if (m0 !== null) col = m0 === "1"; } catch (e) { }
-  set(col); t.addEventListener("click", () => set(!v.classList.contains("col")));
-})();
-(() => {
-  const box = document.getElementById("box3d"), btn = document.getElementById("b3split"), menu = document.getElementById("v3d-views"), menuBtn = document.getElementById("v3dToggle");
-  let wasCollapsed = false, hudWasOn = true;
-  const setSplit = (on) => {
-    box.classList.toggle("splitview", on); document.body.classList.toggle("splitview-on", on);
-    btn.textContent = on ? "⤢ Sair da vista dividida" : "◫ Vista lado a lado"; btn.setAttribute("aria-pressed", String(on));
-    if (on) {
-      wasCollapsed = menu.classList.contains("col"); menu.classList.add("col"); menuBtn.textContent = "☰ Menu";
-      hudWasOn = !document.getElementById("w3d").classList.contains("hud-off");
-      if (window.App3D) { window.App3D.showHud(false); window.App3D.view("geral"); }
-      else load3dAll().then(() => { window.App3D.start(document.getElementById("w3d")); window.App3D.showHud(false); window.App3D.view("geral"); });
-    } else {
-      menu.classList.toggle("col", wasCollapsed); menuBtn.textContent = wasCollapsed ? "☰ Menu" : "✕ Recolher menu";
-      if (window.App3D) window.App3D.showHud(hudWasOn);
-    }
-    requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
-  };
-  btn.addEventListener("click", () => setSplit(!box.classList.contains("splitview")));
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("splitview")) setSplit(false); });
-})();
-function place3d(where) {
-  const w = document.getElementById("w3d");
-  if (where === "clp") { const slot = document.getElementById("clp3dSlot"); if (w.parentElement !== slot) slot.appendChild(w); }
-  else { const st = document.getElementById("stage3d"); if (w.parentElement !== st) st.appendChild(w); }
-}
-function isFull3d() { const box = document.getElementById("box3d"); return document.fullscreenElement === box || box.classList.contains("max"); }
-function wiringHome() { const sec = document.getElementById("v-pt100"); return sec.querySelector(".grid.g2"); }
-function openWiring() {
-  if (!isFull3d()) { show("pt100"); return; }
-  const card = document.getElementById("wireCard"), body = document.getElementById("ovlBody");
-  if (card.parentElement !== body) body.appendChild(card);
-  document.getElementById("ovl3d").classList.add("on");
-}
-function closeWiring() {
-  const ov = document.getElementById("ovl3d"), card = document.getElementById("wireCard");
-  if (!ov.classList.contains("on")) return;
-  ov.classList.remove("on");
-  const home = wiringHome(); home.parentElement.insertBefore(card, home);
-  if (window.App3D && window.App3D.refreshHud) window.App3D.refreshHud();
-}
-function backFromWiring() { if (document.getElementById("ovl3d").classList.contains("on")) closeWiring(); else show("bancada3d"); }
-function openClp() { if (isFull3d()) { goFullClp(); } else show("clp"); }
-document.getElementById("b3auto").addEventListener("click", () => {
-  load3dAll().then(() => { window.App3D.start(document.getElementById("w3d")); window.App3D.autoInstall(); try { sessionStorage.setItem("nivel-montado", "1"); } catch (e) {} if (window.ISP && window.ISP.autoFill) window.ISP.autoFill(); });   // só aqui o mapa de E/S é preenchido (e só se ainda estiver vazio)
-});
-document.getElementById("b3demo").addEventListener("click", () => {
-  const b = document.getElementById("b3demo");
-  load3dAll().then(() => {
-    window.App3D.start(document.getElementById("w3d"));
-    window.App3D.autoInstall(); try { sessionStorage.setItem("nivel-montado", "1"); } catch (e) {}
-    const on = window.MD.toggleDemo();
-    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.textContent = on ? "■ Parar demonstração" : "▶ Simular sem programa";
-  });
-});
-// inversores: PF525 (app-pf525.js), ATV12 e CFW500 (app-drives.js); a seletora fica em window.DRV
-const VFD_TITLES = { pf525: "Inversor Allen-Bradley PowerFlex 525 · 25B-B5P0N104", atv12: "Inversor Schneider Altivar ATV12 · ATV12H075M2", cfw500: "Inversor WEG CFW500 · 200–240 V · 4,3 A" };
-let vfdCur = "pf525";
-try { const v = localStorage.getItem("nivel-vfd-aba"); if (VFD_TITLES[v]) vfdCur = v; } catch (e) { }
-const vfdDev = (k) => (window.DRV && window.DRV.list[k]) || (k === "pf525" ? window.PF525 : null);
-function vfdTabs() { document.querySelectorAll("#vfdTabs button").forEach(b => { b.classList.toggle("on", b.dataset.d === vfdCur); b.classList.toggle("sel", !!window.DRV && window.DRV.sel === b.dataset.d); b.title = window.DRV && window.DRV.sel === b.dataset.d ? "Este inversor aciona a bomba" : ""; }); }
-document.querySelectorAll("#vfdTabs button").forEach(b => b.addEventListener("click", () => openVfdDock(b.dataset.d)));
-function openVfdBig(which) {
-  if (typeof which === "string" && VFD_TITLES[which]) vfdCur = which;
-  const D = vfdDev(vfdCur); if (!D) return;
-  document.getElementById("vfdTitle").textContent = VFD_TITLES[vfdCur] + " · acionamento da bomba";
-  closeVfdDock();
-  if (document.getElementById("box3d").classList.contains("dock")) dockOpen(false);
-  if (location.hash !== "#bancada3d") show("bancada3d");
-  D.mount(document.getElementById("vfdBody"));
-  document.getElementById("ovlVfd").classList.add("on");
-}
-function closeVfd() { document.getElementById("ovlVfd").classList.remove("on"); if (window.App3D && window.App3D.refreshHud) window.App3D.refreshHud(); }
-document.getElementById("vfdClose").addEventListener("click", closeVfd);
-// painel do inversor ao lado da cena 3D (as teclas do PF525 3D ficam clicáveis)
-function openVfdDock(which) {
-  if (typeof which === "string" && VFD_TITLES[which]) vfdCur = which;
-  const D = vfdDev(vfdCur); if (!D) return;
-  try { localStorage.setItem("nivel-vfd-aba", vfdCur); } catch (e) { }
-  vfdTabs();
-  const box = document.getElementById("box3d");
-  if (box.classList.contains("dock")) dockOpen(false);
-  if (location.hash !== "#bancada3d") show("bancada3d");
-  D.mount(document.getElementById("vfdDockBody"), { compact: true });
-  box.classList.add("vdock");
-  // recolhe o menu da cena para o inversor ficar à vista (sem mudar a preferência salva)
-  const vv = document.getElementById("v3d-views"); if (!vv.classList.contains("col")) { vv.classList.add("col"); document.getElementById("v3dToggle").textContent = "☰ Menu"; }
-  window.dispatchEvent(new Event("resize"));
-  if (window.App3D && window.App3D.view) window.App3D.view("inv-" + vfdCur);
-}
-function closeVfdDock() { const box = document.getElementById("box3d"); if (!box.classList.contains("vdock")) return; box.classList.remove("vdock"); window.dispatchEvent(new Event("resize")); if (window.App3D && window.App3D.refreshHud) window.App3D.refreshHud(); }
-document.getElementById("b3vfd").addEventListener("click", () => { if (document.getElementById("box3d").classList.contains("vdock")) closeVfdDock(); else openVfdDock(); });
-document.getElementById("vfdBig").addEventListener("click", () => openVfdBig());
-document.getElementById("vfdDockClose").addEventListener("click", closeVfdDock);
-window.openVfd = openVfdDock; window.openVfdBig = openVfdBig; window.isVfdDockOpen = () => document.getElementById("box3d").classList.contains("vdock") ? vfdCur : false;
-window.vfdTabs = vfdTabs;
-window.openWiring = openWiring; window.openClp = openClp; window.backFromWiring = backFromWiring;
-document.getElementById("ovlClose").addEventListener("click", closeWiring);
-document.addEventListener("fullscreenchange", () => { if (!isFull3d()) closeWiring(); });
-function dockOpen(open) {
-  const box = document.getElementById("box3d"), dock = document.getElementById("clpDock");
-  const ld = document.getElementById("ldCard"), pc = document.getElementById("plcCard"), grid = document.getElementById("clpGrid");
-  if (open) { box.classList.remove("vdock"); dock.appendChild(pc); dock.appendChild(ld); box.classList.add("dock"); }
-  else { grid.insertBefore(ld, grid.firstChild); document.querySelector("#clpGrid .clpside").appendChild(pc); box.classList.remove("dock"); }
-  window.dispatchEvent(new Event("resize"));
-}
-function goFullClp() {
-  if (location.hash !== "#bancada3d") show("bancada3d");
-  const box = document.getElementById("box3d");
-  const isFull = document.fullscreenElement === box || box.classList.contains("max");
-  if (!isFull) document.getElementById("b3full").click();
-  load3dAll().then(() => { window.App3D.start(document.getElementById("w3d")); window.PLC.mount(); dockOpen(true); });
-}
-document.getElementById("dockClose").addEventListener("click", () => dockOpen(false));
-document.getElementById("clpFull").addEventListener("click", goFullClp);
-document.addEventListener("fullscreenchange", () => { const box = document.getElementById("box3d"); if (document.fullscreenElement !== box && !box.classList.contains("max") && box.classList.contains("dock")) dockOpen(false); });
-views.clp = () => {
-  if (document.getElementById("box3d").classList.contains("dock")) dockOpen(false);
-  place3d("clp");
-  load3dAll().then(() => { window.App3D.start(document.getElementById("w3d")); window.PLC.mount(); })
-    .catch(() => { const l = document.getElementById("load3d"); if (l) l.textContent = "Não foi possível carregar os arquivos 3D/CLP. Mantenha a pasta vendor, app-clp.js e app-3d.js junto deste HTML."; });
-};
-function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(src); document.head.appendChild(s); }); }
-views.bancada3d = () => {
-  place3d("bancada");
-  load3dAll().then(() => { window.App3D.start(document.getElementById("w3d")); if (!window.__remontou) { window.__remontou = true; let m = false; try { m = sessionStorage.getItem("nivel-montado") === "1"; } catch (e) {} if (m) window.App3D.autoInstall(); } })
-    .catch(() => { $("#load3d").textContent = "Não foi possível carregar os arquivos 3D. Mantenha a pasta vendor, app-clp.js e app-3d.js na mesma pasta deste HTML."; });
-};
-
-views.clpcfg = () => { if (window.App3D && App3D.renderClpTab) App3D.renderClpTab(); };
-
-function initHeaderGuide() {
-  const btnGuide = document.getElementById("btnHdrGuide");
-  const popGuide = document.getElementById("popHdrGuide");
-  if (btnGuide && popGuide) {
-    btnGuide.addEventListener("click", (e) => {
-      e.stopPropagation();
-      popGuide.classList.toggle("show");
-    });
-    document.addEventListener("click", (e) => {
-      if (!popGuide.contains(e.target) && e.target !== btnGuide) {
-        popGuide.classList.remove("show");
-      }
-    });
-  }
-}
-initHeaderGuide();
-
-show(location.hash.slice(1) || "bancada3d");
-if ((location.hash.slice(1) || "bancada3d") !== "bancada3d") views.bancada3d();   // o simulador carrega sempre, mesmo abrindo direto na aba CLP
-</script>
-</body>
-</html>
+</script></body></html>

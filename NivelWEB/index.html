@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de Nível Simples</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0F2236">
+<style>
+:root{
+  --navy:#0F2236; --ink:#0F2236; --bg:#F5F6F8; --card:#FFFFFF; --line:#D5DDE8;
+  --orange:#EE7A10; --blue:#2F6DB5; --teal:#2E8B7A; --amber:#F2A05A; --slate:#8FA3BC; --red:#B83A2E;
+  --muted:#5B6B80; --okbg:#E3F3EF; --badbg:#F8E6E4; --warnbg:#FDF0E4;
+  --water:#E48DB6; --steel1:#C5CFDB; --steel2:#EDF1F5;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",Calibri,Carlito,"Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.45}
+button,input,select{font:inherit;color:inherit}
+header{background:linear-gradient(180deg,#13273e 0%,#0c1a29 100%);border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 4px 20px rgba(0,0,0,.35);position:static;flex:none;z-index:20}
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 20px 8px}
+.brand{font-family:"Segoe UI Variable Text","Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;display:flex;align-items:center;gap:.55rem;font-weight:700;font-size:1.05rem;letter-spacing:.01em;padding-right:.8rem;margin-right:.2rem;border-right:1px solid rgba(255,255,255,.18);height:1.9rem;white-space:nowrap;color:#fff;text-decoration:none;cursor:pointer;user-select:none}
+.brand:hover{opacity:.85}
+.brand svg{width:1.75rem;height:1.75rem;flex:none}
+.brand-title{font-weight:700;font-size:1.05rem;color:#fff;letter-spacing:.01em;display:inline;line-height:normal}
+.brand-sub{display:none}
+
+.hdr-actions{display:flex;align-items:center;gap:8px;flex:none}
+.btn-report{display:inline-flex;align-items:center;gap:6px;background:rgba(238,122,16,.14);border:1px solid rgba(238,122,16,.55);color:#FFD3AE;border-radius:999px;padding:5px 12px 5px 9px;font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap;transition:all .2s}
+.btn-report svg{width:15px;height:15px;flex:none}
+.btn-report:hover,.btn-report:focus-visible{background:#EE7A10;color:#fff;border-color:#EE7A10}
+@media (max-width:720px){.btn-report span{display:none}.btn-report{padding:6px}}
+.help-pop-wrap{position:relative}
+.btn-hdr-guide{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);color:#DDE8F4;border-radius:8px;padding:5px 12px;font-size:12.5px;cursor:pointer;transition:all .2s;white-space:nowrap}
+.btn-hdr-guide:hover{background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.3)}
+.hdr-popover{position:absolute;top:calc(100% + 8px);right:0;width:330px;background:rgba(11,23,38,.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.18);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.55);padding:12px 14px;z-index:1000;display:none;color:#DCE6F2;font-size:12.5px}
+.hdr-popover.show{display:block;animation:popFade .15s ease-out}
+@keyframes popFade{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.pop-title{font-weight:700;font-size:13.5px;color:#fff;margin-bottom:9px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.12);display:flex;align-items:center;gap:6px}
+.pop-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:7px}
+.pop-k{white-space:nowrap}
+.pop-k kbd,.hdr-popover kbd{background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.22);border-bottom:2px solid rgba(255,255,255,.35);border-radius:4px;padding:1px 5px;font-size:10.5px;font-family:"IBM Plex Mono",monospace;font-weight:700;color:#fff;margin:0 1px}
+.pop-v{color:#A6BED8;text-align:right;font-size:12px}
+
+nav{display:flex;gap:8px;overflow-x:auto;padding:0 20px 10px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#B2C5DA;padding:6px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:7px;transition:all .2s cubic-bezier(.4,0,.2,1);line-height:1}
+nav button:hover{color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22)}
+nav button.on[data-v="bancada3d"]{background:linear-gradient(135deg,#1C6556 0%,#2E8B7A 100%)!important;color:#fff!important;font-weight:700;border-color:rgba(255,255,255,.3);box-shadow:0 2px 10px rgba(46,139,122,.45)}
+nav button.on[data-v="clpcfg"]{background:linear-gradient(135deg,#EE7A10 0%,#BA4700 100%)!important;color:#fff!important;font-weight:700;border-color:rgba(255,255,255,.3);box-shadow:0 2px 10px rgba(238,122,16,.45)}
+nav button.on[data-v="guia"]{background:linear-gradient(135deg,#1F4D85 0%,#2F6DB5 100%)!important;color:#fff!important;font-weight:700;border-color:rgba(255,255,255,.3);box-shadow:0 2px 10px rgba(47,109,181,.45)}
+nav button .n{display:inline-grid;place-items:center;padding:0 6px;height:19px;border-radius:6px;font-size:11px;font-weight:800;letter-spacing:.02em;background:rgba(255,255,255,.22)!important;color:#fff;margin-right:0}
+h1,h2,h3{font-family:"Bricolage Grotesque","IBM Plex Sans",Calibri,sans-serif}
+main{max-width:none;margin:0 auto;padding:16px 16px 40px}
+section.view{display:none}
+section.view.on{display:block}
+h1{font-size:30px;line-height:1.15;margin:0 0 4px;color:var(--navy)}
+h2{font-size:21px;margin:0 0 10px;color:var(--navy)}
+h3{font-size:17px;margin:0 0 6px;color:var(--navy)}
+.lead{color:var(--muted);margin:0 0 18px;max-width:820px}
+.kicker{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--orange);margin-bottom:4px}
+.card{background:var(--card);border-radius:var(--r);padding:18px;box-shadow:0 1px 2px rgba(31,42,55,.06),0 4px 14px rgba(31,42,55,.05)}
+.grid{display:grid;gap:18px}
+.g-main{grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr)}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:900px){.g-main,.g2,.g3{grid-template-columns:1fr}}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{border:1.5px solid var(--navy);background:#fff;color:var(--navy);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600}
+.btn:hover{background:#F2F6FB}
+.btn.pri{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn.pri:hover{filter:brightness(.95)}
+.btn.on{background:var(--navy);color:#fff}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.btn.danger.on{background:var(--red);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.seg{display:inline-flex;border:1.5px solid var(--navy);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:#fff;color:var(--navy);padding:7px 12px;cursor:pointer;font-weight:600}
+.seg button+button{border-left:1.5px solid var(--navy)}
+.seg button.on{background:var(--navy);color:#fff}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);font-weight:600}
+input[type=number],input[type=text],select{border:1.5px solid var(--line);border-radius:9px;padding:7px 10px;background:#fff;min-width:0}
+input[type=text]{text-transform:uppercase}
+input:focus,select:focus,button:focus-visible{outline:3px solid rgba(232,119,34,.45);outline-offset:1px}
+input[type=range]{width:100%;accent-color:var(--orange)}
+.big{font-size:44px;font-weight:700;line-height:1;color:var(--navy);font-variant-numeric:tabular-nums}
+.mid{font-size:26px;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.lbl{font-size:13px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.stat{background:var(--bg);border-radius:12px;padding:12px 14px}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:14px;font-weight:700}
+.pill.ok{background:var(--okbg);color:var(--teal)}
+.pill.bad{background:var(--badbg);color:var(--red)}
+.pill.warn{background:var(--warnbg);color:#B35A12}
+.pill.neu{background:var(--bg);color:var(--navy)}
+.msg{border-radius:12px;padding:12px 14px;margin-top:12px}
+.msg.ok{background:var(--okbg);color:#1F5F54}
+.msg.bad{background:var(--badbg);color:#7E2A22}
+.msg.warn{background:var(--warnbg);color:#7A3F0E}
+.msg.neu{background:var(--bg)}
+.note{font-size:14px;color:var(--muted)}
+.formula{font-family:"Courier New",monospace;background:var(--bg);border-radius:8px;padding:2px 8px;font-weight:700;color:var(--navy)}
+.steps{display:grid;gap:8px;margin-top:10px}
+.step{display:grid;grid-template-columns:130px 1fr;gap:10px;align-items:baseline;background:var(--bg);border-radius:10px;padding:9px 12px}
+.step > b.big1{font-family:"Courier New",monospace;font-size:24px;text-transform:none}
+.step > b{color:var(--orange);font-size:14px;text-transform:uppercase;letter-spacing:.04em}
+@media (max-width:600px){.step{grid-template-columns:1fr}}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif}
+.bubble{cursor:pointer}
+.bubble circle.b{fill:#fff;stroke:var(--navy);stroke-width:2.2}
+.bubble:hover circle.b,.bubble.sel circle.b{stroke:var(--orange);stroke-width:3.5}
+.bubble.ok circle.b{fill:var(--okbg);stroke:var(--teal)}
+.bubble.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.flow{stroke-dasharray:10 12;animation:flow 1.2s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-22}}
+@media (prefers-reduced-motion:reduce){.flow{animation:none}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1.5px solid var(--navy);background:#fff;border-radius:9px;padding:6px 12px;font-family:"Courier New",monospace;font-weight:700;color:var(--navy);cursor:pointer}
+.chip.sel{background:var(--orange);border-color:var(--orange);color:#fff}
+.chip.used{opacity:.3;cursor:default}
+.tagbig{font-family:"Courier New",monospace;font-size:52px;font-weight:700;letter-spacing:.04em;line-height:1.1}
+.tv{color:var(--orange)} .tf{color:var(--blue)} .tn{color:var(--teal)}
+.opts{display:grid;gap:8px;margin-top:12px}
+.opt{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 14px;cursor:pointer}
+.opt:hover{border-color:var(--navy)}
+.opt.right{border-color:var(--teal);background:var(--okbg)}
+.opt.wrong{border-color:var(--red);background:var(--badbg)}
+.score{font-weight:700;color:var(--navy)}
+.tabs2{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.info-tag{font-family:"Courier New",monospace;font-size:34px;font-weight:700}
+table.t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.t th,table.t td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}
+table.t th{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+table.t tr.hl td{background:#FFF4EA;font-weight:700}
+.term{cursor:pointer}
+.term circle{fill:#fff;stroke:var(--navy);stroke-width:2.2}
+.term:hover circle,.term.sel circle{fill:var(--orange);stroke:var(--orange)}
+.wire{fill:none;stroke-width:5;stroke-linecap:round;cursor:pointer}
+.wire:hover{stroke-width:8}
+/* 3D */
+.w3d{position:relative;height:clamp(420px,min(calc(100vh - 150px),88vw),1300px);height:clamp(420px,min(calc(100dvh - 150px),88vw),1300px);border-radius:var(--r);overflow:hidden;background:#3A4552;user-select:none;-webkit-user-select:none}
+.w3d .c3d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.cam-mode-badge{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:rgba(15,34,54,.92);border:1px solid rgba(46,224,122,.5);color:#E2E8F0;padding:7px 16px;border-radius:999px;font-size:12.5px;display:flex;align-items:center;gap:10px;z-index:20;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.45);user-select:none}
+.cam-mode-badge span{font-weight:700;color:#2EE07A;display:flex;align-items:center;gap:5px}
+.cam-mode-badge small{color:#A0B4C8;font-size:11.5px}
+.cam-mode-badge b{color:#FFF;background:rgba(255,255,255,.14);padding:2px 7px;border-radius:4px;font-weight:600}
+.cam-reticle{position:absolute;top:50%;left:50%;width:8px;height:8px;transform:translate(-50%,-50%);border:1.5px solid rgba(255,255,255,.8);border-radius:50%;pointer-events:none;z-index:19;box-shadow:0 0 5px rgba(0,0,0,.7)}
+.l3layer{position:absolute;inset:0;pointer-events:none}
+.load3d{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:20px;padding:20px;text-align:center}
+.v3d-views{position:absolute;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:3;max-width:calc(100% - 300px)}
+.v3d-views button,.b3{background:rgba(20,30,42,.82);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:9px;padding:6px 11px;cursor:pointer;font-size:14px;font-weight:600}
+.v3d-views button:hover,.b3:hover{background:rgba(30,58,95,.95)}
+.b3.pri{background:var(--orange);border-color:var(--orange)}
+.b3.on{background:var(--red);border-color:var(--red)}
+.h3d{position:absolute;top:12px;right:12px;width:290px;background:rgba(20,30,42,.86);color:#fff;border-radius:12px;padding:12px 14px;z-index:3;font-size:14px}
+.h3d .hh{font-weight:700;font-size:15px;color:#FFD3AE}
+.h3d .small{font-size:13px;opacity:.85;margin-top:4px}
+.prog{height:8px;border-radius:5px;background:rgba(255,255,255,.18);margin-top:8px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--teal);transition:width .4s}
+.row3{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.t3{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums;font-size:13px}
+.t3 td{padding:4px 4px;border-top:1px solid rgba(255,255,255,.12)}
+.box3d{position:relative}
+.ovl3d{display:none;position:absolute;inset:0;z-index:40;background:rgba(15,22,32,.55);padding:18px;overflow:auto}
+.ovl3d.on{display:block}
+.ovlbox{max-width:1100px;margin:0 auto;background:var(--bg);border-radius:var(--r);padding:12px}
+.ovlhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;color:var(--navy)}
+.ovl3d #wireCard{margin:0}
+.trh{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.trh .b3{font-size:13px}
+.hudtop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-12px -14px 8px;padding:10px 14px 8px;border-bottom:1px solid rgba(255,255,255,.15);position:sticky;top:-12px;background:#1B2836;z-index:2;border-radius:12px 12px 0 0}
+.hudtop .b3{padding:4px 9px;font-size:12px}
+.h3dshow{display:none;position:absolute;top:12px;right:12px;z-index:3;background:rgba(20,30,42,.86);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:9px;padding:7px 12px;font-weight:700;cursor:pointer}
+.hud-off .h3d{display:none}
+.hud-off .h3dshow{display:inline-flex}
+.box3d.dock .h3dshow{display:none}
+.adj{background:var(--bg);border-radius:10px;padding:2px 12px 10px;margin-top:10px}
+.adj input[type=range]{width:100%}
+.stage3d{display:flex;gap:10px;align-items:stretch}
+.stage3d > .w3d{flex:1;min-width:0}
+.clpdock{display:none;flex:0 0 46%;max-width:820px;min-width:420px;overflow:auto;background:var(--bg);border-radius:var(--r);padding:10px}
+.box3d.dock .clpdock{display:block}
+.box3d.dock .bot3d,.box3d.dock .h3d{display:none}
+.dockhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;color:var(--navy)}
+.clpdock .card{padding:12px;margin-bottom:10px}
+.clpdock #plcIO,.clpdock #plcCard .note{display:none}
+.clpdock #plcCard .pbtn{padding:9px 6px}
+.box3d:fullscreen .stage3d,.box3d.max .stage3d{flex:1;min-height:0}
+.box3d:fullscreen .clpdock,.box3d.max .clpdock{max-height:100%}
+.v3d-views button.on{background:var(--orange);border-color:var(--orange)}
+.v3d-views button.clpb{background:var(--blue);border-color:var(--blue)}
+/* rótulos */
+.lab-compact .l3 i{display:none}
+.lab-compact .l3{padding:1px 7px;font-size:11px;opacity:.92}
+.lab-compact .l3 b{font-size:12px}
+.lab-compact .l3.pre,.lab-compact .l3.tank{display:none}
+.lab-compact .l3.hot i,.lab-compact .l3.alarm i{display:block}
+.lab-compact .l3.hot,.lab-compact .l3.alarm{opacity:1;z-index:2}
+.lab-off .l3{display:none}
+.lab-off .l3.hot{display:block}
+.l3.hot{border-color:var(--orange);box-shadow:0 0 0 3px rgba(232,119,34,.3)}
+.bot3d{display:none!important}
+.tray3d{flex:1;min-width:0;background:var(--card);border-radius:var(--r);padding:10px 12px;box-shadow:0 1px 2px rgba(31,42,55,.06),0 4px 14px rgba(31,42,55,.05)}
+.tray3d .trh{color:var(--navy);font-weight:700;font-size:15px;margin-bottom:8px}
+.trs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.pc{flex:0 0 84px;height:100px;border-radius:10px;background:var(--bg);border:2px solid var(--line);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:4px}
+.pc svg{width:42px;height:42px}
+.pc span{font-size:11px;line-height:1.1;text-align:center}
+.pc em{font-style:normal;font-family:"Courier New",monospace;font-weight:700;font-size:12px;color:var(--orange)}
+.h3d{max-height:calc(100% - 24px);overflow:auto}
+.sec3{border-top:1px solid rgba(255,255,255,.18);margin-top:10px;padding-top:8px}
+.t3 .al{color:#FF8A78;font-weight:700}
+/* painel do processo: visual de supervisório (setpoint ao lado do valor atual) */
+.hudtop>span{display:flex;gap:6px}
+.kv3{margin-top:2px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:4px 8px}
+.kvh,.kvr{display:grid;grid-template-columns:minmax(0,1.05fr) 82px minmax(0,1fr);gap:8px;align-items:center}
+.kvh{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.6;padding:2px 0}
+.kvh span:nth-child(3){text-align:right}
+.kvr{padding:7px 0}
+.kvq.open{background:rgba(255,255,255,.04);margin:0 -8px;padding:0 8px}.kvq{border-top:1px solid rgba(255,255,255,.1)}
+button.kvn{all:unset;cursor:pointer;display:block;position:relative;padding-left:14px;border-radius:4px}button.kvn:focus-visible{outline:2px solid var(--orange)}
+button.kvn::before{content:"";position:absolute;left:1px;top:5px;border:5px solid transparent;border-left:6px solid rgba(255,255,255,.7);transition:transform .15s;transform-origin:3px 5px}
+.kvq.open button.kvn::before{transform:rotate(90deg)}button.kvn:hover{color:#FFD3AE}
+.kvc{padding:0 0 8px}.kvc .trlg{margin:0 0 3px}.kvbig{margin-left:auto;padding:2px 7px!important;font-size:11px!important}
+.kvcw{position:relative;height:112px}.kvcw canvas{width:100%;height:100%;display:block;cursor:crosshair}
+.kvcw.big{flex:1;min-height:0;height:auto}
+.kvn{font-weight:700;line-height:1.15}.kvn i{display:block;font-style:normal;font-weight:500;font-size:11px;opacity:.6;font-family:"IBM Plex Mono",ui-monospace,monospace}
+.spbox{display:flex;align-items:center;background:#0B141D;border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:0 6px 0 0;height:30px}
+.spbox:focus-within{border-color:var(--orange);box-shadow:0 0 0 2px rgba(238,122,16,.35)}
+.spbox input{width:100%;min-width:0;background:transparent;border:0;color:#FFD3AE;font:700 15px "IBM Plex Mono",ui-monospace,monospace;text-align:right;padding:0 4px 0 6px;outline:0;-moz-appearance:textfield}
+.spbox input::-webkit-inner-spin-button,.spbox input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.spst{display:flex;flex-direction:column;margin-left:3px;opacity:0;transition:opacity .15s}.spbox:hover .spst,.spbox:focus-within .spst{opacity:1}
+.spst button{all:unset;cursor:pointer;font-size:9px;line-height:10px;width:12px;text-align:center;color:rgba(255,255,255,.45);border-radius:2px}.spst button:hover{color:#fff;background:rgba(255,255,255,.12)}
+.spbox em{font-style:normal;font-size:12px;opacity:.7}
+.spbox.none{justify-content:center;padding:0;color:rgba(255,255,255,.4);border-style:dashed;background:transparent}
+.kvv{text-align:right;font:700 15px "IBM Plex Mono",ui-monospace,monospace;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kvv.ok{color:#5FE39A}
+.kvst{font-size:12px;opacity:.85;margin-top:6px;line-height:1.35}.kvst .al{color:#FF8A78;font-weight:700}
+.drn3{display:flex;align-items:center;gap:8px;margin-top:8px}.drn3 b{min-width:34px}.drn3 input{flex:1;min-width:0}
+/* tendências (gráficos) ao lado do painel */
+.trend3d{display:none;position:absolute;top:12px;left:12px;right:314px;bottom:12px;z-index:4;background:rgba(20,30,42,.94);color:#fff;border-radius:12px;padding:10px 12px;flex-direction:column;gap:8px;border:1px solid rgba(255,255,255,.15)}
+.trend3d.on{display:flex}
+.hud-off .trend3d{right:12px}
+.trhd{display:flex;align-items:center;gap:10px}.trhd>b{flex:1;font-size:15px;color:#FFD3AE}
+.trwin{display:flex;gap:4px}.trhd .b3{padding:4px 10px;font-size:12px}.trwin .b3.on{background:var(--orange);border-color:var(--orange)}
+.trgrid{flex:1;min-height:0;display:grid;gap:8px;grid-template-columns:1fr}
+.trgrid.n2{grid-template-rows:1fr 1fr}.trgrid.n3{grid-template-rows:1fr 1fr 1fr}
+.trc{display:flex;flex-direction:column;min-height:0;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:6px 8px}
+.trt{display:flex;align-items:baseline;gap:6px;font-size:13px}.trt>span,.trhd>b span{opacity:.6;font-size:12px;font-weight:500}
+.trv{margin-left:auto;font:600 12px "IBM Plex Mono",ui-monospace,monospace}
+.trlg{display:flex;align-items:center;gap:5px;font-size:11px;color:rgba(255,255,255,.8);margin:2px 0}
+.trlg i{display:inline-block;width:16px;height:0;border-top:2px solid #F59A3C;margin-left:6px}.trlg i:first-child{margin-left:0}
+.trlg i.sp{border-top:2px dashed #9FB3C8}.trlg i.bd{height:8px;border:0;background:rgba(255,90,60,.35)}
+.trtip{display:none;position:absolute;top:4px;pointer-events:none;background:#0B141D;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:4px 7px;font-size:11px;line-height:1.35;white-space:nowrap;z-index:2}
+.b3{display:inline-flex;align-items:center;justify-content:center;gap:6px}.h3dshow{align-items:center;gap:6px}.b3 .ic,.h3dshow .ic,.trhd>b .ic,.trt .ic{width:15px;height:15px;flex:none;opacity:.9}
+.b3.ico{padding:4px 6px!important}.trhd>b,.trt>b{display:inline-flex;align-items:center;gap:6px}.trt .ic{width:14px;height:14px;color:rgba(255,255,255,.75)}
+.trft{display:flex;justify-content:flex-end;margin-top:4px}.trft .b3{padding:3px 10px;font-size:12px}
+.trtip span{display:block}.trtip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0}
+.trlg{flex-wrap:wrap;row-gap:2px}.ck{display:inline-flex;align-items:center;gap:4px;cursor:pointer;margin-right:8px;user-select:none}.ck:hover{color:#fff}
+.ck input{margin:0;width:12px;height:12px;accent-color:#EE7A10;cursor:pointer}.ck i{margin-left:0!important}.ck input:not(:checked)~i{opacity:.35}
+@media (max-width:900px){.trend3d{right:12px}.trgrid{grid-template-rows:none!important;grid-auto-rows:minmax(130px,1fr);overflow:auto}}
+.clpgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(340px,1fr);gap:18px;align-items:start}
+@media (max-width:1100px){.clpgrid{grid-template-columns:1fr}}
+.clpside{position:sticky;top:96px;display:grid;gap:14px}
+@media (max-width:1100px){.clpside{position:static}}
+.clp3dslot .w3d{height:400px;min-height:320px}
+.clp3dslot .h3d,.clp3dslot #b3full{display:none}
+.clp3dslot .v3d-views{max-width:calc(100% - 24px)}
+.clp3dslot .l3{font-size:10px;padding:1px 6px}.clp3dslot .l3 b{font-size:11px}.clp3dslot .l3 i{font-size:10px}
+.clp3dslot .l3.pre,.clp3dslot .l3.tank{display:none}
+.clp3dslot #b3clp,.clp3dslot #b3labels{display:none}
+.clp3dslot .v3d-views button{font-size:12px;padding:5px 8px}
+.pal{display:flex;flex-wrap:wrap;gap:6px}
+.pal button{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:#fff;color:var(--navy);border-radius:9px;padding:6px 10px;cursor:pointer;font-weight:700;font-family:"Courier New",monospace}
+.pal button svg{width:30px;height:18px}
+.pal button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.ldeditor{overflow-x:auto}
+.rung{border:1.5px solid var(--line);border-radius:10px;margin-bottom:8px;background:#FBFCFE}
+.rung.err{border-color:var(--red)}
+.rhead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 10px 0;font-size:13px;color:var(--muted)}
+.rerr{color:var(--red)}
+.rcm{color:var(--teal);font-style:italic}
+.rbtns button{border:0;background:none;cursor:pointer;color:var(--navy);font-weight:700;padding:2px 6px;border-radius:6px}
+.rbtns button:hover{background:var(--bg)}
+.rung svg{width:100%}
+.rung .slot{fill:transparent;cursor:pointer}
+.rung .slot:hover{fill:rgba(232,119,34,.12);stroke:rgba(232,119,34,.5);stroke-dasharray:4 3}
+.rung .w{stroke:#9AA5B1;stroke-width:2.5}.rung .w.on{stroke:#2E8B7A;stroke-width:4}
+.rung .rail{stroke:#0F2236;stroke-width:4}
+.rung .la{font-size:14px;font-weight:700;fill:#0F2236;font-family:"Courier New",monospace}
+.rung .ls{font-size:11px;fill:#5B6B80}
+.rung .lb{font-size:14px;font-weight:700;fill:#0F2236;font-family:"Courier New",monospace}
+.rung .lv{font-size:11px;fill:#2E8B7A;font-family:"Courier New",monospace}
+.ldpop{position:fixed;z-index:80;background:#fff;border-radius:12px;box-shadow:0 10px 32px rgba(0,0,0,.25);padding:12px 14px;width:270px}
+.pbtn{flex:1;min-width:90px;border:0;border-radius:12px;padding:12px 8px;font-weight:800;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 4px 0 rgba(0,0,0,.25);user-select:none;touch-action:none}
+.pbtn small{font-weight:600;opacity:.85;font-size:11px}
+.pbtn.g{background:#2E8B4A}.pbtn.r{background:#B83A2E}.pbtn.s{background:#3E5068}
+.pbtn.on{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.25);filter:brightness(1.15)}
+.pbtn.s.on{background:var(--orange)}
+#plcRun.on{background:var(--red);border-color:var(--red);color:#fff}
+.ladwrap{background:#FBFCFE;border:1px solid var(--line);border-radius:12px;padding:10px;overflow-x:auto}
+.ladwrap svg{min-width:620px}
+#clpRun.on{background:var(--red);border-color:var(--red);color:#fff}
+#clpFail.on{background:var(--red);color:#fff}
+.v3d-views{position:absolute;top:12px;left:12px;bottom:12px;width:184px;max-width:none;display:flex;flex-direction:column;flex-wrap:nowrap;gap:6px;z-index:4;overflow:auto;background:rgba(20,30,42,.8);border-radius:12px;padding:8px}
+.v3d-views button{width:100%;text-align:left}
+.v3d-views button.sw{display:flex;align-items:center;gap:8px}
+.ptag{position:absolute;left:0;top:0;z-index:3;width:116px;padding:6px 10px 8px;border-radius:12px;background:rgba(15,34,54,.95);border:2px solid var(--c,#8FA3BC);box-shadow:0 3px 12px rgba(0,0,0,.45);color:#fff;text-align:center;pointer-events:none;font-family:"IBM Plex Sans",system-ui,sans-serif}
+.ptag small{display:block;font-size:11px;font-weight:600;letter-spacing:.1em;color:#B9C7D8}
+.ptag b{display:block;font:800 25px/1.1 "Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif}
+.ptag i{display:block;height:5px;margin-top:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
+.ptag u{display:block;height:100%;width:0;background:var(--c,#8FA3BC);transition:width .2s}
+.ptagln{position:absolute;left:0;top:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
+.ptagln line{stroke:var(--c,#8FA3BC);stroke-width:2;stroke-dasharray:5 3}
+.ptagln circle{fill:var(--c,#8FA3BC);stroke:#0F2236;stroke-width:1.5}
+.sw-i{width:17px;height:17px;flex:none;opacity:.9}
+.sw-t{flex:1;min-width:0;white-space:nowrap}
+.sw-k{position:relative;flex:none;width:34px;height:19px;border-radius:99px;background:#4B5664;border:1px solid rgba(255,255,255,.25);transition:background .18s}
+.sw-k::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:left .18s}
+.sw[aria-checked="true"] .sw-k{background:var(--teal);border-color:transparent}
+.sw[aria-checked="true"] .sw-k::after{left:17px}
+.v3d-views .vgrp{display:flex;flex-direction:column;gap:5px}
+.v3d-views .vlbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#C9D6E6;margin:6px 2px 0}
+.v3d-views .vtog{background:var(--navy);border-color:rgba(255,255,255,.35)}
+.v3d-views.col{bottom:auto;width:auto;background:transparent;padding:0;overflow:visible}
+.v3d-views.col .vgrp{display:none}
+.v3d-views.col .vtog{width:auto}
+.clp3dslot .v3d-views{width:150px}
+@media (max-width:760px){.v3d-views{width:150px}}
+.pc:hover{border-color:var(--navy)}
+.pc.sel{border-color:var(--orange);background:#FFF4EA;box-shadow:0 0 0 3px rgba(232,119,34,.25)}
+.pc.empty{cursor:default;opacity:.55}
+.tip3d{width:330px;background:var(--card);color:var(--ink);border-radius:var(--r);padding:12px 14px;font-size:15px;line-height:1.4;overflow:auto;max-height:136px;box-shadow:0 1px 2px rgba(31,42,55,.06),0 4px 14px rgba(31,42,55,.05)}
+.v3d-views button.full{background:var(--orange);border-color:var(--orange)}
+.box3d:fullscreen,.box3d.max{background:#1d2733;display:flex;flex-direction:column;padding:10px}
+.box3d.max{position:fixed;inset:0;z-index:100}
+.box3d.tray-collapsed .bot3d{align-items:center}
+.box3d.tray-collapsed .tray3d{flex:none;width:100%;padding:6px 10px}
+.box3d.tray-collapsed .tray3d .trs,.box3d.tray-collapsed .tip3d{display:none}
+.box3d.tray-collapsed .tray3d .trh{margin:0}
+.tray3d .trh{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tray3d .trh .tray-toggle{background:transparent;border:1px solid var(--line);border-radius:8px;color:var(--navy);padding:4px 9px;cursor:pointer;font-weight:700}
+.box3d:fullscreen .w3d,.box3d.max .w3d{flex:1;height:auto;min-height:0}
+.box3d:fullscreen .bot3d,.box3d.max .bot3d{margin-top:10px}
+.tip3d .dica{display:inline-block;background:var(--blue);color:#fff;font-size:11px;font-weight:700;padding:1px 8px;border-radius:0 8px 8px 0;margin-right:6px}
+.tip3d.bad .dica{background:var(--red)} .tip3d.ok .dica{background:var(--teal)}
+.tip3d .b3{margin-top:6px}
+.l3{background:rgba(255,255,255,.95);border:2px solid var(--navy);border-radius:9px;padding:2px 8px;font-size:12px;color:var(--navy);white-space:nowrap;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.25);transform:translateY(-6px)}
+.l3 b{font-family:"Courier New",monospace;font-size:13px;display:block}
+.l3 i{font-style:normal;font-size:11px;color:var(--muted)}
+.l3 i:empty{display:none}
+.l3.pre{border-color:var(--slate)}
+.l3.tank{background:rgba(30,58,95,.85);color:#fff;border-color:transparent}.l3.tank i{color:#C9D6E6}
+.l3.alarm{border-color:var(--red);background:#FBE3E0}
+@media (max-height:820px) and (min-width:761px){.w3d{height:clamp(400px,calc(100vh - 140px),1300px);height:clamp(400px,calc(100dvh - 140px),1300px)}}
+@media (max-width:760px){
+  .w3d{height:78vh;height:78dvh}
+  .v3d-views{max-width:calc(100% - 24px)}
+  .bot3d{flex-direction:column}
+  .tip3d{width:auto;max-height:90px}
+}
+footer{max-width:none;margin:0 auto;padding:0 16px 24px;color:var(--muted);font-size:13px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.2);opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+.toast.on{opacity:1}
+/* Bancada 3D fixa: a página ocupa exatamente a janela, sem rolagem */
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{position:static;flex:none}
+main{flex:1 1 0;min-height:0;overflow:auto;padding:8px 10px;position:relative;width:100%;margin:0}
+footer{display:none}
+#v-bancada3d.on{position:absolute;inset:8px 10px;display:flex;flex-direction:column}
+#v-bancada3d .box3d{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+#v-bancada3d .stage3d{flex:1 1 0;min-height:0;display:flex}
+#v-bancada3d .stage3d>.w3d{height:auto;min-height:0;flex:1;align-self:stretch}
+main:has(#v-bancada3d.on){overflow:hidden}
+.navhelp{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px 8px;justify-content:flex-end;align-self:center;max-width:70%;padding-bottom:4px}
+.navhelp span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#DCE6F2;border-radius:999px;padding:3px 11px;font-size:13px;white-space:nowrap}
+.navhelp b{color:#fff}
+body:not([data-view="bancada3d"]) .help-pop-wrap{display:none!important}
+@media (max-width:760px){
+  .top{padding:8px 12px 6px;gap:8px}
+  
+  nav{padding:0 12px 8px;gap:6px}nav button{padding:5px 11px;font-size:13px}
+  .btn-hdr-guide b{display:none}
+  main{padding:4px 6px}
+  .clpcard{padding:10px 12px}
+  .clpcard .t3 td{display:block;border-top:0;padding:2px 0}
+  .clpcard .t3 tr{display:block;border-top:1px solid rgba(255,255,255,.12);padding:4px 0}
+  .ctsel button{padding:2px 5px}
+  h1{font-size:22px}.lead{font-size:14px;margin-bottom:8px}
+}
+@media (max-width:480px){
+  
+  nav button{padding:4px 9px;font-size:12px}
+}
+/* ---- painéis laterais adaptáveis: acompanham a largura da janela (vista dividida) ---- */
+@media (max-width:1100px){
+  .v3d-views{width:clamp(92px,17vw,184px);top:clamp(6px,1.2vw,12px);left:clamp(6px,1.2vw,12px);bottom:clamp(6px,1.2vw,12px);padding:clamp(4px,.8vw,8px);gap:clamp(3px,.5vw,6px)}
+  .v3d-views button{font-size:clamp(9.5px,1.45vw,14px);padding:clamp(3px,.55vw,6px) clamp(4px,.9vw,11px);border-radius:8px}
+  .v3d-views .vlbl{font-size:clamp(8.5px,1.1vw,11px);margin:3px 2px 0}
+  .h3d{width:clamp(150px,32vw,290px);top:clamp(6px,1.2vw,12px);right:clamp(6px,1.2vw,12px);max-height:calc(100% - 2 * clamp(6px,1.2vw,12px));padding:clamp(6px,1.1vw,12px) clamp(7px,1.3vw,14px);font-size:clamp(10px,1.5vw,14px)}
+  .h3d .hh{font-size:clamp(11px,1.65vw,15px)}
+  .h3d .small{font-size:clamp(9.5px,1.4vw,13px)}
+  .h3d .b3{font-size:clamp(9.5px,1.4vw,14px);padding:clamp(3px,.5vw,6px) clamp(5px,.9vw,11px)}
+  .hudtop{margin:calc(-1 * clamp(6px,1.1vw,12px)) calc(-1 * clamp(7px,1.3vw,14px)) 6px;padding:clamp(5px,.9vw,10px) clamp(7px,1.3vw,14px) 6px;top:calc(-1 * clamp(6px,1.1vw,12px))}
+  .t3{font-size:clamp(9.5px,1.4vw,13px)}.t3 td{padding:clamp(2px,.4vw,4px) 3px;word-break:break-word}
+  .h3dshow{top:clamp(6px,1.2vw,12px);right:clamp(6px,1.2vw,12px);padding:clamp(4px,.7vw,7px) clamp(7px,1.1vw,12px);font-size:clamp(10px,1.5vw,14px)}
+  #perf3d{max-width:calc(100% - clamp(250px,48vw,330px))}
+}
+@media (max-width:760px){#perf3d{top:clamp(6px,1.2vw,12px);max-width:calc(100% - clamp(250px,48vw,330px));font-size:10.5px}}
+.v3d-views button.demo{background:var(--orange);border-color:var(--orange);color:#fff}
+.v3d-views button.demo:hover{background:#ff8a1f}
+.v3d-views button.demo.on{background:var(--red);border-color:var(--red)}
+#perf3d{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;background:rgba(10,18,28,.82);color:#E8EEF5;border:1px solid rgba(255,255,255,.2);border-radius:9px;padding:4px 8px;font:12px/1.3 "IBM Plex Mono","Courier New",monospace;max-width:calc(100% - 330px)}
+#perf3d b{font-size:13px;min-width:62px;text-align:center}
+#perf3d button{background:rgba(255,255,255,.1);color:#E8EEF5;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:1px 7px;font:inherit;cursor:pointer}
+#perf3d button:hover{background:rgba(238,122,16,.35)}
+#lookBanner{display:none;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--ink,#0F2236);color:#F5F6F8;border:1px solid var(--orange);border-left:4px solid var(--orange);border-radius:8px;padding:5px 12px;font:600 11.5px/1.3 "IBM Plex Sans",system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none}
+#perf3d .pfq{display:inline-flex;gap:3px}
+#perf3d .pfq button.on{background:var(--orange);border-color:var(--orange);color:#fff}
+.clppage{display:grid;grid-template-columns:minmax(440px,1.7fr) minmax(300px,1fr);gap:14px;align-items:start;margin-top:8px}
+.clpcol{display:grid;gap:14px}
+.clpcard{background:var(--navy);color:#fff;border-radius:var(--r);padding:14px 16px;font-size:14px;box-shadow:0 1px 2px rgba(15,34,54,.15),0 6px 18px rgba(15,34,54,.12)}
+.clpcard.main{border-top:4px solid var(--orange)}
+.clpcard.main .hh{font-size:19px}
+.clpcard .hh{font-weight:700;font-size:17px;color:#FFD3AE;margin-bottom:4px;font-family:"Bricolage Grotesque","IBM Plex Sans",Calibri,sans-serif}
+.clpcard .small{font-size:13px;opacity:.88;margin-top:4px}
+.clpcard .b3:hover{background:rgba(238,122,16,.25)}
+.ctsel{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}
+.ctsel button{display:inline-flex;flex-direction:column;align-items:center;gap:0;line-height:1;background:rgba(255,255,255,.08);color:#C9D6E6;border:1px solid rgba(255,255,255,.28);border-radius:8px;padding:3px 6px 2px;cursor:pointer}
+.ctsel button b{font-size:10px;letter-spacing:.04em}
+.ctsel button:hover{background:rgba(238,122,16,.25);color:#fff}
+.ctsel button.on{background:var(--orange);border-color:var(--orange);color:#fff}
+.clpcard input[type=number],.clpcard select{border-radius:6px;border:1px solid #9FB1C6;padding:2px 4px}
+@media (max-width:1000px){.clppage{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header id="mainHeader">
+  <div class="top"><a class="brand" href="../index.html" title="Página inicial do EducaWEB"><svg viewBox="0 0 64 64" role="img" aria-label="Logo EducaWEB"><defs><mask id="mhx" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/><g fill="#000"><rect x="13.5" y="0.5" width="12" height="37"/><rect x="13.5" y="0.5" width="31" height="12"/><rect x="13.5" y="13" width="25" height="12"/><rect x="13.5" y="25.5" width="31" height="12"/></g></mask></defs><polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#F5F6F8" stroke="#F5F6F8" stroke-width="5" stroke-linejoin="round"/><g transform="translate(14 14) scale(0.75)"><g mask="url(#mhx)" fill="#EE7A10"><rect x="6" y="9" width="7" height="37" rx="1.5"/><rect x="6" y="39" width="30" height="7" rx="1.5"/></g><g fill="#0F2236"><rect x="16" y="3" width="7" height="32" rx="1.5"/><rect x="16" y="3" width="26" height="7" rx="1.5"/><rect x="16" y="15.5" width="20" height="7" rx="1.5"/><rect x="16" y="28" width="26" height="7" rx="1.5"/></g></g></svg><div><span class="brand-title">NívelWEB</span><small class="brand-sub">Educa<em>WEB</em> · Simulador didático</small></div></a>
+  <div class="hdr-actions">
+    <a id="btnReport" class="btn-report" href="#" target="_blank" rel="noopener" title="Reportar um erro ou sugestão" aria-label="Reportar um erro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3 3 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6zM12 20v-9M6.5 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg><span>Reportar erro</span></a>
+    <div class="help-pop-wrap">
+      <button id="btnHdrGuide" class="btn-hdr-guide" type="button" title="Guia visual de atalhos e controles 3D"><b>Controles 3D</b></button>
+      <div id="popHdrGuide" class="hdr-popover">
+        <div class="pop-title"><b>Guia de Controles 3D</b></div>
+        <div class="pop-row"><span class="pop-k"><kbd>Clique do scroll</kbd></span><span class="pop-v">Liga/desliga a Câmera Livre (mouse olha)</span></div>
+        <div class="pop-row"><span class="pop-k"><kbd>Arrastar</kbd> (mouse)</span><span class="pop-v">Girar câmera / órbita</span></div>
+        <div class="pop-row"><span class="pop-k"><kbd>Roda do mouse</kbd></span><span class="pop-v">Zoom aproxima / afasta</span></div>
+        <div class="pop-row"><span class="pop-k"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / <kbd>Setas</kbd></span><span class="pop-v">Andar pelo laboratório</span></div>
+        <div class="pop-row"><span class="pop-k"><kbd>Q</kbd> / <kbd>E</kbd></span><span class="pop-v">Subir / descer visão</span></div>
+        <div class="pop-row"><span class="pop-k"><kbd>Shift</kbd></span><span class="pop-v">Velocidade rápida</span></div>
+        <div class="pop-row"><span class="pop-k"><kbd>Esc</kbd></span><span class="pop-v">Sai da Câmera Livre e solta o cursor</span></div>
+      </div>
+    </div>
+  </div>
+  </div>
+  <nav id="nav">
+    <button data-v="bancada3d"><span class="n" style="background:var(--teal)">3D</span>Bancada 3D</button>
+    <button data-v="clpcfg"><span class="n" style="background:var(--orange)">PLC</span>CLP</button>
+    <button data-v="guia"><span class="n" style="background:var(--blue)">?</span>Passo a passo</button>
+  </nav>
+</header>
+
+<main>
+<!-- ============ BANCADA 3D ============ -->
+<section class="view" id="v-bancada3d">
+  <div class="box3d" id="box3d">
+    <div class="stage3d" id="stage3d">
+    <div class="clpdock" id="clpDock"><div class="dockhead"><b>CLP DVP20SX2 · programação</b><button class="btn" id="dockClose">✕ Fechar painel</button></div></div>
+    <div class="w3d" id="w3d">
+      <div class="load3d" id="load3d">Carregando a cena 3D…</div>
+      <div class="v3d-views" id="v3d-views">
+        <button id="v3dToggle" class="vtog" title="Mostrar ou ocultar o menu">☰ Menu</button>
+        <div class="vgrp"><div class="vlbl">Ações</div><button id="b3full">⛶ Tela cheia</button><button id="b3cond" class="sw" type="button" role="switch" aria-checked="true" title="Ocultar os eletrodutos"><svg class="sw-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h5a4 4 0 0 1 4 4v2a4 4 0 0 0 4 4h5"/><circle cx="3.5" cy="7" r="1.2"/><circle cx="20.5" cy="17" r="1.2"/></svg><span class="sw-t">Eletrodutos</span><i class="sw-k" aria-hidden="true"></i></button><button id="b3therm">🌡 Visão térmica</button><button id="b3demo" class="demo" aria-pressed="false" title="Monta a bancada e simula sem programa: enche até a boia superior e esvazia até a inferior">▶ Simular sem programa</button></div>
+        <div class="vgrp"><div class="vlbl">Vistas</div><button data-view="geral">Vista geral</button><button data-view="topo">Topo do tanque</button><button data-view="lateral">Lateral do tanque</button><button data-view="acrilico">Tanque de acrílico</button><button data-view="tubulacao">Tubulação</button><button data-view="painel">Painel</button><button data-view="clp">CLP</button><button data-view="inversor">Inversor</button></div>
+      </div>
+      <div class="h3d" id="h3d"></div>
+      <div class="trend3d" id="trend3d"></div>
+      <button class="h3dshow" id="h3dShow" title="Mostrar o painel do processo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>Painel</button>
+    </div>
+    </div>
+    <div class="bot3d"><div class="tray3d" id="tray3d"></div><div class="tip3d" id="tip3d"></div></div>
+    <div class="ovl3d" id="ovl3d"><div class="ovlbox"><div class="ovlhead"><b>Ligação do PT100 · TE-104 → TT-104 → CLP</b><button class="btn" id="ovlClose">✕ Fechar e voltar à bancada</button></div><div id="ovlBody"></div></div></div>
+  </div>
+</section>
+
+<!-- ============ PROGRAMAR CLP ============ -->
+<section class="view" id="v-guia"></section>
+
+<section class="view" id="v-clpcfg">
+  <div class="kicker">CLP DVP-style 20 E/S · software do CLP</div>
+  <h1>Configuração do CLP</h1>
+  <p class="lead">Escolha o modo de comando, conecte ao software do CLP e defina quais entradas (X) e saídas (Y) o simulador usa. A simulação continua rodando na aba Bancada 3D.</p>
+  <div class="clppage">
+    <div class="clpcard main"><div class="hh">Conexão com o software do CLP e mapa de E/S</div><div id="cfgIsp"></div></div>
+    <div class="clpcol">
+      <div class="clpcard"><div class="hh">Modo de comando</div><div id="cfgMd"></div></div>
+      <div class="clpcard"><div class="hh">Partida da bomba</div><div id="cfgDrv"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-clp">
+  <div class="kicker">CLP DVP-style · programação em ladder</div>
+  <h1>Programe o CLP e controle a bancada</h1>
+  <p class="lead">Escolha uma ferramenta na paleta e toque numa célula da rede. Contatos ficam à esquerda; bobinas e blocos (OUT, SET, RST, CMP, MOV) ficam à direita. Coloque em RUN e opere pelos botões do painel: a cena 3D segue o seu programa.</p>
+  <div id="clpLock2" class="msg warn" style="margin-bottom:14px">A bancada ainda não está montada: o CLP precisa das chaves boia, da bomba e da VY-01 instalados. <button class="btn pri" id="clpAuto" style="margin-left:8px">Montar a bancada automaticamente</button> ou monte na aba Bancada 3D.</div>
+  <div class="row" style="margin:-4px 0 14px"><button class="btn pri" id="clpFull">⛶ Programar em tela cheia, com a bancada grande</button><span class="note">Recomendado para projetar em sala.</span></div>
+  <div class="clpgrid" id="clpGrid">
+    <div class="card" id="ldCard">
+      <div class="pal" id="ldPal">
+        <button data-tool="NO" title="Contato normalmente aberto"><svg viewBox="0 0 40 24"><path d="M0 12h13M27 12h13M14 3v18M26 3v18" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>NA</button>
+        <button data-tool="NC" title="Contato normalmente fechado"><svg viewBox="0 0 40 24"><path d="M0 12h13M27 12h13M14 3v18M26 3v18M15 20L25 4" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>NF</button>
+        <button data-tool="OUT" title="Bobina de saída"><svg viewBox="0 0 40 24"><path d="M0 12h12M28 12h12M16 3q-6 9 0 18M24 3q6 9 0 18" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>OUT</button>
+        <button data-tool="PU" title="Contato de pulso de subida (LDP)"><svg viewBox="0 0 40 24"><path d="M0 12h13M27 12h13M14 3v18M26 3v18M20 18V6M16 10l4-5 4 5" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>↑P</button>
+        <button data-tool="SET">SET</button><button data-tool="RST">RST</button>
+        <button data-tool="CMP">CMP</button><button data-tool="MOV">MOV</button><button data-tool="ADD">ADD</button><button data-tool="SUB">SUB</button><button data-tool="MUL">MUL</button><button data-tool="DIV">DIV</button>
+        <button data-tool="SEL">✎ Editar</button><button data-tool="DEL">🗑 Apagar</button>
+      </div>
+      <div class="row" style="margin:10px 0 12px;gap:6px">
+        <span class="note">Programas-padrão:</span><select id="ldExSel" style="flex:1;min-width:220px"></select><button class="btn pri" id="ldExLoad">Carregar</button><button class="btn danger" id="ldClear">Limpar</button>
+      </div>
+      <div id="ldExInfo" class="note" style="margin:-4px 0 10px"></div>
+      <div id="ldEditor" class="ldeditor"></div>
+      <div id="ldMsg" class="msg neu">Comece por uma rede: escolha <b>NA</b> e toque na primeira célula; depois escolha <b>OUT</b> e toque na saída à direita.</div>
+      <datalist id="ldAddrs"><option value="X0">LSL-101</option><option value="X1">LSH-101</option><option value="X2">Botão LIGA</option><option value="X3">Botão DESLIGA (NF)</option><option value="X4">Seletora AUTO</option><option value="X5">TSH-104</option><option value="X6">Seletora da resistência</option><option value="X7">Falha do inversor</option><option value="D222">Velocidade pedida</option><option value="D1116">Referência do inversor</option><option value="M1012">clock 100 ms</option><option value="M1013">clock 1 s</option><option value="Y4">Resistência TZ-104</option><option value="D1111">TT-104</option><option value="D200">SP temperatura</option><option value="K600">60 °C</option><option value="Y0">Bomba</option><option value="Y1">VY-01</option><option value="Y2">Alarme</option><option value="Y3">Sinaleiro</option><option value="M0"></option><option value="M10"></option><option value="M20"></option><option value="M1000">sempre ON</option><option value="D1115">Modo AI/AO (K7967 = 4–20 mA)</option><option value="D1116">FY-102</option><option value="D1117">Velocidade do inversor (4000 = 100%)</option><option value="X7">Falha do inversor</option><option value="K800">40%</option><option value="K1400">70%</option></datalist>
+    </div>
+    <div class="clpside">
+      <div class="clp3dslot" id="clp3dSlot"></div>
+      <div class="card" id="plcCard">
+        <div class="row" style="justify-content:space-between"><h3 style="margin:0">Painel do CLP DVP20SX2</h3><button class="btn" id="plcRun">▶ RUN</button></div>
+        <div class="small" id="plcStatus" style="margin-top:6px"></div>
+        <div class="row" style="margin-top:12px;gap:12px">
+          <button class="pbtn g" id="pbOn">LIGA<small>X2 · NA</small></button>
+          <button class="pbtn r" id="pbOff">DESLIGA<small>X3 · NF</small></button>
+          <button class="pbtn s" id="pbAuto">AUTO<small>X4 · seletora</small></button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="plcDrain">Abrir dreno</button>
+        </div>
+        <div class="adj">
+          <div class="lbl" style="margin-top:12px">Ajustes do processo · ao vivo</div>
+          <label class="small" style="display:block;margin-top:6px">Setpoint de temperatura (D200): <b id="plcSpT"></b></label>
+          <input type="range" id="plcSp" min="30" max="95" step="1" value="60">
+          <label class="small" style="display:block;margin-top:6px">Referência de velocidade pedida (D222): <b id="plcAvT"></b></label>
+          <input type="range" id="plcAv" min="0" max="100" step="1" value="50">
+        </div>
+        <label class="small" style="display:block;margin-top:10px">Referência de velocidade do inversor (manual, ou pelo MOV em D1116): <b id="plcFvT"></b></label>
+        <input type="range" id="plcFv" min="0" max="100" step="5" value="60">
+        <table class="t" id="plcIO" style="margin-top:10px;font-size:14px"></table>
+        <p class="note">Endereços e escalas conforme o manual do DVP-SX2: entrada D1111 = temperatura (4–20 mA = 0 a 2000), saída D1116 = referência de velocidade do inversor (4–20 mA = 0 a 4000 = 0 a 60 Hz), modo 4–20 mA em D1115 = H1F1F (K7967). O programa fica salvo neste navegador.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PT100 ============ -->
+<section class="view" id="v-pt100">
+  <div class="kicker">Bloco 2 · TE-104 → TT-104 → CLP</div>
+  <h1>Ligação do PT100</h1>
+  <p class="lead">O PT100 (TE-104) muda a resistência com a temperatura. O transmissor TT-104 converte essa resistência em 4 a 20 mA. Primeiro faça a ligação, depois veja por que se usam 3 ou 4 fios.</p>
+  <div class="card" id="wireCard">
+    <h2>Parte A · Monte a ligação a 3 fios</h2>
+    <p class="note" style="margin-top:-4px">Toque em um borne e depois em outro para ligar um fio. Toque em um fio para removê-lo. O laço de corrente deve passar por fonte, transmissor, multímetro e entrada do CLP, em série e com a polaridade certa.</p>
+    <svg id="wireSvg" viewBox="0 0 1000 470" aria-label="Bancada de ligação do PT100"></svg>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="wCheck">Verificar ligação</button><button class="btn" id="wClear">Limpar</button><button class="btn" id="wSol">Mostrar solução</button></div>
+    <div id="wMsg"></div>
+    <p class="note" style="margin:10px 0 0">Numeração dos bornes ilustrativa. Na bancada, confira no manual do transmissor do cabeçote e no diagrama da instalação.</p>
+  </div>
+  <div class="grid g2" style="margin-top:18px">
+    <div class="card">
+      <h2>Parte B · 2, 3 ou 4 fios?</h2>
+      <div class="row"><span class="note" style="min-width:120px">Temperatura real</span><input type="range" id="pT" min="0" max="200" step="1" value="60" style="flex:1" aria-label="Temperatura real"><b id="pTt" style="min-width:64px;text-align:right"></b></div>
+      <div class="row"><span class="note" style="min-width:120px">Distância até o transmissor</span><input type="range" id="pL" min="0" max="200" step="5" value="50" style="flex:1" aria-label="Comprimento do cabo"><b id="pLt" style="min-width:64px;text-align:right"></b></div>
+      <div class="row" style="margin-top:4px"><span class="note" style="min-width:120px">Seção do fio</span><div class="seg" id="pS"><button data-s="0.5" class="on">0,5 mm²</button><button data-s="1">1,0 mm²</button><button data-s="1.5">1,5 mm²</button></div></div>
+      <table class="t" id="pTable" style="margin-top:12px"></table>
+      <div class="msg neu" id="pMsg"></div>
+    </div>
+    <div class="card">
+      <h2>Resistência × temperatura</h2>
+      <svg id="ptChart" viewBox="0 0 520 330" aria-label="Curva do PT100"></svg>
+      <p class="note">PT100: <b>100 Ω a 0 °C</b> e cerca de <b>0,385 Ω a mais por °C</b>. Não confundir com PT-101, que é a tag de um transmissor de pressão.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer>Controle de Nível Simples · Os valores de faixa, cabo e resistência são ilustrativos: confira sempre o manual e o diagrama da instalação.</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const fmt = (x, d = 2) => Number(x).toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: d });
+const fmtS = (x, d = 1) => { const r = Math.round(x * 10 ** d) / 10 ** d; return (r > 0 ? "+" : r < 0 ? "−" : "") + fmt(Math.abs(r), d); };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 2400); }
+function segBind(sel, cb) { $$(sel + " button").forEach(b => b.addEventListener("click", () => { $$(sel + " button").forEach(x => x.classList.remove("on")); b.classList.add("on"); cb(b.dataset); })); }
+const CSS = n => getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim();
+
+/* ---------- navegação ---------- */
+const views = {};
+function show(v) {
+  if (!document.getElementById("v-" + v)) v = "bancada3d";
+  $$("section.view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  $$("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  document.body.dataset.view = v;
+  if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
+  window.scrollTo(0, 0);
+  if (views[v]) views[v]();
+}
+$$("#nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.v)));
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+
+/* =====================================================
+   2 · PT100 – ligação e 2/3/4 fios
+   ===================================================== */
+const pt = (() => {
+  // terminais
+  const T = {
+    R: { x: 120, y: 120, c: "#C0392B", lbl: "vermelho", comp: "pt" },
+    W1: { x: 120, y: 190, c: "#9AA5B1", lbl: "branco", comp: "pt" },
+    W2: { x: 120, y: 260, c: "#9AA5B1", lbl: "branco", comp: "pt" },
+    S1: { x: 400, y: 120, lbl: "1", comp: "tt" }, S2: { x: 400, y: 190, lbl: "2", comp: "tt" }, S3: { x: 400, y: 260, lbl: "3", comp: "tt" },
+    TP: { x: 560, y: 120, lbl: "+", comp: "tt" }, TN: { x: 560, y: 260, lbl: "−", comp: "tt" },
+    FP: { x: 860, y: 70, lbl: "+", comp: "fo" }, FN: { x: 940, y: 70, lbl: "−", comp: "fo" },
+    MA: { x: 720, y: 400, lbl: "mA", comp: "mm" }, MC: { x: 800, y: 400, lbl: "COM", comp: "mm" },
+    AP: { x: 860, y: 300, lbl: "AI+", comp: "ai" }, AN: { x: 940, y: 300, lbl: "AI−", comp: "ai" },
+  };
+  const svg = $("#wireSvg");
+  let wires = [], sel = null, wireG, termEls = {};
+  function build() {
+    svg.innerHTML = "";
+    // PT100
+    el("rect", { x: 20, y: 80, width: 70, height: 220, rx: 35, fill: "#E6EBF1", stroke: "#7E8EA3", "stroke-width": 2 }, svg);
+    el("text", { x: 55, y: 330, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: CSS("navy") }, svg, "TE-104 · PT100");
+    el("text", { x: 55, y: 348, "text-anchor": "middle", "font-size": 12, fill: CSS("muted") }, svg, "3 fios");
+    for (const k of ["R", "W1", "W2"]) { el("line", { x1: 90, y1: T[k].y, x2: T[k].x, y2: T[k].y, stroke: T[k].c, "stroke-width": 6 }, svg); }
+    el("path", { d: "M55 120 L55 260", stroke: "#7E8EA3", "stroke-width": 2, fill: "none", "stroke-dasharray": "4 4" }, svg);
+    // TT-104
+    el("rect", { x: 380, y: 80, width: 200, height: 220, rx: 18, fill: "#fff", stroke: CSS("navy"), "stroke-width": 2.5 }, svg);
+    el("text", { x: 480, y: 150, "text-anchor": "middle", "font-size": 16, "font-weight": 700, fill: CSS("navy") }, svg, "TT-104");
+    el("text", { x: 480, y: 170, "text-anchor": "middle", "font-size": 12, fill: CSS("muted") }, svg, "transmissor no cabeçote");
+    el("text", { x: 420, y: 320, "font-size": 12, fill: CSS("muted") }, svg, "sensor");
+    el("text", { x: 538, y: 320, "font-size": 12, fill: CSS("muted") }, svg, "laço");
+    el("text", { x: 480, y: 220, "text-anchor": "middle", "font-size": 13, fill: CSS("navy") }, svg, "Ω → 4–20 mA");
+    // Fonte
+    el("rect", { x: 830, y: 20, width: 140, height: 120, rx: 12, fill: "#fff", stroke: CSS("navy"), "stroke-width": 2.5 }, svg);
+    el("text", { x: 892, y: 108, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: CSS("navy") }, svg, "Fonte");
+    el("text", { x: 892, y: 127, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: CSS("orange") }, svg, "24 Vcc");
+    // multímetro
+    el("rect", { x: 690, y: 330, width: 140, height: 120, rx: 14, fill: "#2B3440" }, svg);
+    el("rect", { x: 702, y: 342, width: 116, height: 34, rx: 6, fill: "#CFE3C9" }, svg);
+    pt.meter = el("text", { x: 810, y: 367, "text-anchor": "end", "font-size": 22, "font-weight": 700, "font-family": "Courier New, monospace", fill: "#1F2A37" }, svg, "--,--");
+    el("text", { x: 760, y: 440, "text-anchor": "middle", "font-size": 12, fill: "#fff" }, svg, "Multímetro");
+    // CLP AI
+    el("rect", { x: 830, y: 250, width: 140, height: 110, rx: 12, fill: "#fff", stroke: CSS("navy"), "stroke-width": 2.5 }, svg);
+    el("text", { x: 892, y: 335, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: CSS("navy") }, svg, "CLP");
+    el("text", { x: 892, y: 352, "text-anchor": "middle", "font-size": 12, fill: CSS("muted") }, svg, "entrada AI");
+    wireG = el("g", {}, svg);
+    for (const k in T) {
+      const t = T[k];
+      const g = el("g", { class: "term", tabindex: 0, role: "button", "aria-label": "Borne " + (t.comp === "pt" ? "fio " + t.lbl : t.lbl) }, svg);
+      el("circle", { cx: t.x, cy: t.y, r: 11 }, g);
+      if (t.comp !== "pt") el("text", { x: t.x, y: t.y - 17, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: t.comp === "mm" ? "#fff" : CSS("navy") }, g, t.lbl);
+      g.addEventListener("click", () => clickTerm(k));
+      g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clickTerm(k); } });
+      termEls[k] = g;
+    }
+  }
+  const pt = {};
+  function wireColor(a, b) { if (T[a].c) return T[a].c; if (T[b].c) return T[b].c; const s = [a, b]; if (s.includes("FP") || s.includes("TP") && !s.includes("TN")) return "#C0392B"; return "#2F3A48"; }
+  function clickTerm(k) {
+    if (!sel) { sel = k; termEls[k].classList.add("sel"); return; }
+    termEls[sel].classList.remove("sel");
+    if (sel === k) { sel = null; return; }
+    const a = sel; sel = null;
+    if (wires.some(w => w.includes(a)) || wires.some(w => w.includes(k))) { toast("Cada borne recebe um fio só. Remova o fio antigo tocando nele."); return; }
+    wires.push([a, k]); drawWires(); $("#wMsg").innerHTML = "";
+  }
+  function drawWires() {
+    wireG.innerHTML = "";
+    wires.forEach((w, i) => {
+      const A = T[w[0]], B = T[w[1]];
+      const mx = (A.x + B.x) / 2;
+      const d = `M${A.x} ${A.y} C ${mx} ${A.y}, ${mx} ${B.y}, ${B.x} ${B.y}`;
+      const p = el("path", { d, class: "wire", stroke: wireColor(w[0], w[1]) }, wireG);
+      p.addEventListener("click", () => { wires.splice(i, 1); drawWires(); $("#wMsg").innerHTML = ""; });
+    });
+    updateMeter();
+  }
+  function correct() {
+    const has = (a, b) => wires.some(w => (w[0] === a && w[1] === b) || (w[0] === b && w[1] === a));
+    const issues = [];
+    const okSensor = has("R", "S1") && ((has("W1", "S2") && has("W2", "S3")) || (has("W1", "S3") && has("W2", "S2")));
+    if (!okSensor) {
+      if (["R", "W1", "W2"].some(k => !wires.some(w => w.includes(k)))) issues.push("Os três fios do PT100 precisam ir para os bornes de sensor do TT-104 (1, 2 e 3).");
+      else issues.push("Sensor: o fio vermelho vai no borne 1 e os dois brancos nos bornes 2 e 3. Os dois brancos são do mesmo lado do resistor: é assim que o transmissor compensa a resistência do cabo.");
+    }
+    // laço: seguir de FP
+    const other = (k) => { const w = wires.find(w => w.includes(k)); return w ? (w[0] === k ? w[1] : w[0]) : null; };
+    const thru = { TP: "TN", MA: "MC", AP: "AN" };
+    const names = { TP: "TT-104 (+)", TN: "TT-104 (−)", MA: "multímetro (mA)", MC: "multímetro (COM)", AP: "CLP (AI+)", AN: "CLP (AI−)", FN: "fonte (−)" };
+    let cur = "FP", seen = [], okLoop = true, n = 0;
+    while (n++ < 10) {
+      const nx = other(cur);
+      if (!nx) { issues.push(cur === "FP" ? "O + da fonte não está ligado a nada." : `O laço está aberto depois de ${names[cur] || cur}.`); okLoop = false; break; }
+      if (nx === "FN") { if (seen.length < 3) { issues.push("O laço precisa passar pelo transmissor, pelo multímetro e pela entrada do CLP antes de voltar ao − da fonte."); okLoop = false; } break; }
+      if (!thru[nx]) {
+        if (["TN", "MC", "AN"].includes(nx)) issues.push(`Polaridade invertida em ${names[nx]}: a corrente sai do + da fonte e deve entrar pelo + de cada equipamento (no multímetro, pelo borne mA).`);
+        else issues.push(`Ligação estranha no laço: ${names[nx] || nx} não deveria estar aí.`);
+        okLoop = false; break;
+      }
+      seen.push(nx); cur = thru[nx];
+    }
+    if (okLoop && !seen.includes("MA")) { issues.push("Falta o multímetro em série no laço."); okLoop = false; }
+    if (okLoop && !seen.includes("AP")) { issues.push("Falta a entrada do CLP no laço."); okLoop = false; }
+    return { ok: okSensor && okLoop, issues, okSensor, okLoop };
+  }
+  function updateMeter() {
+    const c = correct();
+    if (c.okLoop) { const T0 = +$("#pT").value; const mA = 4 + 16 * clamp(T0, 0, 200) / 200; pt.meter.textContent = c.okSensor ? mA.toFixed(2).replace(".", ",") : "22,00"; }
+    else pt.meter.textContent = "0,00";
+  }
+  $("#wCheck").onclick = () => {
+    const c = correct();
+    window.__ttWired = c.ok;
+    $("#wMsg").innerHTML = c.ok ? `<div class="msg ok"><b>Ligação correta!</b> O multímetro em série mostra a corrente do laço. Mude a temperatura na Parte B e veja a leitura acompanhar.${window.App3D ? ` <button class="btn pri" onclick="backFromWiring()" style="margin-left:6px">Voltar para a Bancada 3D</button>` : ""}</div>`
+      : `<div class="msg bad"><b>Ainda não.</b><ul style="margin:6px 0 0 18px;padding:0">${c.issues.map(i => `<li>${i}</li>`).join("")}</ul></div>`;
+  };
+  $("#wClear").onclick = () => { wires = []; drawWires(); $("#wMsg").innerHTML = ""; };
+  $("#wSol").onclick = () => { wires = [["R", "S1"], ["W1", "S2"], ["W2", "S3"], ["FP", "TP"], ["TN", "MA"], ["MC", "AP"], ["AN", "FN"]]; drawWires(); $("#wMsg").innerHTML = `<div class="msg neu">Solução: + da fonte → + do TT-104 → − do TT-104 → mA do multímetro → COM → AI+ do CLP → AI− → − da fonte. Uma só corrente passa por todos.</div>`; };
+  Object.assign(pt, {});
+  window.__pt = pt;
+  build(); drawWires();
+
+  // Parte B
+  const A = 3.9083e-3, B = -5.775e-7;
+  const Rpt = t => 100 * (1 + A * t + B * t * t);
+  const Tof = r => (-A + Math.sqrt(A * A - 4 * B * (1 - r / 100))) / (2 * B);
+  let sec = 0.5;
+  segBind("#pS", d => { sec = +d.s; renderB(); });
+  function renderB() {
+    const t = +$("#pT").value, L = +$("#pL").value;
+    $("#pTt").textContent = t + " °C"; $("#pLt").textContent = L + " m";
+    const rw = L * 0.0172 / sec, r = Rpt(t);
+    const rows = [["2 fios", r + 2 * rw, "Soma a resistência dos dois fios: o transmissor lê temperatura a mais."], ["3 fios", r, "O terceiro fio mede a resistência do cabo e o transmissor desconta (supondo fios iguais)."], ["4 fios", r, "Dois fios levam a corrente e dois medem a tensão: o cabo não entra na conta."]];
+    $("#pTable").innerHTML = `<tr><th>Ligação</th><th>R lida</th><th>Temp. lida</th><th>Erro</th><th>Sinal (0–200 °C)</th></tr>` + rows.map((rw2, i) => {
+      const tl = Tof(rw2[1]), e = tl - t, mA = 4 + 16 * clamp(tl, 0, 200) / 200;
+      return `<tr class="${i === 0 && e > 0.5 ? "hl" : ""}"><td>${rw2[0]}</td><td>${fmt(rw2[1], 2)} Ω</td><td>${fmt(tl, 1)} °C</td><td style="color:${Math.abs(e) > 0.5 ? CSS("red") : CSS("teal")}">${fmtS(e, 1)} °C</td><td>${fmt(mA, 2)} mA</td></tr>`;
+    }).join("");
+    const e2 = Tof(r + 2 * rw) - t;
+    $("#pMsg").innerHTML = `Cada fio de ${fmt(L, 0)} m tem ${fmt(rw, 2)} Ω. A 2 fios, esses ${fmt(2 * rw, 2)} Ω parecem <b>${fmt(e2, 1)} °C a mais</b> (cada 0,385 Ω ≈ 1 °C). Por isso, quando o transmissor fica longe do sensor, usa-se 3 ou 4 fios. No TQ-01 o TT-104 fica no próprio cabeçote, com cabo curtíssimo.`;
+    drawChart(t, r);
+    updateMeter();
+  }
+  function drawChart(t, r) {
+    const s = $("#ptChart"); s.innerHTML = "";
+    const L = 50, Rr = 14, TP = 14, BT = 40, W = 520, H = 330;
+    const X = v => L + v / 200 * (W - L - Rr), Y = v => TP + (1 - (v - 90) / 100) * (H - TP - BT);
+    for (let v = 100; v <= 180; v += 20) { el("line", { x1: L, x2: W - Rr, y1: Y(v), y2: Y(v), stroke: "#E3E9F1" }, s); el("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 12, fill: CSS("muted") }, s, v + " Ω"); }
+    for (let v = 0; v <= 200; v += 50) el("text", { x: X(v), y: H - 16, "text-anchor": "middle", "font-size": 12, fill: CSS("muted") }, s, v + " °C");
+    let pts = []; for (let v = 0; v <= 200; v += 5) pts.push(X(v) + "," + Y(Rpt(v)));
+    el("polyline", { points: pts.join(" "), fill: "none", stroke: CSS("navy"), "stroke-width": 3 }, s);
+    el("line", { x1: X(t), x2: X(t), y1: Y(r), y2: H - BT, stroke: CSS("orange"), "stroke-dasharray": "5 4" }, s);
+    el("line", { x1: L, x2: X(t), y1: Y(r), y2: Y(r), stroke: CSS("orange"), "stroke-dasharray": "5 4" }, s);
+    el("circle", { cx: X(t), cy: Y(r), r: 7, fill: CSS("orange") }, s);
+    el("text", { x: X(t) + (t > 140 ? -10 : 10), y: Y(r) - 10, "text-anchor": t > 140 ? "end" : "start", "font-size": 14, "font-weight": 700, fill: CSS("navy") }, s, `${t} °C → ${fmt(r, 2)} Ω`);
+  }
+  $("#pT").addEventListener("input", renderB); $("#pL").addEventListener("input", renderB);
+  renderB();
+  return { renderB };
+})();
+/* =====================================================
+   BANCADA 3D (carregada só quando a aba é aberta)
+   ===================================================== */
+(() => {
+  const box = document.getElementById("box3d"), b = document.getElementById("b3full");
+  const isFull = () => document.fullscreenElement === box || box.classList.contains("max");
+  const label = () => { b.textContent = isFull() ? "✕ Sair da tela cheia" : "⛶ Tela cheia"; };
+  // "Tela cheia" = ocupa só a janela da página (sem tela cheia do navegador/sistema); Esc ou o botão saem
+  b.addEventListener("click", () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    if (isFull()) { box.classList.remove("max"); document.body.style.overflow = ""; if (box.classList.contains("dock") && typeof dockOpen === "function") dockOpen(false); if (typeof closeWiring === "function") closeWiring(); }
+    else { box.classList.add("max"); document.body.style.overflow = "hidden"; }
+    label();
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("max")) { box.classList.remove("max"); document.body.style.overflow = ""; label(); if (typeof closeWiring === "function") closeWiring(); } });
+})();
+let load3dP = null;
+const BUILD = "20261203-156"; // muda a cada versão para o navegador não usar arquivos antigos do cache
+// Reportar erro: mesmo formulário dos outros simuladores, já com o programa e a versão preenchidos
+(() => { const a = document.getElementById("btnReport"); if (a) a.href = "https://docs.google.com/forms/d/e/1FAIpQLScvwhxR_dPJLsjz-sLVfchfGrIAKXNVmgeXWEyI-qpZTwqw0g/viewform?usp=pp_url&entry.1089698257=" + encodeURIComponent("NívelWEB (bancada de nível)") + "&entry.1902876557=" + encodeURIComponent("Beta " + BUILD); })();
+function load3dAll() { if (!load3dP) load3dP = loadScript("vendor/three-bundle.js").then(() => loadScript("app-clp.js?v=" + BUILD)).then(() => loadScript("modo-direto.js?v=" + BUILD)).then(() => loadScript("modo-ispsoft.js?v=" + BUILD)).then(() => loadScript("vendor/cfw500-img.js?v=" + BUILD)).then(() => loadScript("app-drives.js?v=" + BUILD)).then(() => loadScript("app-3d.js?v=" + BUILD)).then(() => loadScript("painel-clp.js?v=" + BUILD)); return load3dP; }
+(() => {
+  const box = document.getElementById("box3d");
+  try { box.classList.toggle("tray-collapsed", localStorage.getItem("nivel-tray3d-collapsed") === "1"); } catch (e) { }
+})();
+(() => {
+  const v = document.getElementById("v3d-views"), t = document.getElementById("v3dToggle");
+  const set = (col) => { v.classList.toggle("col", col); t.textContent = col ? "☰ Menu" : "✕ Recolher menu";    /* tela estreita: menu e painel nunca abertos juntos */ try { localStorage.setItem("nivel-menu3d", col ? "1" : "0"); } catch (e) { } };
+  let col = window.innerWidth <= 760; try { const m0 = localStorage.getItem("nivel-menu3d"); if (m0 !== null) col = m0 === "1"; } catch (e) { }
+  set(col); t.addEventListener("click", () => set(!v.classList.contains("col")));
+})();
+function place3d(where) {
+  const w = document.getElementById("w3d");
+  if (where === "clp") { const slot = document.getElementById("clp3dSlot"); if (w.parentElement !== slot) slot.appendChild(w); }
+  else { const st = document.getElementById("stage3d"); if (w.parentElement !== st) st.appendChild(w); }
+}
+function isFull3d() { const box = document.getElementById("box3d"); return document.fullscreenElement === box || box.classList.contains("max"); }
+function wiringHome() { const sec = document.getElementById("v-pt100"); return sec.querySelector(".grid.g2"); }
+function openWiring() {
+  if (!isFull3d()) { show("pt100"); return; }
+  const card = document.getElementById("wireCard"), body = document.getElementById("ovlBody");
+  if (card.parentElement !== body) body.appendChild(card);
+  document.getElementById("ovl3d").classList.add("on");
+}
+function closeWiring() {
+  const ov = document.getElementById("ovl3d"), card = document.getElementById("wireCard");
+  if (!ov.classList.contains("on")) return;
+  ov.classList.remove("on");
+  const home = wiringHome(); home.parentElement.insertBefore(card, home);
+  if (window.App3D && window.App3D.refreshHud) window.App3D.refreshHud();
+}
+function backFromWiring() { if (document.getElementById("ovl3d").classList.contains("on")) closeWiring(); else show("bancada3d"); }
+function openClp() { if (isFull3d()) { goFullClp(); } else show("clp"); }
+document.getElementById("b3demo").addEventListener("click", () => {
+  const b = document.getElementById("b3demo");
+  load3dAll().then(() => {
+    window.App3D.start(document.getElementById("w3d"));
+    window.App3D.autoInstall();
+    const on = window.MD.toggleDemo();
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.textContent = on ? "■ Parar demonstração" : "▶ Simular sem programa";
+  });
+});
+window.openWiring = openWiring; window.openClp = openClp; window.backFromWiring = backFromWiring;
+document.getElementById("ovlClose").addEventListener("click", closeWiring);
+document.addEventListener("fullscreenchange", () => { if (!isFull3d()) closeWiring(); });
+function dockOpen(open) {
+  const box = document.getElementById("box3d"), dock = document.getElementById("clpDock");
+  const ld = document.getElementById("ldCard"), pc = document.getElementById("plcCard"), grid = document.getElementById("clpGrid");
+  if (open) { dock.appendChild(pc); dock.appendChild(ld); box.classList.add("dock"); }
+  else { grid.insertBefore(ld, grid.firstChild); document.querySelector("#clpGrid .clpside").appendChild(pc); box.classList.remove("dock"); }
+  window.dispatchEvent(new Event("resize"));
+}
+function goFullClp() {
+  if (location.hash !== "#bancada3d") show("bancada3d");
+  const box = document.getElementById("box3d");
+  const isFull = document.fullscreenElement === box || box.classList.contains("max");
+  if (!isFull) document.getElementById("b3full").click();
+  load3dAll().then(() => { window.App3D.start(document.getElementById("w3d")); window.PLC.mount(); dockOpen(true); });
+}
+document.getElementById("dockClose").addEventListener("click", () => dockOpen(false));
+document.getElementById("clpFull").addEventListener("click", goFullClp);
+document.addEventListener("fullscreenchange", () => { const box = document.getElementById("box3d"); if (document.fullscreenElement !== box && !box.classList.contains("max") && box.classList.contains("dock")) dockOpen(false); });
+views.clp = () => {
+  if (document.getElementById("box3d").classList.contains("dock")) dockOpen(false);
+  place3d("clp");
+  load3dAll().then(() => { window.App3D.start(document.getElementById("w3d")); window.PLC.mount(); })
+    .catch(() => { const l = document.getElementById("load3d"); if (l) l.textContent = "Não foi possível carregar os arquivos 3D/CLP. Mantenha a pasta vendor, app-clp.js e app-3d.js junto deste HTML."; });
+};
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(src); document.head.appendChild(s); }); }
+views.bancada3d = () => {
+  place3d("bancada");
+  load3dAll().then(() => { window.App3D.start(document.getElementById("w3d")); if (!window.__montou) { window.__montou = true; setTimeout(() => window.App3D.autoInstall(), 500); } })
+    .catch(() => { $("#load3d").textContent = "Não foi possível carregar os arquivos 3D. Mantenha a pasta vendor, app-clp.js e app-3d.js na mesma pasta deste HTML."; });
+};
+
+views.guia = () => {
+  const box = document.getElementById("v-guia");
+  const ir = () => window.Guia.render(box);
+  if (window.Guia) { if (!box.firstChild) ir(); } else loadScript("guia.js?v=" + BUILD).then(() => { if (!box.firstChild) ir(); }).catch(() => { box.textContent = "Não foi possível carregar o guia (guia.js)."; });
+};
+
+views.clpcfg = () => { if (window.App3D && App3D.renderClpTab) App3D.renderClpTab(); };
+
+function initHeaderGuide() {
+  const btnGuide = document.getElementById("btnHdrGuide");
+  const popGuide = document.getElementById("popHdrGuide");
+  if (btnGuide && popGuide) {
+    btnGuide.addEventListener("click", (e) => {
+      e.stopPropagation();
+      popGuide.classList.toggle("show");
+    });
+    document.addEventListener("click", (e) => {
+      if (!popGuide.contains(e.target) && e.target !== btnGuide) {
+        popGuide.classList.remove("show");
+      }
+    });
+  }
+}
+initHeaderGuide();
+
+show(location.hash.slice(1) || "bancada3d");
+if ((location.hash.slice(1) || "bancada3d") !== "bancada3d") views.bancada3d();   // o simulador carrega sempre, mesmo abrindo direto na aba CLP
+</script>
+</body>
+</html>

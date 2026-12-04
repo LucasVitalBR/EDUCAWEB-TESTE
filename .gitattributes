@@ -1,3 +1,0 @@
-*.bat text eol=crlf
-*.vbs text eol=crlf
-downloads/*.cmd -text
