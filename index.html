@@ -437,6 +437,15 @@ body:not([data-view="bancada3d"]) .help-pop-wrap{display:none!important}
 #perf3d .pfq button.on{background:var(--orange);border-color:var(--orange);color:#fff}
 .clppage{display:grid;grid-template-columns:minmax(440px,1.7fr) minmax(300px,1fr);gap:14px;align-items:start;margin-top:8px}
 .clpcol{display:grid;gap:14px}
+/* aba CLP: uma coluna centralizada, letra maior */
+#v-clpcfg{max-width:1040px;margin:0 auto}
+#v-clpcfg>.kicker,#v-clpcfg>h1{text-align:center}
+#v-clpcfg>.lead{text-align:center;margin:0 auto 18px;max-width:760px}
+#v-clpcfg .clppage{grid-template-columns:1fr}
+#v-clpcfg .clpcard{font-size:16px;padding:18px 22px}
+#v-clpcfg .clpcard.main .hh{font-size:22px}
+#v-clpcfg .clpcard .small{font-size:15px}
+#v-clpcfg .clpcard select,#v-clpcfg .clpcard input,#v-clpcfg .clpcard .b3,#v-clpcfg .clpcard .t3 td{font-size:15px}
 .clpcard{background:var(--navy);color:#fff;border-radius:var(--r);padding:14px 16px;font-size:14px;box-shadow:0 1px 2px rgba(15,34,54,.15),0 6px 18px rgba(15,34,54,.12)}
 .clpcard.main{border-top:4px solid var(--orange)}
 .clpcard.main .hh{font-size:19px}
@@ -638,15 +647,11 @@ body:not([data-view="bancada3d"]) .help-pop-wrap{display:none!important}
 </section>
 
 <section class="view" id="v-clpcfg">
-  <div class="kicker">CLP DVP-style 20 E/S · software do CLP</div>
+  <div class="kicker">CLP · comunicação e mapa de E/S</div>
   <h1>Configuração do CLP</h1>
-  <p class="lead">Escolha o modo de comando, conecte ao software do CLP ou a um CLP na rede (Modbus TCP) e defina quais entradas e saídas o simulador usa. A simulação continua rodando na aba Bancada 3D.</p>
+  <p class="lead">Conecte ao software do CLP ou a um CLP na rede (Modbus TCP) e defina quais entradas e saídas o simulador usa. A simulação continua rodando na aba Bancada 3D.</p>
   <div class="clppage">
     <div class="clpcard main"><div class="hh">Conexão com o CLP e mapa de E/S</div><div id="cfgIsp"></div></div>
-    <div class="clpcol">
-      <div class="clpcard"><div class="hh">Modo de comando</div><div id="cfgMd"></div></div>
-      <div class="clpcard"><div class="hh">Partida da bomba</div><div id="cfgDrv"></div></div>
-    </div>
   </div>
 </section>
 
@@ -950,7 +955,7 @@ const pt = (() => {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("max")) { box.classList.remove("max"); document.body.style.overflow = ""; label(); if (typeof closeWiring === "function") closeWiring(); } });
 })();
 let load3dP = null;
-const BUILD = "20261204-177"; // muda a cada versão para o navegador não usar arquivos antigos do cache
+const BUILD = "20261204-178"; // muda a cada versão para o navegador não usar arquivos antigos do cache
 // Reportar erro: mesmo formulário dos outros simuladores, já com o programa e a versão preenchidos
 (() => { const a = document.getElementById("btnReport"); if (a) a.href = "https://docs.google.com/forms/d/e/1FAIpQLScvwhxR_dPJLsjz-sLVfchfGrIAKXNVmgeXWEyI-qpZTwqw0g/viewform?usp=pp_url&entry.1089698257=" + encodeURIComponent("NívelWEB (bancada de nível)") + "&entry.1902876557=" + encodeURIComponent("Beta " + BUILD); })();
 function load3dAll() { if (!load3dP) load3dP = loadScript("vendor/three-bundle.js").then(() => loadScript("app-clp.js?v=" + BUILD)).then(() => loadScript("modo-direto.js?v=" + BUILD)).then(() => loadScript("modo-ispsoft.js?v=" + BUILD)).then(() => loadScript("vendor/cfw500-img.js?v=" + BUILD)).then(() => loadScript("app-drives.js?v=" + BUILD)).then(() => loadScript("app-3d.js?v=" + BUILD)).then(() => loadScript("painel-clp.js?v=" + BUILD)); return load3dP; }

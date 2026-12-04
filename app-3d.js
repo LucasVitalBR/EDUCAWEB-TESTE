@@ -2016,7 +2016,7 @@
       if (tq) html += `<button class="b3 pri" id="b3repl" style="display:none">Substituir resistência</button>`;
       html += `</div>
         <label class="small drn3" for="b4drainPct">Abertura do dreno <b id="b4drainPctVal">${Ld.drainPct}%</b><input type="range" id="b4drainPct" min="0" max="100" step="5" value="${Ld.drainPct}" title="Controla a vazão de saída quando o dreno está aberto"></label>`;
-      if (ln) html += `<div class="row3"><button class="b3" id="b4goClp" title="Conexão com o software do CLP, mapa de entradas e saídas e partida da bomba">${icon("chip")}Configurar o CLP</button></div>`;
+      if (ln) html += `<div class="row3"><button class="b3" id="b4goClp" title="Conexão com o CLP e mapa de entradas e saídas">${icon("chip")}Configurar o CLP</button></div>`;
       html += `</div>`;
     }
     // 3) detalhes (recolhido): sinais, registros do CLP, chaves e alarmes
@@ -2073,9 +2073,10 @@
   /* ---------- aba CLP: modo de comando, partida/inversor, conexão com o software do CLP e mapa de E/S ---------- */
   function renderClpTab() {
     const md = document.getElementById("cfgMd"), dv = document.getElementById("cfgDrv"), ip = document.getElementById("cfgIsp");
-    if (!md || !dv || !ip) return;
-    if (window.MD) MD.render(md, true);
+    if (!ip) return;
     if (window.ISP) ISP.render(ip);
+    if (md && window.MD) MD.render(md, true);   // cartões antigos (modo de comando / partida) saíram da aba CLP
+    if (!dv) return;
     const DV = window.DRV;
     dv.innerHTML = `<div class="small">Partida da bomba: <b>${DV ? DV.names[DV.sel] : "Direta (K1)"}</b></div>
       <div class="small">${DV && DV.sel !== "direta" ? "CF-500 já parametrizado: parte pelo Y0 e a velocidade vem do D1116 (4–20 mA); sem D1116 vai a 60 Hz." : "Para usar o CF-500, escolha <b>CLP + inversor</b> no modo de comando."}</div>`;

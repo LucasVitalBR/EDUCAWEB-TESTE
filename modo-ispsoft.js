@@ -130,7 +130,7 @@
     box = box || ISP._box; if (!box) return; ISP._box = box;
     const c = ISP.cfg, on = ISP.active, dis = on ? "disabled" : "", ST = "width:46px;color:#000;background:#fff";
     const R = rede(), esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
-    const sel = (g, k, v) => '<select data-g="' + g + '" data-k="' + k + '" style="color:#000;background:#fff;width:' + (R ? 76 : 64) + 'px"><option value=""' + (v == null ? " selected" : "") + '>—</option>' + Array.from({ length: 16 }, (_, i) => '<option value="' + i + '"' + (v === i ? " selected" : "") + '>' + (g === "x" ? nomeX(i) : nomeY(i)) + '</option>').join("") + '</select>';
+    const sel = (g, k, v) => '<select data-g="' + g + '" data-k="' + k + '" style="color:#000;background:#fff;width:' + (R ? 92 : 78) + 'px"><option value=""' + (v == null ? " selected" : "") + '>—</option>' + Array.from({ length: 16 }, (_, i) => '<option value="' + i + '"' + (v === i ? " selected" : "") + '>' + (g === "x" ? nomeX(i) : nomeY(i)) + '</option>').join("") + '</select>';
     const dIn = (id, v, phSim, phRede) => `${R ? "HR[" : "D"}<input type="number" id="${id}" value="${v == null ? '' : v}" placeholder="${R ? phRede : phSim}" min="${R ? 1 : 0}" style="${ST};width:62px">${R ? "]" : ""}`;
     const dupX = {}, dupY = {};
     for (const k in c.x) { const n = c.x[k].n; if (n != null) (dupX[n] = dupX[n] || []).push(k); }
