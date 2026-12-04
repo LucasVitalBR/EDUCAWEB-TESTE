@@ -358,7 +358,7 @@
     for (const [g, c] of canais) if (!usados.has(g)) { c.close(); canais.delete(g); delete SALA.outs[g]; }
     for (const g of usados) if (!canais.has(g)) {
       SALA.outs[g] = null;
-      canais.set(g, novoTx(g, { msg(ev, p) { if (ev === "out" && p) { const rtt = p.ts ? Date.now() - p.ts : null; SALA.outs[g] = { Y: p.Y || [], d: p.d | 0, ok: !!p.ok, ref: !!p.ref, drv: typeof p.drv === "string" ? p.drv : null, dr: p.dr && typeof p.dr === "object" ? { on: !!p.dr.on, pct: +p.dr.pct || 0 } : null, at: Date.now(), rtt: rtt != null && rtt >= 0 && rtt < 10000 ? rtt : null }; } } }));
+      canais.set(g, novoTx(g, { msg(ev, p) { if (ev === "out" && p) { const rtt = p.ts ? Date.now() - p.ts : null; SALA.outs[g] = { Y: p.Y || [], d: p.d | 0, ok: !!p.ok, ref: !!p.ref, drv: typeof p.drv === "string" ? p.drv : null, dr: p.dr && typeof p.dr === "object" ? { on: !!p.dr.on, pct: +p.dr.pct || 0, t: +p.dr.t || 0 } : null, at: Date.now(), rtt: rtt != null && rtt >= 0 && rtt < 10000 ? rtt : null }; } } }));
     }
     if (!usados.size) liberarBancada();
     SALA.tx && SALA.tx.track(meuEstado());
@@ -394,7 +394,7 @@
     const gn = SALA.link.nivel, gt = SALA.link.temp, on = fresco(gn), ot = fresco(gt), N = on ? SALA.outs[gn] : null, Tt = ot ? SALA.outs[gt] : null;
     io.Y[0] = !!(N && N.Y[0]); io.Y[1] = !!(N && N.Y[1]); io.Y[2] = !!(N && N.Y[2]); io.Y[3] = !!(N && N.Y[3]);
     io.D[1116] = N ? N.d : 0;
-    if (N && N.dr && gn && drenoCopiado !== gn && window.App3D && App3D.setDrain) { drenoCopiado = gn; App3D.setDrain(N.dr.on, N.dr.pct); diag(`dreno do telão igual ao do ${esc(nomePc(gn))}: ${N.dr.on ? "aberto " + N.dr.pct + " %" : "fechado"}`); }
+    if (N && N.dr && gn && drenoCopiado !== gn + ":" + N.dr.t && window.App3D && App3D.setDrain) { drenoCopiado = gn + ":" + N.dr.t; App3D.setDrain(N.dr.on, N.dr.pct); diag(`dreno do telão igual ao do ${esc(nomePc(gn))}: ${N.dr.on ? "aberto " + N.dr.pct + " %" : "fechado"}`); }
     if (!gn) drenoCopiado = null;
     // a bomba do telão usa a mesma partida do computador do grupo (inversor ou direta): com partida direta o PID vira liga/desliga
     if (N && N.drv && window.DRV && DRV.sel !== N.drv && (N.drv === "direta" || (DRV.list && DRV.list[N.drv]))) { DRV.setSel(N.drv); diag(`partida da bomba do telão igual à do ${esc(nomePc(gn))}: ${esc(DRV.names ? DRV.names[N.drv] || N.drv : N.drv)}`); }
@@ -435,7 +435,8 @@
       if (ci !== ultClp && now - tPres > 1000) { ultClp = ci; tPres = now; SALA.tx.track(meuEstado()); }
       if (SALA.profVisto && now - SALA.profVisto > 8000 && !SALA.profOnline() && (SALA.profLink.nivel || SALA.profLink.temp)) { SALA.profLink = { nivel: null, temp: null }; diag("professor sumiu da sala há 8 s: ligação com o telão desfeita"); }
       syncCanalGrupo();
-      if (window.App3D && App3D.estado) { const e = App3D.estado(); SALA.drenoLocal = { on: e.drain, pct: e.drainPct }; }   // o dreno do grupo não é espelhado: é o que ele usou para testar o programa
+      // dreno do grupo: manda junto a hora da última mudança; o telão aplica quando o grupo mexe (vale a última mudança, de qualquer lado)
+      if (window.App3D && App3D.estado) { const e = App3D.estado(), k = e.drain + ":" + e.drainPct; if (k !== SALA._drKey) { SALA._drKey = k; SALA._drT = Date.now(); } SALA.drenoLocal = { on: e.drain, pct: e.drainPct, t: SALA._drT }; }
       if (SALA.canal) { const P = window.PLC, I = window.ISP; SALA.canal.send("out", { ts: SALA.lastIn ? SALA.lastIn.ts : 0, Y: [0, 1, 2, 3, 4].map(i => !!(P && P.io.Y[i])), d: P ? P.io.D[1116] | 0 : 0, ok: !!(I && I.active && I.ok), ref: !!(I && I.cfg && I.cfg.dRef != null), drv: window.DRV ? DRV.sel : "direta", dr: SALA.drenoLocal || null }); }
       if (SALA.canal) renderSoon();
     } else if (SALA.role === "prof" && window.PLC) {
