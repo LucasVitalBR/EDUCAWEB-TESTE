@@ -83,7 +83,7 @@
         payload: { config: { broadcast: { self: false, ack: false }, presence: { key: me }, postgres_changes: [] }, access_token: tok() } }));
     }
     // o canal caiu mas a conexão continua: entra de novo (antes ficava parado para sempre)
-    const rejoin = motivo => { joined = false; if (closed || tRejoin) return; diag(`${curto}: ${motivo}, entrando de novo`); tRejoin = setTimeout(() => { tRejoin = null; join(); }, 1000); };
+    const rejoin = motivo => { joined = false; if (closed || tRejoin) return; h.status("conectando"); diag(`${curto}: ${motivo}, entrando de novo`); tRejoin = setTimeout(() => { tRejoin = null; join(); }, 1000); };
     function open() {
       h.status("conectando");
       ws = new WebSocket(url);
@@ -185,7 +185,12 @@
   let tRender = 0, rPend = 0;
   function renderSoon() { const d = Date.now() - tRender; if (d >= 300) { tRender = Date.now(); render(); } else if (!rPend) rPend = setTimeout(() => { rPend = 0; tRender = Date.now(); render(); }, 300 - d); }
   function mudou() { salvar(); renderSoon(); chip(); SALA.onChange.forEach(f => { try { f(SALA); } catch (e) { } }); }
-  const publicar = () => { if (SALA.tx) SALA.tx.track(meuEstado()); };
+  // O servidor aceita só ~10 atualizações de presença a cada 30 s por computador; passou disso, ele fecha o canal
+  // (o computador some da sala). Por isso a presença diz só "estou na sala" (enviada uma vez, ao entrar) e todo o
+  // estado que muda (CLP ao vivo, pronto, turma, ligações) vai por mensagem "est", repetida a cada 2 s e a cada mudança.
+  const presenca = () => ({ t: Date.now(), id: SALA.id, role: SALA.role, entrouTs: SALA.entrouTs });
+  let tEst = 0;
+  const publicar = () => { if (SALA.tx) { tEst = Date.now(); SALA.tx.send("est", meuEstado()); } };
 
   // professor: coloca nos grupos livres os computadores que ainda não têm grupo (na ordem em que entraram)
   function distribuir() {
@@ -199,12 +204,13 @@
   function conectar() {
     if (SALA.tx) SALA.tx.close();
     SALA.peers.clear(); SALA.status = "conectando"; SALA.erro = "";
-    const prev = new Map();
-    SALA.tx = (online ? txSupabase : txLocal)(SALA.code, SALA.id, {
-      status(s, msg) { SALA.status = s; SALA.erro = msg || ""; mudou(); },
-      presence(list) {
+    const prev = new Map(), estados = new Map();   // estados: id → último "est" recebido de cada computador
+    let presList = [];
+    // quem está na sala vem da presença; o que cada um está fazendo vem da última mensagem "est" dele
+    function atualizar() {
         prev.clear(); for (const [k, v] of SALA.peers) prev.set(k, v);
-        SALA.peers.clear(); for (const p of list) if (p && p.id) SALA.peers.set(p.id, p);
+        SALA.peers.clear();
+        for (const p of presList) if (p && p.id) SALA.peers.set(p.id, Object.assign({}, p, p.id === SALA.id ? meuEstado() : estados.get(p.id) || {}));
         if (SALA.role === "prof") {
           // outra sala aberta com o mesmo código (o professor mais antigo fica)
           for (const p of SALA.peers.values()) if (p.role === "prof" && p.id !== SALA.id && (p.entrouTs < SALA.entrouTs || (p.entrouTs === SALA.entrouTs && p.id < SALA.id))) {
@@ -220,21 +226,35 @@
         } else if (SALA.role === "grupo") {
           const pf = [...SALA.peers.values()].find(p => p.role === "prof"), antes = minhasMalhas().join(), nomeAntes = SALA.nome;
           // o professor some da lista por um instante quando atualiza o estado: mantém o último estado dele (some de vez só depois de 8 s, no ciclo da sala)
-          if (pf) { SALA.profVisto = Date.now(); SALA.profLink = pf.link || { nivel: null, temp: null }; const t = pf.turma ? pf.turma.find(x => x.pc === SALA.id) : null; SALA.nome = t ? t.nome : ""; }
+          // (só depois que chegou o primeiro "est" do professor: antes disso não se sabe a turma nem as ligações)
+          if (pf) { SALA.profVisto = Date.now(); if (pf.turma) { SALA.profLink = pf.link || { nivel: null, temp: null }; const t = pf.turma.find(x => x.pc === SALA.id); SALA.nome = t ? t.nome : ""; } }
           if (SALA.nome && SALA.nome !== nomeAntes) toast(`${icon("users")}Este computador está no <b>${esc(SALA.nome)}</b>`);
           const agora = minhasMalhas();
           if (agora.join() !== antes) { syncCanalGrupo(); if (agora.length) toast(`${icon("screen")}O programa do grupo agora comanda a malha de <b>${agora.map(m => MALHAS[m]).join(" e ")}</b> no telão`); else if (antes) toast(`${icon("out")}O professor desligou o grupo da bancada do telão`); }
         }
         mudou();
-      },
+    }
+    SALA.tx = (online ? txSupabase : txLocal)(SALA.code, SALA.id, {
+      // entrou (ou voltou) no canal: manda o estado na hora, sem esperar os 2 s
+      status(s, msg) { const era = SALA.status; SALA.status = s; SALA.erro = msg || ""; if (s === "on" && era !== "on") publicar(); mudou(); },
+      presence(list) { presList = list; atualizar(); },
       msg(ev, p) {
-        if (SALA.role !== "grupo" || !p) return;
+        if (!p) return;
+        if (ev === "est") {
+          if (!p.id || p.id === SALA.id) return;
+          const a = estados.get(p.id); if (a && (p.t || 0) < (a.t || 0)) return;
+          const novo = !a || JSON.stringify(Object.assign({}, a, { t: 0 })) !== JSON.stringify(Object.assign({}, p, { t: 0 }));
+          estados.set(p.id, p);
+          if (novo && presList.some(x => x && x.id === p.id)) atualizar();
+          return;
+        }
+        if (SALA.role !== "grupo") return;
         if (ev === "fim") { const c = SALA.code; sair(); SALA.aviso = `O professor encerrou a sala ${fmtCode(c)}.`; render(); }
         else if (ev === "despronto" && p.id === SALA.id) { SALA.pronto = false; SALA.prontoTs = 0; publicar(); toast(`${icon("undo")}O professor desmarcou o <b>Pronto</b> do grupo`); mudou(); }
         else if (ev === "remover" && p.id === SALA.id) { const c = SALA.code; sair(); SALA.aviso = `O professor tirou este computador da sala ${fmtCode(c)}.`; render(); }
       }
     });
-    publicar();
+    SALA.tx.track(presenca());   // uma vez só (o transporte repete sozinho se precisar entrar de novo no canal)
     mudou();
   }
   const codAleatorio = () => String(Math.floor(100000 + Math.random() * 900000));
@@ -361,7 +381,7 @@
       canais.set(g, novoTx(g, { msg(ev, p) { if (ev === "out" && p) { const rtt = p.ts ? Date.now() - p.ts : null; SALA.outs[g] = { Y: p.Y || [], d: p.d | 0, ok: !!p.ok, ref: !!p.ref, drv: typeof p.drv === "string" ? p.drv : null, dr: p.dr && typeof p.dr === "object" ? { on: !!p.dr.on, pct: +p.dr.pct || 0, t: +p.dr.t || 0 } : null, at: Date.now(), rtt: rtt != null && rtt >= 0 && rtt < 10000 ? rtt : null }; } } }));
     }
     if (!usados.size) liberarBancada();
-    SALA.tx && SALA.tx.track(meuEstado());
+    publicar();
     if (window.App3D && App3D.refreshHud) App3D.refreshHud();
     mudou(); return "";
   };
@@ -430,9 +450,10 @@
     if (!SALA.role || !SALA.tx) return;
     { const I = window.ISP, e = I ? (I.active ? (I.ok ? "comunicando" : "sem comunicação") : "desconectado") + (I.msg ? " · " + String(I.msg).replace(/<[^>]+>/g, "").slice(0, 80) : "") : ""; if (SALA.role === "grupo" && e !== ultIsp) { ultIsp = e; diag("CLP deste computador: " + esc(e)); } }
     const now = Date.now();
+    if (now - tEst > 2000) publicar();   // repete o estado: quem entrou depois (ou recarregou a página) recebe em até 2 s
     if (SALA.role === "grupo") {
       const ci = JSON.stringify(clpInfo());
-      if (ci !== ultClp && now - tPres > 1000) { ultClp = ci; tPres = now; SALA.tx.track(meuEstado()); }
+      if (ci !== ultClp && now - tPres > 1000) { ultClp = ci; tPres = now; publicar(); }
       if (SALA.profVisto && now - SALA.profVisto > 8000 && !SALA.profOnline() && (SALA.profLink.nivel || SALA.profLink.temp)) { SALA.profLink = { nivel: null, temp: null }; diag("professor sumiu da sala há 8 s: ligação com o telão desfeita"); }
       syncCanalGrupo();
       // dreno do grupo: manda junto a hora da última mudança; o telão aplica quando o grupo mexe (vale a última mudança, de qualquer lado)

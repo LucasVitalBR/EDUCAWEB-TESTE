@@ -22,7 +22,8 @@ Estado: em teste no site de testes (`bancada-instrumentacao.vercel.app`, reposit
 
 - `sala.js` (`window.SALA`): login, sala, turma, ligação e a aba Sala. Carregado no fim do `index.html` (`sala-config.js` → `sala.js`).
 - Transporte: WebSocket do Realtime (protocolo Phoenix, sem biblioteca) ou `BroadcastChannel` no modo local. Mesma interface: `track` (presença), `send` (broadcast), `close`.
-- **Canal da sala** `nivelweb-sala-<código>`: presença de todos. Professor publica `turma` (grupo ↔ computador) e `link` (quem comanda cada malha); grupo publica `pronto` e `clp` (comunicação, Y0–Y4, referência, mensagem do software do CLP). Cada estado leva `t` (hora) e vale sempre o mais recente.
+- **Canal da sala** `nivelweb-sala-<código>`: a **presença** diz só quem está na sala (`id`, `role`, `entrouTs`), enviada uma vez ao entrar. O estado vai por broadcast `est`, a cada mudança e repetido a cada 2 s: professor manda `turma` (grupo ↔ computador) e `link` (quem comanda cada malha); grupo manda `pronto` e `clp` (comunicação, Y0–Y4, referência, mensagem do software do CLP). Cada estado leva `t` (hora) e vale sempre o mais recente.
+- **Limite do Supabase:** cada computador pode atualizar a presença só ~10 vezes a cada 30 s; passou disso, o servidor manda `Client presence rate limit exceeded` e fecha o canal. Nunca colocar na presença dado que muda (CLP, D1116).
 - **Canal do grupo** `nivelweb-sala-<código>-<id>`: só professor e aquele grupo, 5 mensagens/s em cada sentido.
   - `in` (telão → grupo): X0/X1/X7, D1110, D201, botões (nível); X5, D1111, D200, seletora (temperatura); emergência; nível e temperatura do tanque.
   - `out` (grupo → telão): Y0–Y4, D1116, comunicação ok, se o D1116 está no mapa (`ref`), partida da bomba (`drv`), dreno (`dr` com hora da mudança).
@@ -43,6 +44,7 @@ Estado: em teste no site de testes (`bancada-instrumentacao.vercel.app`, reposit
 | PID virava liga/desliga no telão | Telão com partida direta e o aluno com CF-500 | Partida do telão igual à do grupo enquanto ele comanda; volta ao parar |
 | "Programa para de responder" ao entrar na sala | Botões e chaves do aluno (LIGA, AUTO…) eram trocados pelos do telão | Botão/chave acionado em qualquer lado vale |
 | Nível parado em 25 % com a bomba a 100 % | Dreno do telão em 100 % (saída = entrada) e o dreno só era copiado no início | Dreno sincronizado: vale a última mudança |
+| Grupo *Desconectado* no telão (mesmo com F5) enquanto o notebook do grupo diz conectado; com PID a malha cai sozinha | O estado do CLP ia na presença e o D1116 do PID muda o tempo todo: passava de ~10 atualizações/30 s e o Supabase fechava o canal do grupo (de novo a cada volta) | Presença só com quem está na sala; estado por broadcast `est` (BUILD 20261203-165). Teste: 75 s com D1116 mudando a cada 200 ms, 13/13 conectado |
 
 Observações do teste:
 - O PID do aluno chegou a mandar D1116 acima de 4000 (119–169 %): a escala da bancada é 0–4000. Conferir escala e sentido do PID no programa.
