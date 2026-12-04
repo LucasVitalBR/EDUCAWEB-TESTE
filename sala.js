@@ -80,7 +80,7 @@
       ws.onopen = () => {
         retry = 0; joinRef = String(++ref);
         ws.send(JSON.stringify({ topic, event: "phx_join", ref: joinRef, join_ref: joinRef,
-          payload: { config: { broadcast: { self: false, ack: false }, presence: { key: me }, postgres_changes: [] }, access_token: SALA.token() } }));
+          payload: { config: { broadcast: { self: false, ack: false }, presence: { key: me }, postgres_changes: [] }, access_token: /^eyJ/.test(SALA.token()) ? SALA.token() : undefined } }));   // só manda token quando é JWT (login do professor ou chave antiga)
         hb = setInterval(() => put("heartbeat", {}, "phoenix"), 25000);
       };
       ws.onmessage = e => {
@@ -134,7 +134,11 @@
   SALA.login = async function (email, senha) {
     if (!online) { SALA.auth = { email: "modo local", local: true }; salvarAuth(); SALA.tela = "criar"; mudou(); return ""; }
     if (!String(email).trim() || !senha) return "Digite o e-mail e a senha.";
-    try { guardar(await authPost("token?grant_type=password", { email: String(email).trim(), password: senha })); SALA.tela = "criar"; mudou(); return ""; }
+    try {
+      // projeto do Supabase exclusivo da bancada, com cadastro público desligado: toda conta criada no painel é de professor
+      const j = await authPost("token?grant_type=password", { email: String(email).trim(), password: senha });
+      guardar(j); SALA.tela = "criar"; mudou(); return "";
+    }
     catch (e) { return /invalid/i.test(e.message) ? "E-mail ou senha incorretos." : "Não foi possível entrar: " + e.message; }
   };
   SALA.logout = function () {
