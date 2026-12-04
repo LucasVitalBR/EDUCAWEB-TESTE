@@ -25,6 +25,8 @@
     level: '<path d="M4 4v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4"/><path d="M4 12c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5"/>',
     thermo: '<path d="M14 14.5V5a2 2 0 0 0-4 0v9.5a4 4 0 1 0 4 0z"/><path d="M12 9v7.5"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    power: '<path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/>',
+    flame: '<path d="M12 3c.8 3.6 5 5.2 5 10a5 5 0 0 1-10 0c0-2.4 1.3-3.6 2.4-5 .4 1.4 1.3 2.2 2.4 2.2 0-2.6-.9-4.6.2-7.2z"/>',
     lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
   };
   const icon = n => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICP[n]}</svg>`;
@@ -333,8 +335,19 @@
   const sumiu = {};                           // professor: id do grupo ligado → quando sumiu da lista
   const novoTx = (sufixo, h) => (online ? txSupabase : txLocal)(SALA.code + "-" + sufixo, SALA.id, Object.assign({ status() { }, presence() { } }, h));
   function clpInfo() {
-    const I = window.ISP, P = window.PLC, est = window.App3D && App3D.estado ? App3D.estado() : {};
-    return { on: !!(I && I.active), ok: !!(I && I.active && I.ok), msg: I && I.msg ? String(I.msg).replace(/<[^>]+>/g, "").slice(0, 90) : "", y: P ? [0, 1, 2, 3, 4].map(i => P.io.Y[i] ? 1 : 0).join("") : "00000", ref: P ? Math.round((P.io.D[1116] || 0) / 40) : 0, ln: !!est.ln, tq: !!est.tq };
+    const I = window.ISP, P = window.PLC, A = window.App3D, est = A && A.estado ? A.estado() : {}, pl = A && A.plant ? A.plant() : {};
+    // resumo da bancada deste computador (aparece na tabela do professor): nível/temperatura atuais e setpoints, rotação da bomba, resistência aquecendo
+    // (valores inteiros: só muda quando passa de 1 %, 1 °C... e o estado é enviado no máximo 1 vez por segundo)
+    return { on: !!(I && I.active), ok: !!(I && I.active && I.ok), msg: I && I.msg ? String(I.msg).replace(/<[^>]+>/g, "").slice(0, 90) : "", y: P ? [0, 1, 2, 3, 4].map(i => P.io.Y[i] ? 1 : 0).join("") : "00000", ref: P ? Math.round((P.io.D[1116] || 0) / 40) : 0, ln: !!est.ln, tq: !!est.tq,
+      n: Math.round(est.L || 0), t: Math.round(est.T || 0), spn: pl.spN | 0, sp: pl.sp | 0, rot: est.rot | 0, heat: !!est.heat };
+  }
+  // professor: resumo da bancada para a tabela; a malha que o grupo comanda no telão mostra os valores da bancada do telão
+  function resumo(g) {
+    const c = g.clp || {}, r = { y: (c.y || "").split("").map(Number), rot: c.rot | 0, heat: !!c.heat, n: c.n, spn: c.spn, t: c.t, sp: c.sp, ln: !!c.ln, tq: !!c.tq, tela: {} };
+    const A = window.App3D, est = A && A.estado ? A.estado() : null, pl = A && A.plant ? A.plant() : null, o = SALA.outs[g.id], vivo = fresco(g.id);
+    if (est && SALA.link.nivel === g.id) { Object.assign(r, { rot: est.rot | 0, n: Math.round(est.L || 0), spn: pl.spN | 0, ln: true }); r.y[0] = vivo && o.Y[0] ? 1 : 0; r.tela.n = 1; }
+    if (est && SALA.link.temp === g.id) { Object.assign(r, { heat: !!est.heat, t: Math.round(est.T || 0), sp: pl.sp | 0, tq: true }); r.y[4] = vivo && o.Y[4] ? 1 : 0; r.tela.t = 1; }
+    return r;
   }
   function minhasMalhas() { return SALA.role === "grupo" ? Object.keys(MALHAS).filter(m => SALA.profLink && SALA.profLink[m] === SALA.id) : []; }
   SALA.minhasMalhas = minhasMalhas;
@@ -510,15 +523,26 @@
   }, 200);
 
   /* ---------- interface: aba Sala ---------- */
-  // saídas do CLP como lâmpadas: bomba (Y0), VY-01 (Y1), resistência (Y4) e a referência de velocidade
-  const leds = (y, ref) => `<span class="sala-leds">${[["Bomba", 0], ["VY", 1], ["Resist.", 4]].map(([t, i]) => `<i class="${y && y[i] ? "on" : ""}" title="${t}: ${y && y[i] ? "ligada" : "desligada"}">${t}</i>`).join("")}<em title="Referência de velocidade (D1116)">${ref | 0} %</em></span>`;
+  // professor: comunicação do CLP do grupo + resumo da bancada (bomba, resistência, nível e temperatura com os setpoints)
   function clpCel(g) {
     const c = g.clp || {};
-    if (!c.on) return `<span class="sala-tag">CLP desconectado</span><div class="sala-sub">${esc(c.msg && c.msg !== "Desconectado." ? c.msg : "ainda não conectou ao software do CLP")}</div>`;
-    if (!c.ok) return `<span class="sala-tag bad">Sem comunicação</span><div class="sala-sub">${esc(c.msg || "confira o simulador no software do CLP")}</div>`;
-    const ehLink = SALA.link.nivel === g.id || SALA.link.temp === g.id, o = SALA.outs[g.id], vivo = ehLink && fresco(g.id);
-    const y = vivo ? o.Y.map(v => v ? 1 : 0) : (c.y || "").split("").map(Number), ref = vivo ? Math.round(o.d / 40) : c.ref;
-    return `<span class="sala-tag ok">${icon("signal")}Comunicando</span>${leds(y, ref)}`;
+    const st = !c.on ? `<span class="sala-tag">CLP desconectado</span><span class="sala-sub">${esc(c.msg && c.msg !== "Desconectado." ? c.msg : "ainda não conectou ao software do CLP")}</span>`
+      : !c.ok ? `<span class="sala-tag bad">Sem comunicação</span><span class="sala-sub">${esc(c.msg || "confira o simulador no software do CLP")}</span>`
+      : `<span class="sala-tag ok">${icon("signal")}Comunicando</span>`;
+    const r = resumo(g);
+    if (!r.ln && !r.tq) return `<div class="sala-clp"><div class="sala-clp-st">${st}</div><div class="sala-sub">bancada ainda não montada neste computador</div></div>`;
+    const tl = k => r.tela[k] ? `<u title="Valor da bancada do telão (o grupo comanda esta malha)">telão</u>` : "";
+    const liga = (on, txt) => `<b class="${on ? "on" : ""}"><i></i>${on ? "Ligada" : "Desligada"}</b>${txt ? `<em>${txt}</em>` : ""}`;
+    const tiles = [];
+    if (r.ln) {
+      tiles.push(`<div class="sv ${r.y[0] ? "on" : ""}"><span>${icon("power")}Bomba ${tl("n")}</span>${liga(!!r.y[0], r.rot + " %")}</div>`);
+      tiles.push(`<div class="sv"><span>${icon("level")}Nível ${tl("n")}</span><b>${r.n != null ? r.n + " %" : "–"}</b><em>SP ${r.spn != null ? r.spn + " %" : "–"}</em></div>`);
+    }
+    if (r.tq) {
+      tiles.push(`<div class="sv ${r.heat ? "on quente" : ""}"><span>${icon("flame")}Resistência ${tl("t")}</span>${liga(r.heat, r.y[4] && !r.heat ? "comando ligado" : "")}</div>`);
+      tiles.push(`<div class="sv"><span>${icon("thermo")}Temperatura ${tl("t")}</span><b>${r.t != null ? r.t + " °C" : "–"}</b><em>SP ${r.sp != null ? r.sp + " °C" : "–"}</em></div>`);
+    }
+    return `<div class="sala-clp"><div class="sala-clp-st">${st}</div><div class="sala-vivo">${tiles.join("")}</div></div>`;
   }
   function malhasBox() {
     const lin = m => {
@@ -594,7 +618,7 @@
         <td>${p ? `<span class="sala-tag ok">${icon("screen")}Conectado</span><div class="sala-sub">desde ${agoTxt(p.entrouTs || Date.now()).replace("há ", "")}</div>` : g.pc ? `<span class="sala-tag bad">Desconectado</span>` : `<span class="sala-tag">Aguardando um computador</span>`}</td>
         <td>${!p ? "–" : p.pronto ? `<span class="sala-tag ok">${icon("check")}Pronto ${p.prontoTs ? agoTxt(p.prontoTs) : ""}</span>` : `<span class="sala-tag">Trabalhando</span>`}</td>
         <td>${p ? clpCel(p) : "–"}</td>
-        <td class="sala-malhas">${Object.keys(MALHAS).map(m => { const on = !!g.pc && SALA.link[m] === g.pc; return `<button class="b3 ${on ? "on" : ""}" data-link="${m}" data-g="${esc(g.pc || "")}" aria-pressed="${on}" ${p || on ? "" : "disabled"} title="${on ? "Parar: a malha volta para a bancada local" : `O CLP deste grupo passa a comandar a malha de ${MALHAS[m]} na bancada do telão`}">${icon(m === "nivel" ? "level" : "thermo")}${m === "nivel" ? "Nível" : "Temperatura"}</button>`; }).join("")}</td>
+        <td class="sala-malhas">${Object.keys(MALHAS).map(m => { const on = !!g.pc && SALA.link[m] === g.pc; return `<button class="b3 ${on ? "on" : ""}" data-link="${m}" data-g="${esc(g.pc || "")}" aria-pressed="${on}" ${p || on ? "" : "disabled"} title="${on ? "Parar: a malha volta para a bancada local" : `O CLP deste grupo passa a comandar a malha de ${MALHAS[m]} na bancada do telão`}">${icon(m === "nivel" ? "level" : "thermo")}${m === "nivel" ? "Nível" : "Temperatura"}</button>`; }).join("")}${g.pc && (SALA.link.nivel === g.pc || SALA.link.temp === g.pc) ? `<button class="b3 pri sala-ver" data-ver="1" title="Abrir a bancada do telão (modo teste: o grupo só acompanha)">${icon("screen")}Ver bancada</button>` : ""}</td>
         <td class="sala-acoes">${p && p.pronto ? `<button class="b3" data-desp="${esc(p.id)}" title="Desmarcar o Pronto deste grupo">${icon("undo")}Desmarcar</button>` : ""}${g.pc ? `<button class="b3 ico" data-rem="${esc(g.pc)}" title="Tirar o computador deste grupo da sala" aria-label="Tirar o computador do ${esc(g.nome)}">${icon("out")}</button>` : `<button class="b3 ico" data-gdel="${g.i}" title="Remover o grupo" aria-label="Remover ${esc(g.nome)}">${icon("x")}</button>`}</td></tr>`;
     };
     return `<div class="clpcard main sala-prof">
@@ -604,7 +628,7 @@
         ${SALA.erro ? `<div class="sala-err">${esc(SALA.erro)}</div>` : ""}
         ${malhasBox()}
         <div class="sala-res">${icon("users")}<b>${nc}</b> de ${gs.length} ${gs.length === 1 ? "grupo conectado" : "grupos conectados"} · <b>${np}</b> ${np === 1 ? "pronto" : "prontos"}</div>
-        <table class="sala-tab"><thead><tr><th>Grupo</th><th>Computador</th><th>Situação</th><th>CLP do grupo (ao vivo)</th><th>Testar na bancada do telão</th><th></th></tr></thead><tbody>${gs.map(linha).join("")}</tbody></table>
+        <table class="sala-tab"><thead><tr><th>Grupo</th><th>Computador</th><th>Situação</th><th>CLP e bancada do grupo (ao vivo)</th><th>Testar na bancada do telão</th><th></th></tr></thead><tbody>${gs.map(linha).join("")}</tbody></table>
         <div class="row3"><button class="b3" id="salaGAdd">${icon("users")}Adicionar grupo</button></div>
         ${sem.length ? `<div class="sala-sem"><div class="sala-lbl">${icon("screen")}Computadores sem grupo <span class="sala-sub">todos os grupos estão ocupados: adicione um grupo ou escolha onde colocar</span></div>
           ${sem.map(p => `<div class="sala-linha"><span>Computador que entrou ${agoTxt(p.entrouTs || Date.now())}</span><select data-atr="${esc(p.id)}"><option value="">Colocar no grupo…</option>${gs.map(g => `<option value="${g.i}">${esc(g.nome)}${g.pc ? " (trocar)" : ""}</option>`).join("")}</select><button class="b3 ico" data-rem="${esc(p.id)}" title="Tirar este computador da sala" aria-label="Tirar este computador da sala">${icon("x")}</button></div>`).join("")}</div>` : ""}
@@ -674,6 +698,7 @@
     on("#salaSair", () => SALA.sair());
     on("#salaGAdd", () => SALA.addGrupo());
     on("#salaIrBanc", () => window.show && window.show("bancada3d"));
+    box.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => window.show && window.show("bancada3d"));
     box.querySelectorAll("[data-ren]").forEach(i => { i.onchange = () => SALA.renomear(+i.dataset.ren, i.value); i.onkeydown = e => { if (e.key === "Enter") i.blur(); e.stopPropagation(); }; i.onblur = () => setTimeout(renderSoon, 0); });
     box.querySelectorAll("[data-gdel]").forEach(b => b.onclick = () => SALA.removerGrupo(+b.dataset.gdel));
     box.querySelectorAll("[data-atr]").forEach(s => s.onchange = () => { if (s.value !== "") { const v = +s.value; s.blur(); SALA.atribuir(s.dataset.atr, v); } });

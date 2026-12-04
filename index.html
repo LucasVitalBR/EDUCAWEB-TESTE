@@ -450,7 +450,32 @@ body:not([data-view="bancada3d"]) .help-pop-wrap{display:none!important}
 .ctsel button.on{background:var(--orange);border-color:var(--orange);color:#fff}
 .clpcard input[type=number],.clpcard select{border-radius:6px;border:1px solid #9FB1C6;padding:2px 4px}
 /* ---------- sala de aula (sala.js) ---------- */
-#salaBox{max-width:980px}
+/* aba Sala: conteúdo centralizado e mais largo (a tabela do professor traz o resumo da bancada de cada grupo) */
+#v-sala{max-width:1560px;margin:0 auto;padding-top:6px}
+#v-sala>.kicker,#v-sala>h1{text-align:center}
+#v-sala>.lead{text-align:center;margin:0 auto 20px;max-width:760px}
+#salaBox{max-width:none}
+#salaBox>.sala-nota,#salaBox>.sala-aviso,#salaBox>.sala-diag{max-width:760px;margin-left:auto;margin-right:auto}
+.sala-grupo{max-width:760px;margin:0 auto}
+.sala-prof{padding:18px 22px}
+.sala-tab th,.sala-tab td{padding-left:10px;padding-right:10px}
+.sala-tab td{padding-top:10px;padding-bottom:10px}
+.sala-ver{margin:2px 0 2px 2px}
+.sala-clp{display:grid;gap:6px;min-width:300px}
+.sala-clp-st{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sala-clp-st .sala-sub{margin:0}
+.sala-vivo{display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:5px}
+.sala-vivo .sv{display:grid;grid-template-columns:1fr auto;align-items:baseline;column-gap:8px;row-gap:1px;padding:6px 9px;border-radius:8px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.1);min-width:0}
+.sala-vivo .sv>span{grid-column:1/-1;display:flex;align-items:center;gap:5px;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;opacity:.65;font-weight:600}
+.sala-vivo .sv>span .ic{width:12px!important;height:12px!important}
+.sala-vivo .sv>span u{text-decoration:none;font-size:9.5px;letter-spacing:.04em;padding:0 5px;border-radius:999px;background:rgba(238,122,16,.3);color:#FFD3AE;opacity:1}
+.sala-vivo .sv>b{display:flex;align-items:center;gap:6px;font:700 15px "IBM Plex Mono",ui-monospace,monospace;color:#fff;white-space:nowrap}
+.sala-vivo .sv>b i{width:8px;height:8px;border-radius:50%;background:#4A5868;flex:none}
+.sala-vivo .sv>b.on i{background:#2EE07A;box-shadow:0 0 6px #2EE07A}
+.sala-vivo .sv>b:not(.on):has(i){color:#9FB0C2;font-size:13.5px}
+.sala-vivo .sv>em{font:600 12px "IBM Plex Mono",ui-monospace,monospace;font-style:normal;color:#FFD3AE;opacity:.85;white-space:nowrap}
+.sala-vivo .sv.on{border-color:rgba(46,224,122,.35);background:rgba(46,224,122,.08)}
+.sala-vivo .sv.quente{border-color:rgba(255,138,80,.45);background:rgba(255,110,50,.1)}
+.sala-vivo .sv.quente>b i{background:#FF7A3C;box-shadow:0 0 6px #FF7A3C}
 #salaBox .ic{width:16px;height:16px;flex:none}
 .sala-dupla{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .sala-card .hh,.sala-prof .hh,.sala-grupo .hh{display:flex;align-items:center;gap:8px}
@@ -923,7 +948,7 @@ const pt = (() => {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("max")) { box.classList.remove("max"); document.body.style.overflow = ""; label(); if (typeof closeWiring === "function") closeWiring(); } });
 })();
 let load3dP = null;
-const BUILD = "20261203-167"; // muda a cada versão para o navegador não usar arquivos antigos do cache
+const BUILD = "20261203-168"; // muda a cada versão para o navegador não usar arquivos antigos do cache
 // Reportar erro: mesmo formulário dos outros simuladores, já com o programa e a versão preenchidos
 (() => { const a = document.getElementById("btnReport"); if (a) a.href = "https://docs.google.com/forms/d/e/1FAIpQLScvwhxR_dPJLsjz-sLVfchfGrIAKXNVmgeXWEyI-qpZTwqw0g/viewform?usp=pp_url&entry.1089698257=" + encodeURIComponent("NívelWEB (bancada de nível)") + "&entry.1902876557=" + encodeURIComponent("Beta " + BUILD); })();
 function load3dAll() { if (!load3dP) load3dP = loadScript("vendor/three-bundle.js").then(() => loadScript("app-clp.js?v=" + BUILD)).then(() => loadScript("modo-direto.js?v=" + BUILD)).then(() => loadScript("modo-ispsoft.js?v=" + BUILD)).then(() => loadScript("vendor/cfw500-img.js?v=" + BUILD)).then(() => loadScript("app-drives.js?v=" + BUILD)).then(() => loadScript("app-3d.js?v=" + BUILD)).then(() => loadScript("painel-clp.js?v=" + BUILD)); return load3dP; }
