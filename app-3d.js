@@ -1814,6 +1814,7 @@
   const ICP = {
     chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     max: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     rows: '<rect x="4" y="3.5" width="16" height="4.5" rx="1"/><rect x="4" y="9.75" width="16" height="4.5" rx="1"/><rect x="4" y="16" width="16" height="4.5" rx="1"/>',
     chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/>',
@@ -1826,6 +1827,8 @@
     sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
     flow: '<path d="M3 8h13l-3-3M21 16H8l3 3"/>'
   };
+  // sala de aula, modo teste: o professor está testando o programa deste grupo na bancada do telão; aqui a bancada só mostra
+  function travado() { return !!(window.SALA && SALA.modoTeste && SALA.modoTeste()); }
   const icon = (n, cls) => `<svg class="ic${cls ? " " + cls : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICP[n]}</svg>`;
   window.NivelIcon = icon;
 
@@ -1970,19 +1973,27 @@
     const h = $("#h3d");
     let html = `<div class="hudtop"><b>Painel do processo</b><span><button class="b3" id="hudTrend" title="Abrir os gráficos de tendência (setpoint e valor atual)">${icon("chart")}Gráficos</button><button class="b3 ico" id="hudHide" title="Ocultar o painel" aria-label="Ocultar o painel">${icon("x")}</button></span></div>`;
     const tq = ready("tq"), ln = ready("ln"), Ld = S.lvl, P0 = S.proc, clp0 = !!PLCo().run;
-    { const SL = window.SALA, mm = SL && SL.minhasMalhas ? SL.minhasMalhas() : []; if (mm.length) html += `<div class="kvst" style="background:rgba(46,139,122,.25);border:1px solid rgba(127,224,194,.45);border-radius:8px;padding:6px 8px;margin:0 0 8px">${icon("chart")}<b>Ligado ao telão</b> (${mm.map(m => m === "nivel" ? "nível" : "temperatura").join(" e ")}): o tanque, os setpoints e as entradas do CLP vêm da bancada do professor. Os botões do painel valem aqui e lá.</div>`; }
+    const trv = travado();
+    { const SL = window.SALA, mm = SL && SL.minhasMalhas ? SL.minhasMalhas() : []; if (mm.length) html += trv
+      ? `<div class="kvst lock3">${icon("lock")}<span><b>Modo teste: o professor está testando o programa do grupo na bancada do telão.</b> Aqui você acompanha: o tanque, os setpoints, o dreno, os botões e a emergência seguem a bancada de lá. Os comandos voltam quando o professor sair da bancada.</span></div>`
+      : `<div class="kvst" style="background:rgba(46,139,122,.25);border:1px solid rgba(127,224,194,.45);border-radius:8px;padding:6px 8px;margin:0 0 8px">${icon("chart")}<b>Ligado ao telão</b> (${mm.map(m => m === "nivel" ? "nível" : "temperatura").join(" e ")}): o tanque, os setpoints e as entradas do CLP vêm da bancada do professor. Os botões do painel valem aqui e lá.</div>`; }
+    // modo teste: o setpoint aparece com cadeado, sem caixa para digitar
+    const spLock = (v, un, t) => `<span class="spbox lock" title="${t}: quem muda é o professor, no telão">${icon("lock")}<b>${v}</b><em>${un}</em></span>`;
     // 1) valores principais: setpoint (caixa para digitar) ao lado do valor atual
     if (tq || ln) {
       html += `<div class="kv3"><div class="kvh"><span></span><span>Setpoint</span><span>Atual</span></div>`;
       // cada grandeza: linha (clique no nome abre/fecha o gráfico dela logo abaixo)
       const kv = (k, nome, tag, sp, pvId) => { const o = !!S.kvOpen[k]; return `<div class="kvq ${o ? "open" : ""}"><div class="kvr"><button class="kvn" data-kv="${k}" aria-expanded="${o}" title="${o ? "Fechar" : "Abrir"} o gráfico de ${nome.toLowerCase()}">${nome}<i>${tag}</i></button>${sp}<b class="kvv" id="${pvId}">–</b></div>${o ? kvChart(k) : ""}</div>`; };
-      if (ln) html += kv("N", "Nível", "LT-101", `<label class="spbox" title="Nível desejado (0 a 100 %). O CLP recebe em D201, na mesma escala do D1110 (LT-101)"><input type="number" id="b4sp" min="0" max="100" step="1" value="${Ld.spN}"><em>%</em><span class="spst"><button type="button" tabindex="-1" data-st="1" aria-label="Aumentar">▴</button><button type="button" tabindex="-1" data-st="-1" aria-label="Diminuir">▾</button></span></label>`, "pvN");
-      if (tq) html += kv("T", "Temperatura", "TT-104", `<label class="spbox" title="Temperatura desejada (30 a 200 °C). O CLP recebe em D200 (10 contagens = 1 °C)"><input type="number" id="b3sp" min="30" max="200" step="1" value="${P0.sp}"><em>°C</em><span class="spst"><button type="button" tabindex="-1" data-st="1" aria-label="Aumentar">▴</button><button type="button" tabindex="-1" data-st="-1" aria-label="Diminuir">▾</button></span></label>`, "pvT");
+      if (ln && trv) html += kv("N", "Nível", "LT-101", spLock(Ld.spN, "%", "Nível desejado"), "pvN");
+      if (tq && trv) html += kv("T", "Temperatura", "TT-104", spLock(P0.sp, "°C", "Temperatura desejada"), "pvT");
+      if (ln && !trv) html += kv("N", "Nível", "LT-101", `<label class="spbox" title="Nível desejado (0 a 100 %). O CLP recebe em D201, na mesma escala do D1110 (LT-101)"><input type="number" id="b4sp" min="0" max="100" step="1" value="${Ld.spN}"><em>%</em><span class="spst"><button type="button" tabindex="-1" data-st="1" aria-label="Aumentar">▴</button><button type="button" tabindex="-1" data-st="-1" aria-label="Diminuir">▾</button></span></label>`, "pvN");
+      if (tq && !trv) html += kv("T", "Temperatura", "TT-104", `<label class="spbox" title="Temperatura desejada (30 a 200 °C). O CLP recebe em D200 (10 contagens = 1 °C)"><input type="number" id="b3sp" min="30" max="200" step="1" value="${P0.sp}"><em>°C</em><span class="spst"><button type="button" tabindex="-1" data-st="1" aria-label="Aumentar">▴</button><button type="button" tabindex="-1" data-st="-1" aria-label="Diminuir">▾</button></span></label>`, "pvT");
       if (ln) html += kv("B", "Bomba", "rotação", `<span class="spbox none" title="A rotação da bomba é a saída do controle: não tem setpoint próprio">–</span>`, "pvB");
       html += `</div><div class="kvst" id="hudSt"></div>`;
     } else html += `<div class="small">Monte a bancada (bandeja abaixo) para ver os setpoints e os valores do processo.</div>`;
-    // 2) comandos
-    if (tq || ln) {
+    // 2) comandos (modo teste: só o estado, com cadeado)
+    if ((tq || ln) && trv) html += `<div class="sec3"><div class="lock3 lin">${icon("lock")}<span>Comandos com o professor · dreno <b>${Ld.drain ? "aberto " + Ld.drainPct + " %" : "fechado"}</b>${S.ui.emerg ? ' · <b class="al">EMERGÊNCIA acionada</b>' : ""}</span></div></div>`;
+    else if (tq || ln) {
       html += `<div class="sec3">`;
       if (ln) html += `<div id="mdCtl"></div>`;
       html += `<div class="row3">`;
@@ -2004,7 +2015,7 @@
       if (tq) html += `<div class="small" style="margin-top:8px">Temperatura: ${wired ? "TT-104 ligado ao CLP ✔" : "TT-104 sem ligação (o CLP lê 0 mA)"} · comando <b>${salaNm("temp") || (clp0 ? "CLP (Y4)" : "local (TIC-104)")}</b></div><table class="t3" id="t3"></table>`;
       html += `</details></div>`;
     }
-    html += `<div class="sec3"><details id="profBox" ${S.profOpen ? "open" : ""}><summary class="hh" style="cursor:pointer">Professor (erros injetados)</summary>
+    if (!trv) html += `<div class="sec3"><details id="profBox" ${S.profOpen ? "open" : ""}><summary class="hh" style="cursor:pointer">Professor (erros injetados)</summary>
         ${tq ? `<div class="row3"><button class="b3 ${P0.stuck ? "on" : ""}" id="b3stuck" title="Simula o relé da resistência colado: aquece sem parar">Relé colado</button></div>` : ""}
         <label class="small" style="display:block;margin-top:8px">Erro de zero do TT-104 (temperatura): <b id="b3zt"></b></label>
         <input type="range" id="b3zero" min="-10" max="10" step="0.5" value="${ttZero}" style="width:100%">
@@ -2883,6 +2894,8 @@
       const holdMs = performance.now() - down[2]; down = null;
       const h = pick(e, true);
       if (!h) return;
+      // modo teste: botões, chaves, dreno, boias e peças ficam com o professor (etiquetas e IHM continuam respondendo)
+      if (travado() && ((h.click && !/^(LT-101|HMI|PORTA)$/.test(h.click.tag)) || h.slot || (!h.click && /^(LSH-101|LSL-101|TSH-104)$/.test(h.part || "")))) { tip("🔒 <b>Modo teste</b>: o professor está testando o programa do grupo na bancada do telão. Aqui a bancada só mostra o que acontece lá.", "bad"); return; }
       if (h.click) { h.click.fn(h.hit, { clientX: e.clientX, clientY: e.clientY, holdMs }); return; }
       if (h.slot) tryInstall(h.slot);
       else if (h.part && (h.part === "LSH-101" || h.part === "LSL-101" || h.part === "TSH-104")) cycleForce(h.part);
@@ -3081,6 +3094,19 @@
     _state: S,
     refreshHud() { if (S.renderer) renderHud(); },
     espelho(v) { S.espelho = v || null; },
+    // sala de aula: painel igual ao do telão (emergência, seletora, LIGA/DESLIGA apertados, dreno e setpoints)
+    painel(v) {
+      const prs = (n, on) => { const b = S.btn && S.btn[n]; if (b) b.cap.position.z = b.z0 - (on ? (n === "emerg" ? 0.006 : 0.012) : 0); };
+      let hud = false;
+      if (v.emerg != null && S.ui.emerg !== !!v.emerg) { S.ui.emerg = !!v.emerg; prs("emerg", S.ui.emerg); hud = true; }
+      if (v.selRes != null && S.ui.selRes !== !!v.selRes) { S.ui.selRes = !!v.selRes; if (window.PLC && PLC.io) PLC.io.btn.X6 = S.ui.selRes; }
+      if (v.liga != null) prs("liga", !!v.liga);
+      if (v.desl != null) prs("desl", !!v.desl);
+      if (v.drain != null && S.lvl && (S.lvl.drain !== !!v.drain || (v.drainPct != null && S.lvl.drainPct !== +v.drainPct))) { S.lvl.drain = !!v.drain; if (v.drainPct != null) S.lvl.drainPct = clamp(Math.round(+v.drainPct || 0), 0, 100); hud = true; }
+      if (v.spN != null && S.lvl && S.lvl.spN !== +v.spN) { S.lvl.spN = clamp(Math.round(+v.spN || 0), 0, 100); hud = true; }
+      if (v.sp != null && S.proc && S.proc.sp !== +v.sp) { S.proc.sp = clamp(Math.round(+v.sp || 60), 20, 200); hud = true; }
+      if (hud && S.renderer) renderHud();
+    },
     estado() { return { ln: ready("ln"), tq: ready("tq"), wired: !!window.__ttWired, L: S.lvl ? S.lvl.L : 0, T: S.proc ? S.proc.T : 25, Q: S.lvl ? S.lvl.Q || 0 : 0, rot: pumpPct(), heat: !!(S.proc && S.proc.heat), drain: !!(S.lvl && S.lvl.drain), drainPct: S.lvl ? S.lvl.drainPct : 0 }; },
     renderClpTab,
     _anim(dt) { stepAnims(dt); return A; },

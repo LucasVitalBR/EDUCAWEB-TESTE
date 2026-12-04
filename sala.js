@@ -24,7 +24,8 @@
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
     level: '<path d="M4 4v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4"/><path d="M4 12c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5"/>',
     thermo: '<path d="M14 14.5V5a2 2 0 0 0-4 0v9.5a4 4 0 1 0 4 0z"/><path d="M12 9v7.5"/>',
-    x: '<path d="M6 6l12 12M18 6L6 18"/>'
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
   };
   const icon = n => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICP[n]}</svg>`;
 
@@ -347,9 +348,18 @@
     if (!!SALA._hudLig !== quer) { SALA._hudLig = quer; if (window.App3D && App3D.refreshHud) App3D.refreshHud(); }
   }
   function soltarEntradas() {
+    sairDoTeste();
     if (!SALA._ovr) return; SALA._ovr = false;
     if (window.ISP) { ISP.uiOvr = null; ISP.btnOvr = null; }
     if (window.App3D && App3D.espelho) App3D.espelho(null);
+  }
+  // grupo: modo teste = ligado ao telão e o professor está na bancada de lá; aqui a bancada só mostra
+  SALA.modoTeste = () => SALA.role === "grupo" && minhasMalhas().length > 0 && !!SALA.lastIn && !!SALA.lastIn.teste && Date.now() - SALA.inAt < FRESCO;
+  // painel deste computador antes do teste (volta a ele quando o teste acaba)
+  let antesTeste = null;
+  function sairDoTeste() {
+    if (!antesTeste) return; const a = antesTeste; antesTeste = null;
+    if (window.App3D && App3D.painel) App3D.painel(Object.assign({ liga: false, desl: false }, a));
   }
   // grupo: chamado pela simulação a cada passo, antes da troca com o software do CLP
   SALA.entradas = function (io) {
@@ -358,6 +368,25 @@
     SALA._ovr = true; const esp = {};
     if (mm.includes("nivel") && d.nivel) { const n = d.nivel; io.X[0] = !!n.x0; io.X[1] = !!n.x1; io.X[7] = !!n.x7; io.D[1110] = n.d1110 | 0; io.D[201] = n.d201 | 0; esp.L = +n.L; }
     if (mm.includes("temp") && d.temp) { const t = d.temp; io.X[5] = !!t.x5; io.D[1111] = t.d1111 | 0; io.D[200] = t.d200 | 0; esp.T = +t.T; }
+    if (d.teste) {
+      // modo teste: tudo vem do telão (emergência, seletora, botões, dreno e setpoints) e o painel daqui fica igual ao de lá
+      const A = window.App3D, nb = (mm.includes("nivel") && d.nivel) || {}, tp = mm.includes("temp") && d.temp;
+      if (A && A.painel) {
+        // (o dreno não volta ao que era: fica igual ao do telão, senão a volta contaria como mudança do grupo e mexeria no dreno de lá)
+        if (!antesTeste) { const p = A.plant(); antesTeste = { emerg: !!A.ui.emerg, selRes: !!A.ui.selRes, spN: p.spN, sp: p.sp }; }
+        const v = { emerg: !!d.emerg, liga: !!nb.b2, desl: !!nb.b3 };
+        if (tp) { v.selRes = !!tp.sel; if (tp.sp) v.sp = tp.sp; }
+        if (mm.includes("nivel")) { if (d.dr) { v.drain = !!d.dr.on; v.drainPct = d.dr.pct; } if (nb.spN != null) v.spN = nb.spN; }
+        A.painel(v);
+      }
+      if (window.ISP) {
+        ISP.uiOvr = { emerg: !!d.emerg, selRes: tp ? !!tp.sel : !!(A && A.ui && A.ui.selRes) };
+        ISP.btnOvr = { X2: !!nb.b2, X3: !!nb.b3, X4: !!nb.b4 };
+      }
+      if (A && A.espelho) A.espelho(esp);
+      return;
+    }
+    sairDoTeste();
     // botões e chaves do painel: vale o que estiver acionado no telão OU neste computador (o aluno pode apertar LIGA/AUTO aqui)
     const ui = (window.App3D && App3D.ui) || {}, nb = (mm.includes("nivel") && d.nivel) || {};
     if (window.ISP) {
@@ -414,17 +443,21 @@
     const gn = SALA.link.nivel, gt = SALA.link.temp, on = fresco(gn), ot = fresco(gt), N = on ? SALA.outs[gn] : null, Tt = ot ? SALA.outs[gt] : null;
     io.Y[0] = !!(N && N.Y[0]); io.Y[1] = !!(N && N.Y[1]); io.Y[2] = !!(N && N.Y[2]); io.Y[3] = !!(N && N.Y[3]);
     io.D[1116] = N ? N.d : 0;
-    if (N && N.dr && gn && drenoCopiado !== gn + ":" + N.dr.t && window.App3D && App3D.setDrain) { drenoCopiado = gn + ":" + N.dr.t; App3D.setDrain(N.dr.on, N.dr.pct); diag(`dreno do telão igual ao do ${esc(nomePc(gn))}: ${N.dr.on ? "aberto " + N.dr.pct + " %" : "fechado"}`); }
+    // (no modo teste o dreno é só do professor: o do grupo não é copiado)
+    if (N && N.dr && gn && !vendoBancada() && drenoCopiado !== gn + ":" + N.dr.t && window.App3D && App3D.setDrain) { drenoCopiado = gn + ":" + N.dr.t; App3D.setDrain(N.dr.on, N.dr.pct); diag(`dreno do telão igual ao do ${esc(nomePc(gn))}: ${N.dr.on ? "aberto " + N.dr.pct + " %" : "fechado"}`); }
     if (!gn) drenoCopiado = null;
     // a bomba do telão usa a mesma partida do computador do grupo (inversor ou direta): com partida direta o PID vira liga/desliga
     if (N && N.drv && window.DRV && DRV.sel !== N.drv && (N.drv === "direta" || (DRV.list && DRV.list[N.drv]))) { DRV.setSel(N.drv); diag(`partida da bomba do telão igual à do ${esc(nomePc(gn))}: ${esc(DRV.names ? DRV.names[N.drv] || N.drv : N.drv)}`); }
     io.Y[4] = !!(Tt && Tt.Y[4]);
     return true;
   };
+  // professor está olhando a bancada do telão: é o "modo teste" (o computador do grupo ligado fica só mostrando)
+  const vendoBancada = () => !!(document.body && document.body.dataset && document.body.dataset.view === "bancada3d");
   function entradasPara(g) {
-    const P = window.PLC, est = window.App3D && App3D.estado ? App3D.estado() : {}, ui = (window.App3D && App3D.ui) || {}, io = P.io, m = { ts: Date.now(), emerg: !!ui.emerg };
-    if (SALA.link.nivel === g) m.nivel = { x0: !!io.X[0], x1: !!io.X[1], x7: !!io.X[7], d1110: io.D[1110] | 0, d201: io.D[201] | 0, b2: !!io.btn.X2, b3: !!io.btn.X3, b4: !!io.btn.X4, L: Math.round((est.L || 0) * 100) / 100 };
-    if (SALA.link.temp === g) m.temp = { x5: !!io.X[5], d1111: io.D[1111] | 0, d200: io.D[200] | 0, sel: !!ui.selRes, T: Math.round((est.T || 0) * 100) / 100 };
+    const P = window.PLC, est = window.App3D && App3D.estado ? App3D.estado() : {}, ui = (window.App3D && App3D.ui) || {}, io = P.io, pl = window.App3D && App3D.plant ? App3D.plant() : {};
+    const m = { ts: Date.now(), emerg: !!ui.emerg, teste: vendoBancada(), dr: { on: !!est.drain, pct: est.drainPct | 0 } };
+    if (SALA.link.nivel === g) m.nivel = { x0: !!io.X[0], x1: !!io.X[1], x7: !!io.X[7], d1110: io.D[1110] | 0, d201: io.D[201] | 0, b2: !!io.btn.X2, b3: !!io.btn.X3, b4: !!io.btn.X4, L: Math.round((est.L || 0) * 100) / 100, spN: pl.spN | 0 };
+    if (SALA.link.temp === g) m.temp = { x5: !!io.X[5], d1111: io.D[1111] | 0, d200: io.D[200] | 0, sel: !!ui.selRes, T: Math.round((est.T || 0) * 100) / 100, sp: pl.sp | 0 };
     return m;
   }
 
@@ -456,6 +489,8 @@
       if (ci !== ultClp && now - tPres > 1000) { ultClp = ci; tPres = now; publicar(); }
       if (SALA.profVisto && now - SALA.profVisto > 8000 && !SALA.profOnline() && (SALA.profLink.nivel || SALA.profLink.temp)) { SALA.profLink = { nivel: null, temp: null }; diag("professor sumiu da sala há 8 s: ligação com o telão desfeita"); }
       syncCanalGrupo();
+      // entrou/saiu do modo teste: redesenha o painel (cadeados) e avisa
+      { const mt = SALA.modoTeste(); if (mt !== !!SALA._mt) { SALA._mt = mt; diag(mt ? "modo teste: o professor está testando na bancada do telão (bancada daqui só mostra)" : "fim do modo teste: os comandos voltaram para este computador"); toast(mt ? `${icon("lock")}<b>Modo teste</b>: o professor está testando o programa do grupo no telão` : `${icon("check")}Fim do modo teste: a bancada voltou para o grupo`); if (window.App3D && App3D.refreshHud) App3D.refreshHud(); renderSoon(); } }
       // dreno do grupo: manda junto a hora da última mudança; o telão aplica quando o grupo mexe (vale a última mudança, de qualquer lado)
       if (window.App3D && App3D.estado) { const e = App3D.estado(), k = e.drain + ":" + e.drainPct; if (k !== SALA._drKey) { SALA._drKey = k; SALA._drT = Date.now(); } SALA.drenoLocal = { on: e.drain, pct: e.drainPct, t: SALA._drT }; }
       if (SALA.canal) { const P = window.PLC, I = window.ISP; SALA.canal.send("out", { ts: SALA.lastIn ? SALA.lastIn.ts : 0, Y: [0, 1, 2, 3, 4].map(i => !!(P && P.io.Y[i])), d: P ? P.io.D[1116] | 0 : 0, ok: !!(I && I.active && I.ok), ref: !!(I && I.cfg && I.cfg.dRef != null), drv: window.DRV ? DRV.sel : "direta", dr: SALA.drenoLocal || null }); }
@@ -496,6 +531,8 @@
   function grupoLigacao() {
     const mm = minhasMalhas(); if (!mm.length) return "";
     const c = clpInfo(), f = SALA.lastIn && Date.now() - SALA.inAt < FRESCO;
+    if (SALA.modoTeste()) return `<div class="sala-ligado ${c.ok ? "" : "bad"}">${icon("lock")}<div><b>Modo teste: o professor está testando o programa do grupo na bancada do telão.</b><br>
+      ${c.ok ? "Acompanhe na aba Bancada 3D: o tanque, o dreno, os botões e a emergência seguem a bancada de lá. Os comandos voltam quando o professor sair da bancada." : "Sem comunicação com o software do CLP: no telão as saídas ficam desligadas."}</div></div>`;
     return `<div class="sala-ligado ${f && c.ok ? "" : "bad"}">${icon("screen")}<div><b>O programa do grupo está comandando a malha de ${mm.map(m => MALHAS[m]).join(" e ")} no telão.</b><br>
       ${!c.on ? "Conecte ao software do CLP (aba CLP) para o telão receber as saídas." : !c.ok ? "Sem comunicação com o software do CLP: no telão as saídas ficam desligadas." : !f ? "Sem sinal do telão: as entradas voltaram para a bancada deste computador." : "As entradas do CLP vêm da bancada do telão e a bancada daqui acompanha o nível e a temperatura de lá."}</div></div>`;
   }

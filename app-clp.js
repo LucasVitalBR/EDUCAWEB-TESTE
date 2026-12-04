@@ -378,13 +378,14 @@
     $("#ldExLoad").onclick = () => { const e = EX[sel.value]; if (!e) return; armed($("#ldExLoad"), hasProgram(), () => { const was = PLC.run; if (was) PLC.setRun(false); PLC.program.rungs = e.f(); PLC.edge = {}; changed(); msg(`Programa carregado: <b>${e.t}</b>. ${e.d}`, "ok"); }); };
     $("#ldClear").onclick = () => armed($("#ldClear"), true, () => { PLC.program.rungs = EX.vazio.f(); changed(); msg("Programa apagado.", ""); });
     $("#plcRun").onclick = () => PLC.setRun(!PLC.run);
-    const hold = (id, k) => { const el = $(id); const on = e => { e.preventDefault(); io.btn[k] = true; el.classList.add("on"); }; const off = () => { io.btn[k] = false; el.classList.remove("on"); }; el.addEventListener("pointerdown", on); el.addEventListener("pointerup", off); el.addEventListener("pointerleave", off); el.addEventListener("pointercancel", off); };
+    const trv = () => !!(window.SALA && SALA.modoTeste && SALA.modoTeste());   // sala de aula, modo teste: quem comanda é o professor
+    const hold = (id, k) => { const el = $(id); const on = e => { e.preventDefault(); if (trv()) return; io.btn[k] = true; el.classList.add("on"); }; const off = () => { io.btn[k] = false; el.classList.remove("on"); }; el.addEventListener("pointerdown", on); el.addEventListener("pointerup", off); el.addEventListener("pointerleave", off); el.addEventListener("pointercancel", off); };
     hold("#pbOn", "X2"); hold("#pbOff", "X3");
-    $("#pbAuto").onclick = () => { io.btn.X4 = !io.btn.X4; refreshIO(); };
-    $("#plcDrain").onclick = () => { window.App3D && App3D.setDrain(!App3D.plant().drain); refreshIO(); };
-    $("#plcFv").oninput = e => { window.App3D && App3D.setFv(+e.target.value); refreshIO(); };
-    $("#plcSp").oninput = e => { window.App3D && App3D.setSp(+e.target.value); refreshIO(); };
-    $("#plcAv").oninput = e => { window.App3D && App3D.setValveReq(+e.target.value); refreshIO(); };
+    $("#pbAuto").onclick = () => { if (trv()) return; io.btn.X4 = !io.btn.X4; refreshIO(); };
+    $("#plcDrain").onclick = () => { if (trv()) return; window.App3D && App3D.setDrain(!App3D.plant().drain); refreshIO(); };
+    $("#plcFv").oninput = e => { if (trv()) return; window.App3D && App3D.setFv(+e.target.value); refreshIO(); };
+    $("#plcSp").oninput = e => { if (trv()) return; window.App3D && App3D.setSp(+e.target.value); refreshIO(); };
+    $("#plcAv").oninput = e => { if (trv()) return; window.App3D && App3D.setValveReq(+e.target.value); refreshIO(); };
     $("#clpAuto").onclick = () => { window.App3D && App3D.autoInstall(); refreshIO(); };
     render(); refreshIO();
     setInterval(() => PLC.refresh(), 300);

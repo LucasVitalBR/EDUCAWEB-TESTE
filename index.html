@@ -241,6 +241,13 @@ button.kvn::before{content:"";position:absolute;left:1px;top:5px;border:5px soli
 .spst button{all:unset;cursor:pointer;font-size:9px;line-height:10px;width:12px;text-align:center;color:rgba(255,255,255,.45);border-radius:2px}.spst button:hover{color:#fff;background:rgba(255,255,255,.12)}
 .spbox em{font-style:normal;font-size:12px;opacity:.7}
 .spbox.none{justify-content:center;padding:0;color:rgba(255,255,255,.4);border-style:dashed;background:transparent}
+/* sala de aula, modo teste: o aluno só acompanha (setpoints e comandos com cadeado) */
+.spbox.lock{gap:4px;padding:0 8px;border-style:dashed;background:rgba(255,255,255,.04);cursor:not-allowed}
+.spbox.lock .ic{width:13px;height:13px;opacity:.75;margin-right:auto;color:#FFC98F}
+.spbox.lock b{font:700 15px "IBM Plex Mono",ui-monospace,monospace;color:#FFD3AE}
+.lock3{display:flex;gap:8px;align-items:flex-start;background:rgba(238,122,16,.16);border:1px solid rgba(255,176,96,.5);border-radius:8px;padding:7px 9px;margin:0 0 8px;font-size:12px;line-height:1.4;opacity:1}
+.lock3 .ic{flex:none;width:16px;height:16px;margin-top:1px;color:#FFC98F}
+.lock3.lin{margin:0}.lock3 .al{color:#FF8A78}
 .kvv{text-align:right;font:700 15px "IBM Plex Mono",ui-monospace,monospace;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kvv.ok{color:#5FE39A}
 .kvst{font-size:12px;opacity:.85;margin-top:6px;line-height:1.35}.kvst .al{color:#FF8A78;font-weight:700}
@@ -916,7 +923,7 @@ const pt = (() => {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("max")) { box.classList.remove("max"); document.body.style.overflow = ""; label(); if (typeof closeWiring === "function") closeWiring(); } });
 })();
 let load3dP = null;
-const BUILD = "20261203-165"; // muda a cada versão para o navegador não usar arquivos antigos do cache
+const BUILD = "20261203-166"; // muda a cada versão para o navegador não usar arquivos antigos do cache
 // Reportar erro: mesmo formulário dos outros simuladores, já com o programa e a versão preenchidos
 (() => { const a = document.getElementById("btnReport"); if (a) a.href = "https://docs.google.com/forms/d/e/1FAIpQLScvwhxR_dPJLsjz-sLVfchfGrIAKXNVmgeXWEyI-qpZTwqw0g/viewform?usp=pp_url&entry.1089698257=" + encodeURIComponent("NívelWEB (bancada de nível)") + "&entry.1902876557=" + encodeURIComponent("Beta " + BUILD); })();
 function load3dAll() { if (!load3dP) load3dP = loadScript("vendor/three-bundle.js").then(() => loadScript("app-clp.js?v=" + BUILD)).then(() => loadScript("modo-direto.js?v=" + BUILD)).then(() => loadScript("modo-ispsoft.js?v=" + BUILD)).then(() => loadScript("vendor/cfw500-img.js?v=" + BUILD)).then(() => loadScript("app-drives.js?v=" + BUILD)).then(() => loadScript("app-3d.js?v=" + BUILD)).then(() => loadScript("painel-clp.js?v=" + BUILD)); return load3dP; }
