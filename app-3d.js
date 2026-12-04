@@ -2378,8 +2378,10 @@
       else if (pumpCmd && !S.thermalTrip) { S.thermalTrip = true; S.pumpBurnt = true; S.pumpSmokeT = 20; tip("<b>Relé térmico atuou e a bomba queimou!</b> Ela trabalhou com o registro fechado, sem vazão e sem refrigeração. Abra o registro e <b>substitua a bomba</b>.", "bad"); }
     }
     if (S.pumpT < 50) S.thermalTrip = false;
-    const out = (L.drain ? 60 * clamp(L.drainPct, 0, 100) / 100 : 0) * Math.sqrt(Math.max(L.L, 0) / 100);   // dreno fechado = sem saída (antes vazava 3 L/min)
-    L.L = clamp(L.L + (L.Q - out) / 60 / 300 * 100 * dt * 4, 0, 100);
+    // dreno: até 20 L/min (100 % aberto, tanque cheio), cai com √nível. A bomba a 100 % dá 30 L/min = 1,5× o dreno máximo:
+    // qualquer setpoint é alcançável com qualquer abertura, com folga para o PID (antes o dreno ia a 60 L/min e, aberto acima de 50 %, o nível empacava abaixo do setpoint)
+    const out = (L.drain ? 20 * clamp(L.drainPct, 0, 100) / 100 : 0) * Math.sqrt(Math.max(L.L, 0) / 100);   // dreno fechado = sem saída
+    L.L = clamp(L.L + (L.Q - out) / 60 / 300 * 100 * dt * 6, 0, 100);   // ×6: tempo acelerado (bomba a 100 % enche de 0 a 100 % em ~100 s)
     if (L.L >= 99.5 && L.Q > 0) { if (!L.overMsg) { L.overMsg = true; tip("<b>Transbordou!</b> O tanque de acrílico encheu até a borda. Nada desligou a bomba: use o LSH-101 (X1, contato NF) como proteção no programa.", "bad"); } } else if (L.L < 95) L.overMsg = false;
     setWater(L.L);
     S.pumpLamp.emissive.setHex(L.pumpOn ? 0x2EE07A : 0); S.pumpLamp.emissiveIntensity = L.pumpOn ? 3 : 0;

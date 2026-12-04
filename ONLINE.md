@@ -46,7 +46,7 @@ Estado: em teste no site de testes (`bancada-instrumentacao.vercel.app`, reposit
 | PID do aluno: tanque do telão enchia até o máximo | Atalho da bancada: D1116 = 0 vira 100 % quando a referência não vem do software do CLP | `SALA.refRemota()`: vale a referência do grupo (0 = velocidade mínima) |
 | PID virava liga/desliga no telão | Telão com partida direta e o aluno com CF-500 | Partida do telão igual à do grupo enquanto ele comanda; volta ao parar |
 | "Programa para de responder" ao entrar na sala | Botões e chaves do aluno (LIGA, AUTO…) eram trocados pelos do telão | Botão/chave acionado em qualquer lado vale |
-| Nível parado em 25 % com a bomba a 100 % | Dreno do telão em 100 % (saída = entrada) e o dreno só era copiado no início | Dreno sincronizado: vale a última mudança |
+| Nível parado em 25 % com a bomba a 100 % | Dreno do telão em 100 % (saída = entrada) e o dreno só era copiado no início | Dreno sincronizado: vale a última mudança. Além disso o dreno máximo caiu de 60 para 20 L/min (BUILD 20261203-171): com 60 L/min o dreno aberto acima de 50 % vencia a bomba e o nível empacava abaixo do setpoint |
 | Grupo *Desconectado* no telão (mesmo com F5) enquanto o notebook do grupo diz conectado; com PID a malha cai sozinha | O estado do CLP ia na presença e o D1116 do PID muda o tempo todo: passava de ~10 atualizações/30 s e o Supabase fechava o canal do grupo (de novo a cada volta) | Presença só com quem está na sala; estado por broadcast `est` (BUILD 20261203-165). Teste: 75 s com D1116 mudando a cada 200 ms, 13/13 conectado |
 
 Observações do teste:
