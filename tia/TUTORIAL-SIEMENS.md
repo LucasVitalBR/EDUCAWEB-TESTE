@@ -1,0 +1,55 @@
+# Bancada NívelWEB com CLP Siemens (TIA Portal) — passo a passo
+
+A bancada virtual conversa com o CLP por **Modbus TCP** (porta 502). No CLP Siemens, o próprio programa abre o servidor Modbus (bloco `MB_SERVER`). Funciona com CLP S7-1200/1500 real ou com o CLP virtual (PLCSIM Advanced).
+
+## 1. O que você precisa
+
+- TIA Portal (V17 ou mais novo) e um S7-1500 (ou S7-1200 com `MB_SERVER`).
+- PC com a **Comunicação com o CLP** da bancada instalada (arquivo `Comunicacao-CLP.cmd`, aba CLP da bancada → "Baixar").
+- PC e CLP na mesma rede, com IPs na mesma faixa (ex.: PC 192.168.0.10, CLP 192.168.0.20). **Não mude o IP do PC se ele já fala com outra bancada**: use um IP do CLP na faixa que o PC já usa.
+
+## 2. Mapa de comunicação
+
+| Bancada | No CLP | Direção |
+|---|---|---|
+| Entradas %I0.0 a %I1.7 (Emergência, LIGA, DESLIGA, AUTO, LSL, LSH, TSH, Falha inversor, Seletora) | palavra `"Bancada".HR[0]` → copiada para `%IW0` | bancada → CLP |
+| Saídas %Q0.0 (Bomba), %Q0.1 (VY-01), %Q0.2 (Resistência), %Q0.3 (Sinaleiro), %Q0.4 (Alarme) | bobinas Modbus = `%Q0.x` | CLP → bancada |
+| Nível (0 a 2000) | `HR[1]` | bancada → CLP |
+| Temperatura (10 = 1 °C) | `HR[2]` | bancada → CLP |
+| Setpoint do nível / da temperatura | `HR[3]` / `HR[4]` | bancada → CLP |
+| Referência de velocidade (0 a 4000) | `HR[5]` | CLP → bancada |
+
+Por que `HR[0]` e não `%I` direto: pelo Modbus o CLP não deixa gravar nas entradas (`%I`), pois a imagem do processo sobrescreve. Então a bancada grava a palavra `HR[0]` e o programa copia para `%IW0`.
+
+## 3. Criar o projeto no TIA Portal
+
+1. Novo projeto → adicionar o CLP (ex.: CPU 1511-1 PN) → defina o **IP** da interface PROFINET.
+2. **Bloco de dados** `Bancada` (DB1): desmarque **"Acesso otimizado ao bloco"** e declare
+   - `HR : Array[0..9] of Word`
+   - `Conexao : TCON_IP_v4` (InterfaceId = ID de hardware da interface PROFINET; ID = 1; ConnectionType = 11; ActiveEstablished = FALSE; LocalPort = 502).
+   O arquivo pronto está em `tia/fontes/1-Bancada.db`.
+3. **Programa**: importe `tia/fontes/2-Programa.scl` (Fontes externas → Adicionar → Gerar blocos). Ele cria:
+   - `Comunicacao` (chama `MB_SERVER` com `MB_HOLD_REG := "Bancada".HR` e faz `%IW0 := "Bancada".HR[0]`);
+   - `Controle` (partida com selo, bomba, válvula, alarme e controle de temperatura por histerese);
+   - OB `Main` chamando os dois.
+4. **PID do nível**: insira o objeto tecnológico `PID_Compact` com o nome `PID_Nivel` e importe `tia/fontes/3-PID.scl` (OB cíclico de 100 ms). Ele lê o nível (`HR[1]`) e o setpoint (`HR[3]`) e escreve a referência da bomba em `HR[5]`.
+5. Propriedades do CLP → **Proteção e segurança** → "Permitir acesso com PUT/GET" **não** é necessário; o `MB_SERVER` usa a porta 502.
+6. Compile (sem erros) e **carregue** no CLP.
+
+## 4. Testar com CLP virtual (PLCSIM Advanced)
+
+1. PLCSIM Advanced → modo de rede **TCP/IP (single adapter)** e use o adaptador "Siemens PLCSIM Virtual Ethernet Adapter" (faixa 169.254.x.x, não mexe na rede do PC).
+2. Crie a instância com o IP igual ao do projeto (ex.: 169.254.124.10 / 255.255.0.0). O script `tia/plcsim-ligar.ps1` faz isso.
+3. No TIA, em Carregar, escolha a interface **PLCSIM Virtual Ethernet Adapter** e coloque o CLP em RUN.
+
+## 5. Ligar a bancada
+
+1. Abra **Comunicação com o CLP** no PC (deixe a janela aberta).
+2. Na bancada → aba **CLP** → escolha **Siemens (TIA Portal)**, informe o **IP do CLP** (porta 502) e clique em **Conectar**.
+3. A luz fica verde. Aperte LIGA na bancada: %I0.1 muda, o CLP aciona a bomba (%Q0.0) e o nível passa a ser controlado pelo PID.
+
+## 6. Problemas comuns
+
+- **Não conecta**: CLP em STOP; IP errado; firewall bloqueando a porta 502; `MB_SERVER` sem execução (confira `Comunicacao_DB` ativo no OB Main).
+- **Entradas não mudam**: DB com "Acesso otimizado" ligado, ou falta `%IW0 := "Bancada".HR[0]`.
+- **PID não sai do zero**: bomba parada (PID fica em Reset até dar a partida) ou setpoint `HR[3]` em 0.

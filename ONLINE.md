@@ -95,6 +95,8 @@ Bloqueios:
 
 **Andamento (04/12, 18:24):** grupo liberado (UAC), rodando via `runas` (senha a cada vez). `criar-projeto.ps1` já cria o projeto, CPU 1511-1 PN **V2.9** (única no catálogo), IP, segurança sem senha (Full access, dados confidenciais sem senha), PID_Compact **V2.4** e gera os blocos das 3 fontes; **compila com 0 erros**. Falta: o carregamento no PLCSIM dá "Connect to module PLC_Bancada failed" (o CLP virtual responde ao ping em 169.254.124.10). Depois de sair e entrar no Windows, rodar direto daqui, sem runas.
 
+**Andamento (06/12):** projeto criado e compilado pelo Openness sem erros (`tia/criar-projeto.ps1`). CLP virtual no PLCSIM Advanced (TCP/IP, 169.254.124.10) responde a ping e à porta S7 (102), mas o **carregamento falha** com "Connect to module PLC_Bancada failed" (também no `GoOnline`; mesmo após reiniciar o TIA). Falta: carregar pela janela do TIA (Carregar → interface PLCSIM Virtual Ethernet Adapter) para ver a causa, colocar em RUN e testar Modbus (502). Tutorial escrito em `tia/TUTORIAL-SIEMENS.md` (ainda sem validação no CLP). `tia/carregar.ps1` repete só o carregamento.
+
 Próximos passos depois dos bloqueios: script Openness (projeto `EducaWEB_Bancada`, CPU 1511-1 PN, IP 169.254.124.10, DB `Bancada` não otimizado com `HR` Array[0..9] of Word, `MB_SERVER` porta 502, OB1 com `MOVE HR[0] → %IW0`, partida com selo, PID_Compact do nível em OB30 → `HR[5]`, temperatura com histerese), compilar, carregar no PLCSIM Advanced, testar com a ponte e a página, e escrever o tutorial no Passo a passo.
 
 ## Plano: CLP Siemens (TIA Portal) por Modbus TCP (04/12/2026)
