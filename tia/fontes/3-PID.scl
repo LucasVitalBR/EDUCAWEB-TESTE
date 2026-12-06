@@ -13,9 +13,9 @@ VERSION : 0.1
 
 BEGIN
 	// sintonia do PID (ganho, tempo integral, tempo derivativo); aplicada uma vez, ajuste à vontade
-	IF "PID_Nivel".Retain.CtrlParams.Gain <> 5.0 THEN
-	    "PID_Nivel".Retain.CtrlParams.Gain := 5.0;
-	    "PID_Nivel".Retain.CtrlParams.Ti := 12.0;
+	IF "PID_Nivel".Retain.CtrlParams.Gain <> 3.0 THEN
+	    "PID_Nivel".Retain.CtrlParams.Gain := 3.0;
+	    "PID_Nivel".Retain.CtrlParams.Ti := 20.0;
 	    "PID_Nivel".Retain.CtrlParams.Td := 0.0;
 	END_IF;
 	#Modo := 3;

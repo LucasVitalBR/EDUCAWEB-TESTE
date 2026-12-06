@@ -2383,6 +2383,9 @@
     const blocked = !!(S.valves && S.valves.some(x => !x.open)); S.blocked = blocked;
     const nEff = clamp(L.motorN || 0, 0, 1.25) * (L.motorDir < 0 ? 0.25 : 1);   // vazão ∝ rotação (lei de afinidade); ao contrário, a centrífuga entrega pouco
     L.Q = vyCmd && L.pumpOn && !blocked ? 30 * L.fv / 100 * nEff : 0;
+    // vazão real nunca é uma reta: ondulação lenta e pequena (~±1,5 %) em torno do valor, como turbulência e pulsação da bomba
+    L.qn = (L.qn || 0) + ((Math.random() * 2 - 1) - (L.qn || 0)) * Math.min(1, dt * 3);
+    if (L.Q > 0) L.Q = Math.max(0, L.Q * (1 + 0.14 * L.qn + 0.006 * Math.sin(performance.now() / 1000 * 2.3)));
     // bomba com registro fechado: gira sem vazão e sobreaquece; no inversor dispara falha de sobrecarga, na partida direta atua o relé térmico
     if (L.pumpOn && blocked) S.pumpT += 1.1 * nEff * dt; else S.pumpT += (25 - S.pumpT) * Math.min(1, 0.025 * dt);
     if (S.pumpT >= 70 && !S.pumpWarn) { S.pumpWarn = true; tip("<b>Bomba sobreaquecendo!</b> Ela está girando com o registro fechado, sem vazão. Abra o registro ou desligue a bomba.", "bad"); } else if (S.pumpT < 55) S.pumpWarn = false;
