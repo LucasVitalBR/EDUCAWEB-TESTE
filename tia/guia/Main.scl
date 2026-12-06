@@ -1,0 +1,12 @@
+ORGANIZATION_BLOCK "Main"
+TITLE = "Main Program Sweep (Cycle)"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+
+BEGIN
+	"Comunicacao_DB"();   // comunicação com a bancada (também copia HR[0] para %IW0)
+
+	// LIGA (%I0.1) liga com selo; DESLIGA (%I0.2) e emergência (%I0.0) desligam
+	%Q0.0 := (%I0.1 OR %Q0.0) AND NOT %I0.2 AND NOT %I0.0;   // bomba (marcha do inversor)
+	%Q0.1 := %Q0.0;                                          // solenoide VY-01 abre com a bomba
+END_ORGANIZATION_BLOCK

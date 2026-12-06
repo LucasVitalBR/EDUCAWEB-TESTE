@@ -21,7 +21,7 @@
   };
 
   // ---------- passos: frases curtas; imgs = [arquivo em guia/, legenda curta] ----------
-  const PARTES = [
+  const PARTES_DELTA = [
     { id: "A", titulo: "Preparar o computador", passos: [
       { id: "baixar", t: "Baixar o ISPSoft",
         txt: ["Abra a Central de Downloads da Delta.", "Busque por <b>ISPSoft</b> e baixe o arquivo (cerca de 1,5 GB)."],
@@ -97,7 +97,7 @@
     ] },
   ];
 
-  const PROBLEMAS = [
+  const PROBLEMAS_DELTA = [
     ["\"O simulador não atendeu na porta…\"", "O driver não está em START no COMMGR, ou a porta é diferente nos dois lados (padrão 10004). Veja o passo 7."],
     ["\"O simulador não respondeu (RUN ligado?)\"", "O CLP não está em RUN. Baixe o programa e use PLC → Run (passos 12 e 13)."],
     ["Fica em \"Conectando…\" / \"ponte desligada\"", "O Chrome espera sua resposta ao aviso \"quer acessar outros apps e serviços\" (perto da barra de endereço): clique em Permitir. Confira também se a janela da ponte está aberta."],
@@ -107,6 +107,96 @@
     ["O ladder não mexe na bancada", "Os endereços X/Y não batem com o Mapa de E/S (são em octal) ou o CLP não está em RUN."],
     ["Aberto de outro endereço", "Abra o NívelWEB por educaweb.online."],
   ];
+
+
+  // ---------- Siemens (TIA Portal, Modbus TCP) ----------
+  const COD_COM = "#Servidor(DISCONNECT := FALSE,\n          MB_HOLD_REG := \"Bancada\".HR,\n          CONNECT := \"Bancada\".Conexao);\n\n// o registrador 0 vira a palavra de entradas %IW0 (%I0.0 a %I1.7)\n%IW0 := \"Bancada\".HR[0];";
+  const COD_MAIN = "\"Comunicacao_DB\"();   // comunicação com a bancada (também copia HR[0] para %IW0)\n\n// LIGA (%I0.1) liga com selo; DESLIGA (%I0.2) e emergência (%I0.0) desligam\n%Q0.0 := (%I0.1 OR %Q0.0) AND NOT %I0.2 AND NOT %I0.0;   // bomba (marcha do inversor)\n%Q0.1 := %Q0.0;                                          // solenoide VY-01 abre com a bomba";
+  const COD_PID = "#Modo := 3;                                   // 3 = automático\n\"PID_Nivel\".Config.InputPerOn := FALSE;       // lê o parâmetro Input (em %), não a entrada analógica\n\"PID_Nivel\"(Setpoint := INT_TO_REAL(WORD_TO_INT(\"Bancada\".HR[3])) / 20.0,\n            Input := INT_TO_REAL(WORD_TO_INT(\"Bancada\".HR[1])) / 20.0,\n            Reset := NOT %Q0.0,\n            Mode := #Modo,\n            ModeActivate := %Q0.0 AND \"PID_Nivel\".State <> 3,\n            Output => #Saida);\n\n// saída do PID (0 a 100 %) vira a referência da bomba (0 a 4000); bomba parada = 0\nIF %Q0.0 THEN\n    \"Bancada\".HR[5] := INT_TO_WORD(REAL_TO_INT(#Saida * 40.0));\nELSE\n    \"Bancada\".HR[5] := 0;\nEND_IF;";
+  const PARTES_SIEMENS = [
+    { id: "A", titulo: "Preparar o computador", passos: [
+      { id: "sTia", t: "Instalar o TIA Portal",
+        txt: ["Você precisa do <b>TIA Portal</b> (STEP 7) V17 ou mais novo.", "Use a licença da escola ou a versão de avaliação da Siemens.", "Instale o <b>STEP 7 Professional</b> e reinicie o computador."],
+        dica: "Baixe só do site oficial da Siemens. A instalação é grande: reserve tempo." },
+      { id: "sSim", t: "Instalar o CLP virtual (PLCSIM Advanced)",
+        txt: ["Instale o <b>SIMATIC S7-PLCSIM Advanced</b> (V4 ou mais novo).", "Ele cria um CLP S7-1500 virtual, sem CLP físico.", "Tem CLP físico S7-1200/1500? Pule a parte B e use o IP dele."],
+        dica: "O CLP virtual usa o adaptador \"Siemens PLCSIM Virtual Ethernet Adapter\" (faixa 169.254.x.x). Ele não mexe na rede do seu computador." },
+      { id: "sPonte", t: "Instalar a ponte do EducaWEB", irPara: ["clpcfg", "Abrir a aba CLP"],
+        txt: ["Baixe o arquivo abaixo e abra com dois cliques.", "Espere a mensagem verde de instalada.", "Depois abra o atalho <b>Ponte do CLP</b> (Área de Trabalho).", "<b>Deixe essa janela aberta</b> durante o uso."],
+        botao: ["Baixar Comunicacao-CLP.cmd", "Comunicacao-CLP.cmd"],
+        imgs: [["ponte-1-instalada.png", "Ponte instalada."], ["ponte-2-rodando.png", "Ponte rodando. Não feche."]],
+        dica: "Se o Windows avisar \"protegeu o computador\": <b>Mais informações → Executar assim mesmo</b>." },
+    ] },
+    { id: "B", titulo: "Ligar o CLP virtual (PLCSIM Advanced)", passos: [
+      { id: "sLigar", t: "Criar e ligar o CLP virtual",
+        txt: ["Baixe o script abaixo.", "Clique com o botão direito → <b>Executar com o PowerShell</b>.", "Ele cria o CLP <b>EducaWEB_Bancada</b> com o IP <b>169.254.124.10</b> e o coloca ligado.", "<b>Deixe essa janela aberta</b>: fechar desliga o CLP virtual."],
+        botao: ["Baixar plcsim-ligar.ps1", "tia/plcsim-ligar.ps1"],
+        dica: "O script usa a API do PLCSIM Advanced V7. Em outra versão, crie a instância no painel do PLCSIM Advanced: modo <b>TCP/IP Single Adapter</b>, IP 169.254.124.10, máscara 255.255.0.0." },
+    ] },
+    { id: "C", titulo: "Programar e rodar o CLP (TIA Portal)", passos: [
+      { id: "sProj", t: "Novo projeto e CPU",
+        txt: ["No TIA Portal: <b>Create new project</b>, nome <b>Nivel_Tanque</b>.", "<b>Add new device → Controllers → SIMATIC S7-1500 → CPU 1511-1 PN</b>.", "Na <b>Device configuration</b>, abra a interface PROFINET da CPU.", "<b>IP address:</b> 169.254.124.10 · <b>Subnet mask:</b> 255.255.0.0.", "Em <b>Project → Properties → Protection</b>, marque <b>Support simulation during block compilation</b>."],
+        dica: "Com CLP físico, use o IP dele (na mesma faixa do computador) e desligue a simulação." },
+      { id: "sDb", t: "Bloco de dados Bancada",
+        txt: ["<b>Program blocks → Add new block → Data block</b>, nome <b>Bancada</b>.", "Botão direito no bloco → <b>Properties → Attributes</b>: <b>desmarque \"Optimized block access\"</b>.", "Declare as duas variáveis:", "<b>HR</b> do tipo <b>Array[0..9] of Word</b> (os registradores).", "<b>Conexao</b> do tipo <b>TCON_IP_v4</b> (a conexão Modbus).", "Em <b>Conexao</b> (valores iniciais): <b>InterfaceId</b> = ID da interface PROFINET, <b>ID</b> = 1, <b>ConnectionType</b> = 11, <b>ActiveEstablished</b> = FALSE, <b>LocalPort</b> = 502."],
+        dica: "O ID da interface está em Device configuration → interface PROFINET → <b>System constants</b> (nome \"Local~PROFINET_interface_1\")." },
+      { id: "sCom", t: "Bloco Comunicacao (servidor Modbus)",
+        txt: ["<b>Add new block → Function block</b>, nome <b>Comunicacao</b>, linguagem <b>SCL</b>.", "Em <b>Static</b>, crie <b>Servidor</b> do tipo <b>MB_SERVER</b>.", "Cole o código abaixo no corpo do bloco."],
+        codigo: [["Comunicacao (SCL)", COD_COM]],
+        dica: "O servidor Modbus TCP (porta 502) aceita <b>uma conexão por vez</b>." },
+      { id: "sMain", t: "Programa principal (Main)",
+        txt: ["Abra o <b>Main [OB1]</b> e mude a linguagem para <b>SCL</b> (botão direito → Switch programming language).", "Arraste o bloco <b>Comunicacao</b> para dentro do Main e aceite criar o <b>Comunicacao_DB</b>.", "Cole o código abaixo."],
+        codigo: [["Main (SCL)", COD_MAIN]],
+        dica: "LIGA = %I0.1, DESLIGA = %I0.2, emergência = %I0.0. A bomba é %Q0.0 e a VY-01 é %Q0.1." },
+      { id: "sCompilar", t: "Compilar",
+        txt: ["Selecione a CPU e use <b>Compile → Hardware and software (only changes)</b> (Ctrl+B).", "Confira <b>0 errors</b>."],
+        dica: "Um aviso sobre entradas/saídas fora do hardware configurado é normal: usamos %I0.0 a %I1.7 e %Q0.0 a %Q0.4 sem módulos." },
+      { id: "sBaixar", t: "Carregar e colocar em RUN",
+        txt: ["<b>Online → Download to device</b> (Ctrl+L).", "<b>PG/PC interface:</b> Siemens PLCSIM Virtual Ethernet Adapter. Clique em <b>Start search</b>.", "Selecione o CLP encontrado e clique em <b>Load</b>.", "Nos avisos, aceite e deixe <b>Start module</b> marcado. Clique em <b>Finish</b>.", "A CPU fica em <b>RUN</b> (luz verde)."],
+        dica: "Primeira vez: o TIA pode avisar de certificado do dispositivo. Aceite para o CLP virtual." },
+    ] },
+    { id: "D", titulo: "Conectar a bancada (NívelWEB)", passos: [
+      { id: "sNivel", t: "Conectar na aba CLP", irPara: ["clpcfg", "Abrir a aba CLP"],
+        txt: ["Abra o NívelWEB em <b>educaweb.online</b>, aba <b>CLP</b>.", "Em <b>CLP / software</b>, escolha <b>Siemens (TIA Portal)</b>.", "<b>IP do CLP:</b> 169.254.124.10 · <b>Porta:</b> 502.", "Clique em <b>Conectar ao CLP Siemens</b> e, no aviso do Chrome, em <b>Permitir</b>.", "Pronto: <b>CLP comunicando</b>."],
+        dica: "Clicou em Bloquear? Ícone à esquerda do endereço → configurações do site → permita o acesso a apps e serviços do dispositivo. Recarregue." },
+      { id: "sMapa", t: "Mapa de E/S",
+        txt: ["Entradas (contato <b>NA</b>): <b>Emergência</b> %I0.0 · <b>LIGA</b> %I0.1 · <b>DESLIGA</b> %I0.2.", "Saídas: <b>Bomba / marcha do inversor</b> %Q0.0 · <b>VY-01</b> %Q0.1.", "Deixe os valores analógicos em branco por enquanto."],
+        dica: "Endereços Siemens: %I0.0 a %I1.7 (entradas) e %Q0.0 a %Q1.7 (saídas). Os valores sugeridos aparecem em cinza nos campos." },
+      { id: "sTeste", t: "Testar", irPara: ["bancada3d", "Abrir a Bancada 3D"],
+        txt: ["Na Bancada 3D, acione o <b>LIGA</b>: %I0.1 = 1 e o CLP liga a bomba (%Q0.0).", "Acione o <b>DESLIGA</b> ou a emergência: a bomba para.", "Sem referência de velocidade, o inversor vai a 100 % (60 Hz).", "No TIA: <b>Go online</b> e veja os valores ao vivo."],
+        dica: "A bomba sobe e desce em rampa de 3 s (0 a 100 %). Algo falhou? Veja \"Problemas comuns\"." },
+    ] },
+    { id: "E", titulo: "Extra: controle de nível com PID", passos: [
+      { id: "sPidObj", t: "Objeto PID_Compact",
+        txt: ["<b>Technology objects → Add new object → Control → PID_Compact</b>.", "Nome <b>PID_Nivel</b>. Clique em <b>OK</b>.", "Em <b>Configuration → Basic settings</b>: <b>Controller type</b> = %, e Input/Output = <b>Input</b> / <b>Output</b> (parâmetros, não as entradas analógicas)."],
+        dica: "No código, <b>Config.InputPerOn := FALSE</b> também força o uso do parâmetro Input." },
+      { id: "sPidOb", t: "Interrupção cíclica (OB30)",
+        txt: ["<b>Add new block → Organization block → Cyclic interrupt</b>.", "Nome <b>PID_Ciclico</b>, linguagem <b>SCL</b>, ciclo <b>100 ms</b>.", "Em <b>Temp</b>, crie <b>Saida</b> (Real) e <b>Modo</b> (Int).", "Cole o código abaixo."],
+        codigo: [["PID_Ciclico (SCL)", COD_PID]],
+        dica: "O PID precisa rodar numa <b>interrupção cíclica</b>, não no OB1. O nível e o setpoint vêm em 0 a 2000 (÷ 20 = %). A saída 0 a 100 % vira a referência 0 a 4000 (× 40)." },
+      { id: "sPidMapa", t: "Valores analógicos na aba CLP", irPara: ["clpcfg", "Abrir a aba CLP"],
+        txt: ["Compile e carregue de novo (passos 9 e 10).", "No Mapa de E/S, escolha: <b>Nível atual</b> = HR[1] · <b>Setpoint de nível</b> = HR[3] · <b>Referência de velocidade da bomba</b> = HR[5].", "Acione o LIGA e mude o setpoint no <b>Painel do processo</b>."],
+        dica: "Longe do setpoint, o PID leva a bomba a 100 % e ela reduz perto do valor, com um pequeno overshoot." },
+      { id: "sAuto", t: "Ajustar os ganhos com o auto ajuste", irPara: ["clpcfg", "Abrir a aba CLP"],
+        txt: ["Na aba CLP, abra o cartão <b>Auto ajuste do PID</b> e clique em <b>Executar auto ajuste</b>.", "A bancada assume a bomba por cerca de 2 minutos, mede a planta e sugere <b>Kp, Ti e Td</b>.", "No TIA: <b>PID_Nivel → Configuration → Advanced settings → PID parameters</b>, marque <b>Enable manual entry</b>.", "Digite <b>Proportional gain</b> = Kp, <b>Integral action time</b> = Ti (s) e <b>Derivative action time</b> = Td (s). Carregue.", "Compare a curva do nível com a prevista."],
+        dica: "Os valores de fábrica (ganho 1, Ti 20 s) são lentos: use o auto ajuste. Com o dreno em 100 % a bomba nunca alcança 80 % de nível: é da planta, igual em qualquer CLP." },
+    ] },
+  ];
+  const PROBLEMAS_SIEMENS = [
+    ["\"CLP não respondeu\" ou \"ECONNRESET\" com o CLP em RUN", "Uma conexão antiga ficou presa (página recarregada sem desconectar). Na aba CLP clique em <b>Desconectar</b>, espere uns segundos e conecte de novo. Se persistir, feche e abra a ponte, ou ponha o CLP em STOP e RUN."],
+    ["O servidor Modbus aceita uma conexão por vez", "Feche outros clientes Modbus antes de conectar. Se a primeira tentativa falhar, clique em Conectar de novo."],
+    ["Não conecta", "CLP em STOP; IP errado; firewall bloqueando a porta 502; ou o Main não chama o Comunicacao_DB."],
+    ["Entradas não mudam", "O DB Bancada está com \"Optimized block access\" ligado, ou falta o %IW0 := \"Bancada\".HR[0] no bloco Comunicacao."],
+    ["Fica em \"Conectando…\" / \"ponte desligada\"", "O Chrome espera sua resposta ao aviso \"quer acessar outros apps e serviços\": clique em Permitir. Confira também se a janela da ponte está aberta."],
+    ["Erro ao compilar o PID", "O PID_Compact precisa estar em uma interrupção cíclica (OB30), e o parâmetro Mode não aceita constante: use a variável Modo."],
+    ["O PID não sai do zero", "A bomba está parada (o PID fica em Reset até o LIGA) ou o setpoint HR[3] está em 0: confira o Setpoint de nível no mapa."],
+    ["A bomba vai a 100 % e não segue o setpoint", "O PID está lendo a entrada analógica (falta Config.InputPerOn := FALSE) ou está no OB1 em vez da interrupção cíclica."],
+    ["A bomba demora a chegar ao setpoint", "Ganhos de fábrica são lentos. Use o auto ajuste e digite Kp, Ti e Td no PID_Compact."],
+    ["Aberto de outro endereço", "Abra o NívelWEB por educaweb.online."],
+  ];
+  const CLPS = { delta: { nome: "Delta (ISPSoft)", partes: PARTES_DELTA, problemas: PROBLEMAS_DELTA }, siemens: { nome: "Siemens (TIA Portal)", partes: PARTES_SIEMENS, problemas: PROBLEMAS_SIEMENS } };
+  let clp = "delta"; try { const v = localStorage.getItem("nivel-guia-clp"); if (CLPS[v]) clp = v; } catch (e) {}
+  const P = () => CLPS[clp];
 
   // ---------- estilo ----------
   const CSS = `
@@ -146,12 +236,19 @@
   .gd-pb details p{margin:8px 0 0;color:var(--muted)}
   .gd-pre{background:var(--navy);color:#fff;border-top:4px solid var(--orange);border-radius:var(--r);padding:14px 16px;margin-bottom:16px}
   .gd-pre b{color:#FFD3AE}.gd-pre ul{margin:6px 0 0;padding-left:20px}
+  .gd-sel{display:flex;gap:8px;margin:0 0 14px}
+  .gd-sel button{padding:9px 18px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--navy);font-weight:700;font-size:15px;cursor:pointer}
+  .gd-sel button.on{border-color:var(--orange);background:var(--orange);color:#fff}
+  .gd-cod{margin:12px 0 0;border-radius:10px;overflow:hidden;border:1px solid #24405c}
+  .gd-cod .cab{display:flex;justify-content:space-between;align-items:center;background:#16314a;color:#fff;padding:6px 10px;font-size:13px;font-weight:700}
+  .gd-cod .cab button{padding:3px 10px;border-radius:6px;border:1px solid #8FA3BC;background:transparent;color:#fff;cursor:pointer;font-size:12.5px}
+  .gd-cod pre{margin:0;padding:12px 14px;background:#0B1624;color:#E8EEF6;font:13px/1.5 Consolas,"IBM Plex Mono",monospace;overflow:auto;white-space:pre}
   @media (max-width:900px){.gd-top{grid-template-columns:1fr}}`;
 
   let feitos = {};
   try { feitos = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
   const salvar = () => { try { localStorage.setItem(KEY, JSON.stringify(feitos)); } catch (e) {} };
-  const todos = PARTES.flatMap(p => p.passos);
+  const todos = () => P().partes.flatMap(p => p.passos);
 
   function figuras(s, n) {
     // guia/<nome>.png = print padronizado (mesmo quadro, centralizado); guia/orig/<arquivo> = original, aberto ao clicar
@@ -162,45 +259,49 @@
   function render(box) {
     if (!document.getElementById("gd-css")) { const st = document.createElement("style"); st.id = "gd-css"; st.textContent = CSS; document.head.appendChild(st); }
     let n = 0;
-    const mapa = PARTES.map(p => `<a href="#guia-${p.id}">${p.id} · ${p.titulo}</a>`).join("");
-    const corpo = PARTES.map(p => `<div class="gd-parte" id="guia-${p.id}"><span class="L">${p.id}</span><h2>${p.titulo}</h2></div>` + p.passos.map(s => {
+    const mapa = P().partes.map(p => `<a href="#guia-${p.id}">${p.id} · ${p.titulo}</a>`).join("");
+    const corpo = P().partes.map(p => `<div class="gd-parte" id="guia-${p.id}"><span class="L">${p.id}</span><h2>${p.titulo}</h2></div>` + p.passos.map(s => {
       n++;
       const links = (s.links || []).map(l => `<a class="btn pri" href="${l[1]}" target="_blank" rel="noopener noreferrer">${l[0]} ↗</a>`).join("") +
-        (s.botao ? `<a class="btn pri" href="${s.botao[1]}" download="${s.botao[1]}">${s.botao[0]}</a>` : "") +
+        (s.botao ? `<a class="btn pri" href="${s.botao[1]}" download="${s.botao[1].split("/").pop()}">${s.botao[0]}</a>` : "") +
         (s.irPara ? `<button class="btn" data-ir="${s.irPara[0]}">${s.irPara[1]}</button>` : "");
       const fig = (s.imgs || s.ilu) ? `<div class="gd-ilu">${figuras(s, n)}</div>` : "";
       return `<article class="card gd-passo${feitos[s.id] ? " feito" : ""}" id="passo-${s.id}">
         <h3><span class="num">${n}</span>${s.t}</h3>
         <ol>${s.txt.map(x => `<li>${x}</li>`).join("")}</ol>
+        ${(s.codigo || []).map((c, i) => `<div class="gd-cod"><div class="cab"><span>${c[0]}</span><button type="button" data-copiar="${s.id}:${i}">Copiar código</button></div><pre>${esc(c[1])}</pre></div>`).join("")}
         ${links ? `<div class="gd-links">${links}</div>` : ""}
         ${s.dica ? `<div class="msg warn"><b>Dica:</b> ${s.dica}</div>` : ""}
         ${fig}
         <label class="gd-ok"><input type="checkbox" data-id="${s.id}" ${feitos[s.id] ? "checked" : ""}> Passo concluído</label>
       </article>`;
     }).join("")).join("");
+    const pre = clp === "siemens"
+      ? `<li>Windows 10 ou 11 (64 bits) e internet.</li><li>TIA Portal V17 ou mais novo e o PLCSIM Advanced (ou um CLP S7-1200/1500).</li><li>Chrome ou Edge, em <b>educaweb.online</b>.</li><li>Cerca de 1 hora. Não precisa de CLP físico.</li>`
+      : `<li>Windows 10 ou 11 (64 bits) e internet.</li><li>Chrome ou Edge, em <b>educaweb.online</b>.</li><li>Cerca de 30 minutos. Não precisa de CLP físico.</li>`;
     box.innerHTML = `<div class="kicker">Do zero até a bancada comunicando com o CLP</div>
-      <div class="gd-top"><div><h1>Passo a passo: conectar o CLP à bancada</h1>
+      <div class="gd-sel" role="group" aria-label="Marca do CLP">${Object.keys(CLPS).map(k => `<button type="button" data-clp="${k}" class="${k === clp ? "on" : ""}">${CLPS[k].nome}</button>`).join("")}</div>
+      <div class="gd-top"><div><h1>Passo a passo: conectar o CLP ${CLPS[clp].nome.split(" ")[0]} à bancada</h1>
         <p class="lead" style="margin:0">Siga na ordem. Marque cada passo concluído: o progresso fica salvo neste navegador.</p></div>
         <div class="gd-prog card"><b id="gdTxt"></b><div class="barra"><i id="gdBar"></i></div></div></div>
-      <div class="gd-pre"><b>Você vai precisar de:</b><ul>
-        <li>Windows 10 ou 11 (64 bits) e internet.</li>
-        <li>Chrome ou Edge, em <b>educaweb.online</b>.</li>
-        <li>Cerca de 30 minutos. Não precisa de CLP físico.</li></ul></div>
+      <div class="gd-pre"><b>Você vai precisar de:</b><ul>${pre}</ul></div>
       <div class="gd-map">${mapa}<a href="#guia-pb">Problemas comuns</a></div>${corpo}
       <div class="gd-parte" id="guia-pb"><span class="L">?</span><h2>Problemas comuns</h2></div>
-      <div class="gd-pb">${PROBLEMAS.map(p => `<details><summary>${p[0]}</summary><p>${p[1]}</p></details>`).join("")}</div>`;
+      <div class="gd-pb">${P().problemas.map(p => `<details><summary>${p[0]}</summary><p>${p[1]}</p></details>`).join("")}</div>`;
     box.querySelectorAll("input[data-id]").forEach(c => c.onchange = () => {
       feitos[c.dataset.id] = c.checked; if (!c.checked) delete feitos[c.dataset.id]; salvar();
       c.closest(".gd-passo").classList.toggle("feito", c.checked); progresso();
     });
+    box.querySelectorAll("[data-clp]").forEach(b => b.onclick = () => { clp = b.dataset.clp; try { localStorage.setItem("nivel-guia-clp", clp); } catch (e) {} render(box); });
+    box.querySelectorAll("[data-copiar]").forEach(b => b.onclick = () => { const [id, i] = b.dataset.copiar.split(":"), st = todos().find(x => x.id === id), tx = st.codigo[+i][1]; const ok = () => { b.textContent = "Copiado!"; setTimeout(() => b.textContent = "Copiar código", 1500); }; if (navigator.clipboard) navigator.clipboard.writeText(tx).then(ok, () => {}); else { const ta = document.createElement("textarea"); ta.value = tx; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); ok(); } });
     box.querySelectorAll("[data-ir]").forEach(b => b.onclick = () => { if (typeof show === "function") show(b.dataset.ir); });
     box.querySelectorAll(".gd-map a").forEach(a => a.onclick = e => { e.preventDefault(); const el = document.getElementById(a.getAttribute("href").slice(1)); if (el) el.scrollIntoView({ behavior: "smooth" }); });
     progresso();
   }
   function progresso() {
-    const f = todos.filter(s => feitos[s.id]).length, tx = document.getElementById("gdTxt"), br = document.getElementById("gdBar");
-    if (tx) tx.textContent = f === todos.length ? "Tudo pronto! 🎉" : `${f} de ${todos.length} passos concluídos`;
-    if (br) br.style.width = (100 * f / todos.length) + "%";
+    const T = todos(), f = T.filter(s => feitos[s.id]).length, tx = document.getElementById("gdTxt"), br = document.getElementById("gdBar");
+    if (tx) tx.textContent = f === T.length ? "Tudo pronto! 🎉" : `${f} de ${T.length} passos concluídos`;
+    if (br) br.style.width = (100 * f / T.length) + "%";
   }
   window.Guia = { render };
 })();

@@ -171,3 +171,9 @@ Princípio: a imperfeição vem da **bancada (planta)**, igual para qualquer CLP
 - [x] Programa do CLP (`3-PID.scl`) voltou a ser só o PID_Compact padrão, sem ganhos forçados.
 - [ ] Validar com os alunos; conferir no manual de cada CLP as unidades reais.
 - [x] (BUILD 195) **Sugestões por CLP**: os campos de endereço analógico ficam vazios, com o valor sugerido em cinza (Delta: D1110 nível, D1111 temperatura, D201 SP nível, D200 SP temperatura, D1116 referência; Siemens: HR1, HR2, HR3, HR4, HR5). O aluno escolhe o que usar; nada é preenchido sozinho. Escalas fixas: nível e SP 0..2000, temperatura 10 = 1 °C, referência da bomba 0..4000 = 0..100 %. O painel mostra "referência da bomba = 1800 → 45 %".
+
+### Passo a passo do Siemens (BUILD 197)
+
+- [x] Aba **Passo a passo** com seletor **Delta / Siemens** (`guia.js`): 17 passos Siemens no mesmo padrão do Delta (preparar o PC, CLP virtual, programar no TIA, conectar a bancada, extra com PID e auto ajuste), código com botão **Copiar código** e 10 problemas comuns. O código mostrado vem de `tia/guia/Main.scl` e `tia/guia/PID.scl` (o bloco Comunicacao é o mesmo de `tia/fontes/2-Programa.scl`).
+- [x] **Teste final no PLCSIM** (programa do guia + ganhos do auto ajuste, ZN PI Kp 7,1 / Ti 17,5): LIGA/DESLIGA/emergência (referência 0, bomba desce em ~3 s); bomba em 100 % quando longe do setpoint; dreno 60 % → setpoint 75 com overshoot de ~2,4 pontos; dreno 100 % → bomba em 100 % e nível travado em ~64 %; dreno 30 % → overshoot ~8 pontos e descida lenta (bomba no mínimo); dreno 80 % → subida lenta, sem overshoot.
+- [ ] Sem prints do TIA Portal no guia Siemens (só texto e código); os rótulos de menu foram conferidos pela API do TIA, não clicando na janela.

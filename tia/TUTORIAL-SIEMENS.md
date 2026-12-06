@@ -72,3 +72,7 @@ O mapa de E/S da página começa em branco, de propósito: o aluno monta. Para e
 - **Não conecta**: CLP em STOP; IP errado; firewall bloqueando a porta 502; `MB_SERVER` sem execução (confira `Comunicacao_DB` ativo no OB Main).
 - **Entradas não mudam**: DB com "Acesso otimizado" ligado, ou falta `%IW0 := "Bancada".HR[0]`.
 - **PID não sai do zero**: bomba parada (PID fica em Reset até dar a partida) ou setpoint `HR[3]` em 0.
+
+## 7. Guia no site
+
+O mesmo caminho está na aba **Passo a passo** do NívelWEB (seletor **Siemens (TIA Portal)**), com o código para copiar. Os blocos testados do guia ficam em `tia/guia/` (`Main.scl` e `PID.scl`); os arquivos de `tia/fontes/` são o exemplo completo (com partida com selo, alarme e temperatura).
