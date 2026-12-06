@@ -8,13 +8,15 @@ TITLE = "Cyclic interrupt"
 VERSION : 0.1
    VAR_TEMP
       Saida : Real;
+      Modo : Int;
    END_VAR
 
 BEGIN
+	#Modo := 3;
 	"PID_Nivel"(Setpoint := INT_TO_REAL(WORD_TO_INT("Bancada".HR[3])) / 20.0,
 	            Input := INT_TO_REAL(WORD_TO_INT("Bancada".HR[1])) / 20.0,
 	            Reset := NOT "Controle_DB".Marcha,
-	            Mode := 3,
+	            Mode := #Modo,
 	            ModeActivate := "Controle_DB".Marcha AND "PID_Nivel".State <> 3,   // pede o modo automático (3) enquanto não estiver nele
 	            Output => #Saida);
 

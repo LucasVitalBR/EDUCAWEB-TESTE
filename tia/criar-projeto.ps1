@@ -5,7 +5,7 @@
 # Uso: powershell -ExecutionPolicy Bypass -File criar-projeto.ps1 [-Pasta C:\...\TIA] [-SemCarregar]
 param([string]$Pasta = (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Automation"),
       [string]$Nome = "EducaWEB_Bancada", [string]$Ip = "169.254.124.10", [string]$Mascara = "255.255.0.0",
-      [switch]$SemCarregar, [switch]$SemJanela)
+      [switch]$SemCarregar, [switch]$SemJanela, [switch]$Existente)
 $ErrorActionPreference = "Stop"
 $fontes = Join-Path $PSScriptRoot "fontes"
 [void][Reflection.Assembly]::LoadFrom("C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20\Siemens.Engineering.dll")
@@ -16,18 +16,27 @@ function Servico($obj, [Type]$tipo) {   # obj.GetService<T>() (PowerShell 5.1 n�
 }
 function Passo($t) { Write-Host ("[" + (Get-Date -Format "HH:mm:ss") + "] " + $t) -ForegroundColor Cyan }
 
+if ($Existente) {   # usa o projeto que já está aberto no TIA (o primeiro encontrado)
+  $proc = [Siemens.Engineering.TiaPortal]::GetProcesses() | Where-Object { $_.ProjectPath } | Select-Object -First 1
+  if (-not $proc) { throw "nenhum TIA com projeto aberto" }
+  $tia = $proc.Attach(); $proj = $tia.Projects | Select-Object -First 1; $dirProj = $proj.Path.DirectoryName
+  Passo "Usando o projeto aberto: $($proj.Name)"
+}
 $modo = if ($SemJanela) { [Siemens.Engineering.TiaPortalMode]::WithoutUserInterface } else { [Siemens.Engineering.TiaPortalMode]::WithUserInterface }
-$proc = [Siemens.Engineering.TiaPortal]::GetProcesses() | Where-Object { -not $_.ProjectPath -or $_.ProjectPath.Name -like "EducaWEB_Bancada*" } | Select-Object -First 1
-if ($proc) {
+if (-not $Existente) { $proc = [Siemens.Engineering.TiaPortal]::GetProcesses() | Where-Object { -not $_.ProjectPath -or $_.ProjectPath.Name -like "EducaWEB_Bancada*" } | Select-Object -First 1 }
+if ($Existente) { }
+elseif ($proc) {
   Passo "Usando o TIA Portal já aberto (processo $($proc.Id))"; $tia = $proc.Attach()
   foreach ($p in @($tia.Projects)) { if ($p.Name -like "EducaWEB_Bancada*") { Write-Host "  fechando a tentativa anterior: $($p.Name)"; $p.Close() } }
 }
 else { Passo "Abrindo o TIA Portal V20"; $tia = New-Object Siemens.Engineering.TiaPortal($modo) }
 
-$dirProj = Join-Path $Pasta $Nome
-if (Test-Path $dirProj) { $dirProj = Join-Path $Pasta ($Nome + "_" + (Get-Date -Format "yyyyMMdd_HHmmss")); $Nome = Split-Path $dirProj -Leaf }
-Passo "Criando o projeto $Nome em $Pasta"
-$proj = $tia.Projects.Create((New-Object IO.DirectoryInfo $Pasta), $Nome)
+if (-not $Existente) {
+  $dirProj = Join-Path $Pasta $Nome
+  if (Test-Path $dirProj) { $dirProj = Join-Path $Pasta ($Nome + "_" + (Get-Date -Format "yyyyMMdd_HHmmss")); $Nome = Split-Path $dirProj -Leaf }
+  Passo "Criando o projeto $Nome em $Pasta"
+  $proj = $tia.Projects.Create((New-Object IO.DirectoryInfo $Pasta), $Nome)
+}
 
 Passo "Inserindo a CPU 1511-1 PN"
 $dev = $null
