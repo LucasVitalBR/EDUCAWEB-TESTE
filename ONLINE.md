@@ -152,3 +152,12 @@ A tela mostra os nomes como no TIA (%I0.2, %Q0.0, HR[1]): o registrador 0 é "ma
 Página de teste temporária com 2–3 `iframe` (professor e grupos) e CLP simulado no lugar do software do CLP (`ISP.cycle` substituído), rodada no Chrome sem janela, com o modo local ou com o Supabase real. Os resultados estão nos commits de 03/12/2026.
 
 Em 03–04/12: (1) script Node que roda o `sala.js` real em dois contextos (professor + grupo) contra o Supabase, com D1116 mudando a cada 200 ms; (2) cópia local do site com `sala-config.js` vazio (modo local) servida em `localhost`, página com telão e grupos lado a lado em `iframe`, verificando modo teste, cadeados, clique real bloqueado no 3D, espelho de emergência/dreno/setpoint/descalibração, posições fixas dos botões, cores e redesenho dos gráficos.
+
+## Plano: processo realista e auto ajuste do PID (06/12)
+
+Princípio: a imperfeição vem da **bancada (planta)**, igual para qualquer CLP (Delta, Siemens...). O PID de cada CLP é do aluno; quem programar melhor, tem curva melhor. Nada é ajustado para uma marca.
+
+- [x] Física (BUILD 183): atraso de transporte de 2,5 s e inércia da vazão (2,5 s) antes de chegar ao tanque; ruído de medição do LT-101 e marolas lentas; deriva da vazão (±5 %).
+- [ ] Dar mais atraso/ganho à planta para um PI comum passar 3 a 4 pontos do setpoint (hoje ~1,5 ponto com ganho 3 e Ti 15 s).
+- [ ] **Auto ajuste da bancada** (aba CLP): botão que faz um teste em malha aberta na própria bancada (degrau na referência da bomba, sem depender do programa do CLP), identifica o modelo (ganho K, constante de tempo T, atraso L) e calcula **Kp, Ti e Td** sugeridos (métodos de Ziegler-Nichols e Cohen-Coon, com a escolha do método). Mostra a curva do teste e as contas. O aluno digita os valores no PID do CLP dele.
+- [ ] Texto didático: por que o primeiro PID é ruim (overshoot, oscilação) e como cada parâmetro muda a curva.

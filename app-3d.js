@@ -2385,9 +2385,11 @@
     L.Q = vyCmd && L.pumpOn && !blocked ? 30 * L.fv / 100 * nEff : 0;
     // vazão real nunca é uma reta: ondulação lenta e pequena (~±1,5 %) em torno do valor, como turbulência e pulsação da bomba
     L.qn = (L.qn || 0) + ((Math.random() * 2 - 1) - (L.qn || 0)) * Math.min(1, dt * 3);
-    L.qd = (L.qd || 0) + ((Math.random() * 2 - 1) - (L.qd || 0)) * Math.min(1, dt * 0.35);   // deriva lenta da vazão (~±3 %): bomba e tubulação nunca entregam exatamente o mesmo valor
-    if (L.Q > 0) L.Q = Math.max(0, L.Q * (1 + 0.14 * L.qn + 1.1 * L.qd + 0.006 * Math.sin(performance.now() / 1000 * 2.3)));
-    L.nz = (L.nz || 0) + ((Math.random() * 2 - 1) * 0.45 - (L.nz || 0)) * Math.min(1, dt * 6);   // ruído de medição do LT-101 (~±0,2 cm): o sinal real não é uma linha lisa
+    L.qd = (L.qd || 0) + ((Math.random() * 2 - 1) - (L.qd || 0)) * Math.min(1, dt * 0.35);   // deriva lenta da vazão (~±5 %): bomba e tubulação nunca entregam exatamente o mesmo valor
+    if (L.Q > 0) L.Q = Math.max(0, L.Q * (1 + 0.22 * L.qn + 1.8 * L.qd + 0.006 * Math.sin(performance.now() / 1000 * 2.3)));
+    L.nzf = (L.nzf || 0) + ((Math.random() * 2 - 1) * 0.6 - (L.nzf || 0)) * Math.min(1, dt * 6);   // ruído rápido de medição do LT-101 (~±0,3 cm)
+    L.nzs = (L.nzs || 0) + ((Math.random() * 2 - 1) - (L.nzs || 0)) * Math.min(1, dt * 0.4);   // ondulação lenta da superfície (marolas): a leitura passeia alguns % em volta do valor
+    L.nz = L.nzf + 30 * L.nzs;
     // bomba com registro fechado: gira sem vazão e sobreaquece; no inversor dispara falha de sobrecarga, na partida direta atua o relé térmico
     if (L.pumpOn && blocked) S.pumpT += 1.1 * nEff * dt; else S.pumpT += (25 - S.pumpT) * Math.min(1, 0.025 * dt);
     if (S.pumpT >= 70 && !S.pumpWarn) { S.pumpWarn = true; tip("<b>Bomba sobreaquecendo!</b> Ela está girando com o registro fechado, sem vazão. Abra o registro ou desligue a bomba.", "bad"); } else if (S.pumpT < 55) S.pumpWarn = false;
@@ -2399,7 +2401,9 @@
     // dreno: até 20 L/min (100 % aberto, tanque cheio), cai com √nível. A bomba a 100 % dá 30 L/min = 1,5× o dreno máximo:
     // qualquer setpoint é alcançável com qualquer abertura, com folga para o PID (antes o dreno ia a 60 L/min e, aberto acima de 50 %, o nível empacava abaixo do setpoint)
     const out = (L.drain ? 20 * clamp(L.drainPct, 0, 100) / 100 : 0) * Math.sqrt(Math.max(L.L, 0) / 100);   // dreno fechado = sem saída
-    L.L = clamp(L.L + (L.Q - out) / 60 / 300 * 100 * dt * 6, 0, 100);   // ×6: tempo acelerado (bomba a 100 % enche de 0 a 100 % em ~100 s)
+    // física da bancada (vale para qualquer CLP): a água leva ~2,5 s para percorrer a tubulação até o tanque (atraso) e a vazão sobe/desce com inércia (~2,5 s); por isso um controle agressivo passa do ponto e oscila
+    { const agora = performance.now(); L.qlag = (L.qlag == null ? L.Q : L.qlag) + (L.Q - (L.qlag == null ? L.Q : L.qlag)) * Math.min(1, dt / 2.5); (L.qbuf = L.qbuf || []).push({ t: agora, q: L.qlag }); while (L.qbuf.length > 1 && L.qbuf[1].t <= agora - 2500) L.qbuf.shift(); L.Qd = L.qbuf[0].q; }
+    L.L = clamp(L.L + (L.Qd - out) / 60 / 300 * 100 * dt * 6, 0, 100);   // ×6: tempo acelerado (bomba a 100 % enche de 0 a 100 % em ~100 s)
     if (L.L >= 99.5 && L.Q > 0) { if (!L.overMsg) { L.overMsg = true; tip("<b>Transbordou!</b> O tanque de acrílico encheu até a borda. Nada desligou a bomba: use o LSH-101 (X1, contato NF) como proteção no programa.", "bad"); } } else if (L.L < 95) L.overMsg = false;
     setWater(L.L);
     S.pumpLamp.emissive.setHex(L.pumpOn ? 0x2EE07A : 0); S.pumpLamp.emissiveIntensity = L.pumpOn ? 3 : 0;
