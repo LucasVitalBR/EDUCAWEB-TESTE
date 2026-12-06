@@ -161,3 +161,12 @@ Princípio: a imperfeição vem da **bancada (planta)**, igual para qualquer CLP
 - [x] (feito: inércia e atraso em segundos reais, rampa do inversor no modelo) Dar mais atraso/ganho à planta para um PI comum passar 3 a 4 pontos do setpoint (hoje ~1,5 ponto com ganho 3 e Ti 15 s).
 - [x] (BUILD 187) **Auto ajuste da bancada** (`autoajuste.js`; ainda a validar com os alunos; a previsão é do modelo ideal, o CLP real fica um pouco pior) (aba CLP): botão que faz um teste em malha aberta na própria bancada (degrau na referência da bomba, sem depender do programa do CLP), identifica o modelo (ganho K, constante de tempo T, atraso L) e calcula **Kp, Ti e Td** sugeridos (métodos de Ziegler-Nichols e Cohen-Coon, com a escolha do método). Mostra a curva do teste e as contas. O aluno digita os valores no PID do CLP dele.
 - [ ] Texto didático: por que o primeiro PID é ruim (overshoot, oscilação) e como cada parâmetro muda a curva.
+
+### Auto ajuste ao vivo (BUILD 193)
+
+- [x] **Ensaio na planta real**: a bancada assume a bomba (`App3D.ensaioBomba(u)`), leva o nível ao ponto de operação, mede a linha de base e aplica o degrau na velocidade, com gráfico ao vivo (nível e bomba). Identifica R e o atraso por mínimos quadrados (integrador com atraso + deriva) e calcula Kp, Ti e Td (ZN PID, ZN PI, SIMC). Exige inversor selecionado (partida direta não tem velocidade). A previsão ainda usa o modelo ideal (`PLANTA`).
+- [x] **Indicador do tipo de controle** (`App3D.tipoControle()`): só informativo, lê a referência de velocidade que o CLP escreve (últimos 20 s): fixa = liga/desliga, variando = analógico (PID?). Vale para qualquer marca.
+- [x] **Conversão de unidades** por CLP (Kp, banda proporcional, Ti em s/ms/min/repetições por min, Ki, Kd) e a equação ISA usada.
+- [x] Rampa do inversor de **3 s** (0 a 100 %, antes 10 s) e leitura da rotação da bomba atualizada a cada quadro, sem pular valores.
+- [x] Programa do CLP (`3-PID.scl`) voltou a ser só o PID_Compact padrão, sem ganhos forçados.
+- [ ] Validar com os alunos; conferir no manual de cada CLP as unidades reais.

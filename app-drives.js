@@ -1,5 +1,5 @@
 /* Inversor da bancada (CF-500) já parametrizado: modo de partida da bomba (Direta K1 / CF-500) e o modelo do inversor.
-   Sem parametrização: parte pelo Y0 do CLP (DI1), referência pelo D1116 (4–20 mA = 0 a 60 Hz), rampas de 10 s (padrão de fábrica do CFW500: P0100 e P0101 = 10,0 s),
+   Sem parametrização: parte pelo Y0 do CLP (DI1), referência pelo D1116 (4–20 mA = 0 a 60 Hz), rampas de 3 s (0 a 100 % em ~3 s, para o aluno ver a bomba responder rápido; o padrão de fábrica do CFW500 seria 10 s),
    placa 220 V / 3 A / 1720 rpm / 60 Hz. Expõe window.DRV = { sel, names, list, setSel, onChange, active }. */
 (() => {
   "use strict";
@@ -60,7 +60,7 @@
 
 
   /* ================= CF-500 (já parametrizado) ================= */
-  const P = { V: 220, IN: 3, RPM: 1720, HZ: 60, ACC: 10, DEC: 10, FMIN: 3, FMAX: 60, OL: 4.7, IMAX: 6.4 };   // placa e rampas fixas
+  const P = { V: 220, IN: 3, RPM: 1720, HZ: 60, ACC: 3, DEC: 3, FMIN: 3, FMAX: 60, OL: 4.7, IMAX: 6.4 };   // placa e rampas fixas
   const FW = 400, FH = 1046, LCD = [57, 244, 338, 410];
   const st = { run: false, dir: 1, outF: 0, cmdF: 0, n: 0, I: 0, V: 0, bus: 325, fault: 0, ol: 0, di1: false, ai: null, coast: false, accel: false, decel: false, warn: false, offT: 0 };
   const subsD = [];

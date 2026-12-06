@@ -2107,10 +2107,16 @@
   function stepDrive(dt) {
     const DV = window.DRV, L = S.lvl; if (!DV || !L) return;
     const PL = PLCo(), clp = !!(PL && PL.run);
-    const cmd = !S.ui.emerg && (clp ? !!PL.io.Y[0] : !!L.pump);                                   // Y0 (ou botão local) fecha a entrada de partida
+    const AA = S.aaTest;   // ensaio do auto ajuste: a bancada assume o comando e a referência da bomba
+    const cmd = !S.ui.emerg && (AA ? true : clp ? !!PL.io.Y[0] : !!L.pump);                                   // Y0 (ou botão local) fecha a entrada de partida
     let ai = clp ? (PL.aoUsed() ? clamp((PL.io.D[1116] || 0) / RAO, 0, 1) : clamp(L.fvCmd / 100, 0, 1)) : null;   // AO CH0 do CLP (D1116) → entrada 4–20 mA
     const refDoAluno = !!(window.ISP && ISP.active && ISP.cfg.dRef != null) || !!(window.SALA && SALA.refRemota && SALA.refRemota());   // sala de aula: a referência vem do CLP do grupo (mesma regra do computador dele)   // o programa do aluno manda a referência (D1116): 0 = frequência mínima do CFW500 (3 Hz, ~5 %), sem forçar 100 %
     if (clp && ai != null && !refDoAluno && !((PL.io.D[1116] || 0) > 0)) ai = 1;   // parâmetros automáticos: se o programa não manda velocidade (D1116 = 0), o inversor vai a 100 % (60 Hz) para encher o tanque
+    if (AA) ai = clamp(AA.u / 100, 0, 1);
+    else if (clp && ai != null) {   // detector do tipo de controle: observa a referência de velocidade que o CLP escreve (qualquer marca)
+      const C = S.tipoCtl || (S.tipoCtl = { t: 0, b: [] }); C.t += dt;
+      if (C.t >= 0.25) { C.t = 0; C.b.push({ k: performance.now(), on: cmd, v: ai }); const lim = performance.now() - 20000; while (C.b.length && C.b[0].k < lim) C.b.shift(); }
+    }
     const sel = DV.sel;
     S.vfdT = (S.vfdT || 0) + dt; const pt = S.vfdT > 0.15; if (pt) S.vfdT = 0;
     for (const k in DV.list) {
@@ -2370,6 +2376,7 @@
       if (window.DRV && window.DRV.sel !== "direta" && (L.motorN || 0) > 0.03 && !L.trip) vyCmd = true;
     }
     if (pumpCmd && !vyCmd) { if (!L.deadMsg) { L.deadMsg = true; tip("Bomba ligada (Y0) com a <b>VY-01 fechada</b> (Y1 = 0): não há vazão. Ligue o Y1 junto com o Y0.", "bad"); } } else L.deadMsg = false;
+    if (S.aaTest) { pumpCmd = true; vyCmd = true; L.trip = false; }   // ensaio do auto ajuste
     if (S.thermalTrip || S.pumpBurnt) { pumpCmd = false; vyCmd = false; if (window.MD) MD.k1 = false; }
     if (S.ui.emerg) { pumpCmd = false; vyCmd = false; if (window.MD) MD.k1 = false; }
     S.outs = { pump: !!pumpCmd, vy: !!vyCmd, res: !!(S.proc && S.proc.heat) && !S.ui.emerg };   // saídas do CLP representadas na gaveta CLP
@@ -2382,7 +2389,7 @@
     if (S.pumpBurnt) { L.motorN = 0; L.pumpOn = false; }
     const blocked = !!(S.valves && S.valves.some(x => !x.open)); S.blocked = blocked;
     const nEff = clamp(L.motorN || 0, 0, 1.25) * (L.motorDir < 0 ? 0.25 : 1);   // vazão ∝ rotação (lei de afinidade); ao contrário, a centrífuga entrega pouco
-    L.Q = vyCmd && L.pumpOn && !blocked ? 30 * L.fv / 100 * nEff : 0;
+    L.Q = vyCmd && L.pumpOn && !blocked ? 16 * L.fv / 100 * nEff : 0;   // bomba: 16 L/min no máximo (80 % da vazão máxima do dreno, 20 L/min): com o dreno 100 % aberto ela nunca alcança 80 % de nível (fica em ~64 %); com o dreno em 80 % ou menos ela alcança, devagar
     // vazão real nunca é uma reta: ondulação lenta e pequena (~±1,5 %) em torno do valor, como turbulência e pulsação da bomba
     L.qn = (L.qn || 0) + ((Math.random() * 2 - 1) - (L.qn || 0)) * Math.min(1, dt * 3);
     L.qd = (L.qd || 0) + ((Math.random() * 2 - 1) - (L.qd || 0)) * Math.min(1, dt * 0.35);   // deriva lenta da vazão (~±5 %): bomba e tubulação nunca entregam exatamente o mesmo valor
@@ -2869,7 +2876,7 @@
     if (window.DRV) { let hq = 0; const hudSoon = () => { if (hq) return; hq = setTimeout(() => { hq = 0; try { if (S.hudOn) renderHud(); } catch (e) { } }, 40); };   // vários avisos seguidos viram uma única atualização do painel
       window.DRV.onChange(() => { hudSoon(); }); for (const k in window.DRV.list) window.DRV.list[k].onChange(hudSoon); }
     S.proc = { T: 25, Th: 25, burnT: 0, P: 0, sp: 60, lim: 180, plim: 2.2, run: false, stuck: false, trip: false, heat: false, ctrl: false };
-    S.lvl = { L: 0, Q: 0, fv: 100, fvCmd: 100, pump: false, pumpOn: false, vy: false, trip: false, drain: false, drainPct: 30, av: 50, spN: 50 };
+    S.lvl = { L: 0, Q: 0, fv: 100, fvCmd: 100, pump: false, pumpOn: false, vy: false, trip: false, drain: false, drainPct: 60, av: 50, spN: 50 };
     setWater(S.lvl.L);
 
     const ray = new T.Raycaster(), ndc = new T.Vector2();
@@ -3044,6 +3051,7 @@
       if (window.MD) MD.refresh(dt);
       stepAnims(dt);
       trendSample(dt);
+      { const eb = document.getElementById("pvB"); if (eb && S.hudOn && ready("ln")) { const tb = pumpPct() + " %"; if (eb.textContent !== tb) eb.textContent = tb; } }   // rotação da bomba a cada quadro: passa por todos os valores (o resto das leituras atualiza a cada 250 ms)
       acc += dt; if (acc > 0.25) { acc = 0; updateReadings(); }
       const pT1 = performance.now();
       renderer.render(scene, cam);
@@ -3102,7 +3110,7 @@
     for (const k of ["pitScreen", "pgNeedle", "tshLamp", "pshLamp", "lshLamp", "lslLamp", "fitScreen", "fvMark", "vyLamp", "litScreen", "lshPivot", "lslPivot"]) S[k] = null;
     for (const id in SLOTDEF) S.slots[id].ghost.visible = !SLOTDEF[id].req;
     S.burnt = false; Object.assign(S.proc, { T: 25, Th: 25, burnT: 0, P: 0, run: false, stuck: false, trip: false, heat: false, ctrl: false });
-    Object.assign(S.lvl, { L: 0, Q: 0, motorN: 0, motorDir: 1, fv: 100, fvCmd: 100, pump: false, pumpOn: false, vy: false, trip: false, drain: false, drainPct: 30 });
+    Object.assign(S.lvl, { L: 0, Q: 0, motorN: 0, motorDir: 1, fv: 100, fvCmd: 100, pump: false, pumpOn: false, vy: false, trip: false, drain: false, drainPct: 60 });
     if (window.PLC) window.PLC.reset();
     setWater(0); S.tzGlow = 0; S.tzLamp.emissive.setHex(0); S.tzLamp.emissiveIntensity = 0; if (S.tzLight) S.tzLight.intensity = 0; S.pumpLamp.emissive.setHex(0); S.k1Lamp.emissive.setHex(0); for (const m of Object.values(S.coilLamps || {})) { m.emissive.setHex(0); m.emissiveIntensity = 0; }
     S.panelScreen.draw(["HMI", "aguardando"], "#1F2A37"); drawPlc();
@@ -3143,6 +3151,9 @@
     _anim(dt) { stepAnims(dt); return A; },
     _clamp() { clampCam(); return S.cam.position.toArray().map(v => +v.toFixed(2)); },
     plant() { const L = S.lvl, P = S.proc; return { L: L.L, Q: L.Q, fv: L.fv, drain: L.drain, drainPct: L.drainPct, spN: L.spN, motorN: L.motorN, sp: P ? P.sp : 60, T: P ? P.T : 25, av: L.av, fvCmd: L.fvCmd, Pbar: P ? P.P : 0, tq: ready("tq"), ln: ready("ln"), wired: !!window.__ttWired }; },
+    ensaioBomba(u) { S.aaTest = u == null ? null : { u: clamp(+u || 0, 0, 100) }; if (u == null) S.tipoCtl = null; },
+    ensaioPronto() { const sel = window.DRV ? window.DRV.sel : "direta"; if (!ready("ln")) return { ok: false, motivo: "Monte a bancada de nível (tanque e linha) na aba Bancada 3D." }; if (sel === "direta") return { ok: false, motivo: "Selecione um inversor de frequência na bancada: com partida direta a bomba só liga e desliga, sem velocidade para ensaiar." }; if (S.pumpBurnt) return { ok: false, motivo: "A bomba está queimada: substitua-a antes do ensaio." }; return { ok: true }; },
+    tipoControle() { const C = S.tipoCtl; if (!C || C.b.length < 8) return { tipo: "sem" }; const on = C.b.filter(x => x.on); if (on.length < 8) return { tipo: "parada" }; let mn = 9, mx = -9, mud = 0, ant = null; on.forEach(x => { mn = Math.min(mn, x.v); mx = Math.max(mx, x.v); if (ant != null && Math.abs(x.v - ant) > 0.004) mud++; ant = x.v; }); return (mx - mn > 0.04 && mud >= 3) ? { tipo: "analogico", ref: Math.round(mn * 100) + "–" + Math.round(mx * 100) } : { tipo: "onoff", ref: Math.round(mx * 100) }; },
     setLvlSp(v) { S.lvl.spN = clamp(Math.round(+v || 0), 0, 100); const i = $("#b4sp"); if (i) { i.value = S.lvl.spN; i.oninput && i.oninput({ target: i }); } updateReadings(); },
     pumpPct: () => pumpPct(),
     _fuse(on) { const F = S.fuse; if (!F) return false; F.on = !!on; F.merged.forEach(m => m.visible = on); F.origs.forEach(o => o.visible = !on); if (on) S.fuseQuality(); return true; },
