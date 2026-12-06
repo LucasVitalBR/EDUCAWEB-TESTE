@@ -75,6 +75,11 @@
     series.forEach(s => { g.beginPath(); g.strokeStyle = s.cor; g.lineWidth = (s.larg || 2) * k; g.setLineDash(s.trac ? [6 * k, 5 * k] : []);
       s.x.forEach((v, i) => { const px = X(v), py = Y(s.y[i]); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); });
     g.setLineDash([]);
+    const leg = series.filter(q => q.nome); if (leg.length) {   // legenda: traço com a cor da série + nome
+      g.font = (11.5 * k) + "px system-ui,sans-serif"; const larg = leg.map(q => 30 * k + g.measureText(q.nome).width + 14 * k), tot = larg.reduce((a, b) => a + b, 0);
+      let lx = W - mr - tot - 4 * k; const ly = mt + 4 * k; g.fillStyle = "rgba(11,22,36,.82)"; g.fillRect(lx - 6 * k, ly - 2 * k, tot + 8 * k, 20 * k);
+      leg.forEach((q, i) => { g.beginPath(); g.strokeStyle = q.cor; g.lineWidth = 2.5 * k; g.setLineDash(q.trac ? [5 * k, 4 * k] : []); g.moveTo(lx, ly + 8 * k); g.lineTo(lx + 20 * k, ly + 8 * k); g.stroke(); g.setLineDash([]); g.fillStyle = "rgba(255,255,255,.9)"; g.fillText(q.nome, lx + 25 * k, ly + 12 * k); lx += larg[i]; });
+    }
   }
 
   // ---------- ensaio ao vivo na planta da bancada (a bancada assume a bomba por alguns segundos, como o pré-ajuste do TIA) ----------
@@ -117,6 +122,7 @@
       <canvas id="aaTeste" style="width:100%;height:220px;display:none;background:rgba(0,0,0,.25);border-radius:8px"></canvas>
       <div id="aaSaida" class="small" style="display:none">
         <div id="aaModelo" style="margin:6px 0"></div>
+        <div class="small" style="margin:10px 0;padding:8px 10px;border-radius:8px;background:rgba(238,122,16,.15);border-left:4px solid #EE7A10"><b>Próximo passo:</b> o auto ajuste só calcula. <b>Nada mudou no seu CLP.</b> Digite Kp, Ti e Td da linha escolhida no PID do seu CLP (no TIA: PID_Nivel → Configuração → Parâmetros do PID → entrada manual), carregue o programa e depois mude o setpoint para ver a diferença na curva.</div>
         <div class="small" style="margin:10px 0 4px"><b>Valores sugeridos</b> (clique em uma linha para ver a curva prevista com aquele ajuste):</div>
         <table class="t3" id="aaTab" style="width:100%"><thead><tr><th>Método</th><th>Kp</th><th>Ti (s)</th><th>Td (s)</th><th>Overshoot previsto</th><th>Tempo de subida</th></tr></thead><tbody></tbody></table>
         <div id="aaObs" style="margin:6px 0"></div>
@@ -164,15 +170,15 @@
           if ((dt >= 45) || (dt >= 18 && y > Math.min(nivel + 18, 76)) || y > 78) { E.t.push(t); E.y.push(y); E.u.push(u); return concluir(E); }
         }
         E.uAt = u; B().ensaioBomba(u); E.t.push(t); E.y.push(y); E.u.push(u);
-        desenhar($("aaTeste"), [{ x: E.t, y: E.y, cor: "#4FA8F0" }, { x: E.t, y: E.u, cor: "#E0A458" }, { x: [0, Math.max(30, t)], y: [nivel, nivel], cor: "rgba(255,255,255,.5)", trac: true, larg: 1 }], { ymin: 0, ymax: 100 });
+        desenhar($("aaTeste"), [{ x: E.t, y: E.y, cor: "#4FA8F0", nome: "Nível (%)" }, { x: E.t, y: E.u, cor: "#E0A458", nome: "Bomba (%)" }, { x: [0, Math.max(30, t)], y: [nivel, nivel], cor: "rgba(255,255,255,.5)", trac: true, larg: 1, nome: "Nível de operação" }], { ymin: 0, ymax: 100 });
       }, 100);
     };
 
     function concluir(E) {
       fim(""); const id = identificar(E.t, E.y, E.tStep, E.r0 || 0, E.degReal);
       if (!id) return void ($("aaFase").innerHTML = `<span style="color:#FF8A7A">O nível quase não reagiu ao degrau. Aumente o degrau ou confira o inversor e a bomba.</span>`);
-      $("aaFase").innerHTML = `Ensaio concluído. A bomba voltou ao comando do CLP. <span style="opacity:.7">Azul: nível · laranja: bomba (%).</span>`;
-      desenhar($("aaTeste"), [{ x: E.t, y: E.y, cor: "#4FA8F0" }, { x: E.t, y: E.u, cor: "#E0A458" }], { ymin: 0, ymax: 100 });
+      $("aaFase").innerHTML = `Ensaio concluído. A bomba voltou ao comando do CLP. `;
+      desenhar($("aaTeste"), [{ x: E.t, y: E.y, cor: "#4FA8F0", nome: "Nível (%)" }, { x: E.t, y: E.u, cor: "#E0A458", nome: "Bomba (%)" }], { ymin: 0, ymax: 100 });
       const ms = metodos(id.taxa, id.atraso); $("aaSaida").style.display = "block";
       $("aaModelo").innerHTML = `Resultado do ensaio (nível ${E.nivel} %, dreno ${E.dreno} %): o nível subiu <b>${fmt(id.rMax, 2)} %/s</b> para um degrau de ${fmt(E.degReal, 0)} % na bomba, com <b>atraso aparente de ${fmt(id.atraso, 1)} s</b> (transporte na tubulação + inércia da vazão e rampa do inversor). Taxa R = ${fmt(id.taxa, 3)} %/s por %.`;
       const tb = $("aaTab").querySelector("tbody"); tb.innerHTML = "";
@@ -187,7 +193,7 @@
       sel = m;
       $("aaObs").innerHTML = `<b>${m.nome}</b>: Kp = ${fmt(m.kp, 2)} · Ti = ${fmt(m.ti, 1)} s · Td = ${m.td ? fmt(m.td, 1) : "0"} s. ${m.obs}`;
       const s = m.sim;
-      desenhar($("aaPrev"), [{ x: s.t, y: s.y, cor: "#4FA8F0" }, { x: [0, s.t[s.t.length - 1]], y: [s.sp, s.sp], cor: "#FFFFFF", trac: true, larg: 1.5 }], { ymin: nivel - 2, ymax: Math.max(nivel + 14, Math.max.apply(null, s.y) + 1) });
+      desenhar($("aaPrev"), [{ x: s.t, y: s.y, cor: "#4FA8F0", nome: "Nível previsto (%)" }, { x: [0, s.t[s.t.length - 1]], y: [s.sp, s.sp], cor: "#FFFFFF", trac: true, larg: 1.5, nome: "Setpoint" }], { ymin: nivel - 2, ymax: Math.max(nivel + 14, Math.max.apply(null, s.y) + 1) });
       conversao(m);
     }
 
