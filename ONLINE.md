@@ -170,3 +170,4 @@ Princípio: a imperfeição vem da **bancada (planta)**, igual para qualquer CLP
 - [x] Rampa do inversor de **3 s** (0 a 100 %, antes 10 s) e leitura da rotação da bomba atualizada a cada quadro, sem pular valores.
 - [x] Programa do CLP (`3-PID.scl`) voltou a ser só o PID_Compact padrão, sem ganhos forçados.
 - [ ] Validar com os alunos; conferir no manual de cada CLP as unidades reais.
+- [x] (BUILD 194) **Perfil por CLP**: ao escolher Delta ou Siemens na aba CLP, os endereços analógicos já vêm preenchidos (Delta: D1110 nível, D1111 temperatura, D201 SP nível, D200 SP temperatura, D1116 referência; Siemens: HR1 nível, HR2 temperatura, HR3 SP nível, HR4 SP temperatura, HR5 referência). Escalas fixas: nível e SP 0..2000, temperatura 10 = 1 °C, referência da bomba 0..4000 = 0..100 %. O painel mostra "referência da bomba = 1800 → 45 %". O mapa de E/S digital continua a cargo do aluno.
