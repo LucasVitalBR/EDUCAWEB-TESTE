@@ -132,6 +132,8 @@
     const R = rede(), esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
     const sel = (g, k, v) => '<select data-g="' + g + '" data-k="' + k + '" style="color:#000;background:#fff;width:' + (R ? 92 : 78) + 'px"><option value=""' + (v == null ? " selected" : "") + '>—</option>' + Array.from({ length: 16 }, (_, i) => '<option value="' + i + '"' + (v === i ? " selected" : "") + '>' + (g === "x" ? nomeX(i) : nomeY(i)) + '</option>').join("") + '</select>';
     const dIn = (id, v, phSim, phRede) => `${R ? "HR[" : "D"}<input type="number" id="${id}" value="${v == null ? '' : v}" placeholder="${R ? phRede : phSim}" min="${R ? 1 : 0}" style="${ST};width:62px">${R ? "]" : ""}`;
+    const ESC = { ispDs: "10 = 1 °C", ispDl: "0 a 2000 = 0 a 100 %", ispDn: "0 a 2000 = 0 a 100 %", ispDt: "10 = 1 °C", ispDr: "0 a 4000 = 0 a 100 %" };   // escala aparece à direita só depois que o aluno escolhe o endereço
+    const nota = (id, v) => `<span class="small" id="${id}N" style="opacity:.7;margin-left:8px">${v == null ? "" : ESC[id]}</span>`;
     const dupX = {}, dupY = {};
     for (const k in c.x) { const n = c.x[k].n; if (n != null) (dupX[n] = dupX[n] || []).push(k); }
     for (const k in c.y) { const n = c.y[k]; if (n != null) (dupY[n] = dupY[n] || []).push(k); }
@@ -153,11 +155,11 @@
       ${R ? `<div class="ispbox"><div class="small"><b>Como preparar o programa no TIA Portal</b></div><div class="small" style="margin-top:4px;opacity:.8">Bloco servidor Modbus TCP (porta 502) com os registradores num DB <b>"Bancada"</b> com <b>HR</b> = Array[0..9] of Word. <b>Rede 1 do programa principal: MOVE "Bancada".HR[0] → %IW0</b>; depois disso o programa usa as entradas %I0.0…%I1.7 normalmente. As saídas %Q0.0…%Q1.7 são lidas pela bancada; nível, temperatura e setpoints ficam em "Bancada".HR[1]…HR[9]. O computador e o CLP precisam estar na mesma rede.</div></div>` : ""}
       <div class="ispbox"><div class="small"><b>Mapa de E/S</b>: escolha o endereço de cada sinal (— = a página não usa). ${R ? "Entradas: %I0.0–%I1.7; saídas: %Q0.0–%Q1.7; valores: HR[1]–HR[9] do DB Bancada." : "Endereços em octal, como no CLP: X0–X7, X10–X17."} Em cada entrada escolha o contato ligado ao CLP: <b>NA</b> (1 quando acionado) ou <b>NF</b> (1 em repouso). Boias: acionada = boia levantada. Pode mudar com o CLP conectado.</div>
       <table class="t3">${Object.keys(DEF.x).map(rowX).join("")}${Object.keys(DEF.y).map(rowY).join("")}
-      <tr><td>Setpoint de temperatura (do painel, 10 = 1 °C)</td><td>${dIn("ispDs", c.dSp, 200, 4)}</td></tr>
-      <tr><td>Nível (LT-101, 0–10 kPa = 0..2000)</td><td>${dIn("ispDl", c.dLevel, 1110, 1)}</td></tr>
-      <tr><td>Setpoint de nível (do painel, mesma escala do nível: 0..2000)</td><td>${dIn("ispDn", c.dSpN, 201, 3)}</td></tr>
-      <tr><td>Temperatura (PT100, 10 = 1 °C)</td><td>${dIn("ispDt", c.dTemp, 1111, 2)}</td></tr>
-      <tr><td>Referência de velocidade da bomba (0..4000 = 0..100 %)</td><td>${dIn("ispDr", c.dRef, 1116, 5)}</td></tr></table>
+      <tr><td>Setpoint de temperatura</td><td>${dIn("ispDs", c.dSp, 200, 4)}${nota("ispDs", c.dSp)}</td></tr>
+      <tr><td>Nível atual</td><td>${dIn("ispDl", c.dLevel, 1110, 1)}${nota("ispDl", c.dLevel)}</td></tr>
+      <tr><td>Setpoint de nível</td><td>${dIn("ispDn", c.dSpN, 201, 3)}${nota("ispDn", c.dSpN)}</td></tr>
+      <tr><td>Temperatura atual</td><td>${dIn("ispDt", c.dTemp, 1111, 2)}${nota("ispDt", c.dTemp)}</td></tr>
+      <tr><td>Referência de velocidade da bomba</td><td>${dIn("ispDr", c.dRef, 1116, 5)}${nota("ispDr", c.dRef)}</td></tr></table>
       <button class="b3" id="ispClr">Limpar tudo</button></div>
       ${on ? ioPanel() : ""}`;
     box.querySelectorAll("button[data-x]").forEach(b => b.onclick = () => { const n = +b.dataset.x, current = Object.prototype.hasOwnProperty.call(ISP.manualX, n) ? ISP.manualX[n] : !!(ISP.sentX && ISP.sentX[n]); ISP.manualX[n] = !current; ISP.render(); });
@@ -175,7 +177,7 @@
     // endereços D/R editáveis também com o CLP conectado: a troca de dados os lê a cada ciclo; na rede o R0 é das entradas (mínimo R1)
     const dVal = e => e.target.value === "" ? null : Math.min(65535, Math.max(R ? 1 : 0, Math.floor(+e.target.value) || 0));
     for (const [id, k] of [["ispDs", "dSp"], ["ispDl", "dLevel"], ["ispDn", "dSpN"], ["ispDt", "dTemp"], ["ispDr", "dRef"]])
-      for (const ev of ["input", "change"]) box.querySelector("#" + id)["on" + ev] = e => { c[k] = dVal(e); save(); };   // vale ao digitar, sem depender de sair do campo
+      for (const ev of ["input", "change"]) box.querySelector("#" + id)["on" + ev] = e => { c[k] = dVal(e); save(); const nt = box.querySelector("#" + id + "N"); if (nt) nt.textContent = c[k] == null ? "" : ESC[id]; };   // vale ao digitar, sem depender de sair do campo
   };
   // atualiza só a linha de status/Y lidos a cada ~0,5 s sem refazer os campos
   setInterval(() => { if (ISP.active && ISP._box && ISP._box.isConnected && !ISP._box.contains(document.activeElement)) ISP.render(); }, 600);
