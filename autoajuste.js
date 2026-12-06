@@ -132,6 +132,24 @@
         <div style="margin:6px 0"><button class="b3 pri" id="aaAplicar" type="button">Aplicar no CLP</button> <span class="small" id="aaAplMsg" style="margin-left:8px"></span></div>
         <canvas id="aaPrev" style="width:100%;height:220px;display:block;background:rgba(0,0,0,.25);border-radius:8px"></canvas>
         <div id="aaConv" style="margin-top:10px"></div>
+        <div id="aaFino" style="margin-top:14px;padding:12px;border-radius:10px;background:rgba(255,255,255,.05)">
+          <b>Ajuste fino (com o seu CLP no comando)</b>
+          <p class="small" style="margin:6px 0">Depois de aplicar os ganhos, a bancada mede a <b>resposta real do seu PID</b>: muda o setpoint em 10 pontos, observa o overshoot e a variação em torno do valor e sugere ganhos corrigidos. Você pode repetir a medição <b>até 3 vezes</b>: a cada rodada a resposta fica mais firme e com menos variação, e depois da 3ª o resultado não melhora mais. Sem nenhuma rodada, o PID fica no cenário menos eficiente. O CLP precisa estar em RUN, com o processo ligado (LIGA) e o PID controlando.</p>
+          <div class="row3" style="gap:10px;flex-wrap:wrap;margin:6px 0">
+            <label class="small">Kp em uso <input id="afKp" type="number" step="0.1" min="0" style="width:72px;color:#000;background:#fff;padding:3px 4px"></label>
+            <label class="small">Ti em uso (s) <input id="afTi" type="number" step="0.5" min="0" style="width:72px;color:#000;background:#fff;padding:3px 4px"></label>
+            <label class="small">Td em uso (s) <input id="afTd" type="number" step="0.1" min="0" value="0" style="width:72px;color:#000;background:#fff;padding:3px 4px"></label>
+            <button class="b3" id="afMedir" type="button">Medir resposta do CLP</button>
+            <button class="b3" id="afCancelar" type="button" style="display:none">Cancelar</button>
+            <button class="b3" id="afZerar" type="button" style="display:none">Zerar rodadas</button>
+            <span class="small" id="afCont" style="opacity:.8">Rodadas: 0 de 3</span>
+          </div>
+          <div id="afFase" class="small" style="min-height:18px;margin:4px 0"></div>
+          <canvas id="afGraf" style="width:100%;height:200px;display:none;background:rgba(0,0,0,.25);border-radius:8px"></canvas>
+          <div id="afRes" class="small" style="margin:8px 0"></div>
+          <table class="t3" id="afHist" style="width:100%;display:none"><thead><tr><th>Rodada</th><th>Kp</th><th>Ti (s)</th><th>Overshoot</th><th>Variação final</th><th>Subida</th><th>Avaliação</th></tr></thead><tbody></tbody></table>
+          <div style="margin:6px 0"><button class="b3 pri" id="afAplicar" type="button" style="display:none">Aplicar ganhos corrigidos no CLP</button> <span class="small" id="afMsg" style="margin-left:8px"></span></div>
+        </div>
         <p class="small" style="opacity:.8;margin-top:8px">Kp = ganho (% de saída por % de erro), Ti = tempo integral, Td = tempo derivativo. A previsão usa um PID ideal na planta sem ruído; no CLP real aparecem também o ruído e as variações da vazão, então espere uma curva um pouco pior. Os métodos são só um ponto de partida: o ajuste fino é seu.</p>
       </div>`;
     page.appendChild(card);
@@ -203,6 +221,50 @@
       desenhar($("aaPrev"), [{ x: s.t, y: s.y, cor: "#4FA8F0", nome: "Nível previsto (%)" }, { x: [0, s.t[s.t.length - 1]], y: [s.sp, s.sp], cor: "#FFFFFF", trac: true, larg: 1.5, nome: "Setpoint" }], { ymin: nivel - 2, ymax: Math.max(nivel + 14, Math.max.apply(null, s.y) + 1) });
       conversao(m);
     }
+
+    // ---------- ajuste fino: mede a resposta real do PID do CLP a um degrau de setpoint e corrige os ganhos ----------
+    let fino = null, rodada = 0, sug = null;
+    const preencherEmUso = (kp, ti, td) => { $("afKp").value = (+kp).toFixed(2); $("afTi").value = (+ti).toFixed(1); $("afTd").value = (+td).toFixed(1); };
+    const oAplicar = ISP_ => ISP_;
+    $("aaAplicar").addEventListener("click", () => { if (sel) preencherEmUso(sel.kp, sel.ti, sel.td || 0); });
+    function analisarFechada(t, y, L0, alvo) {
+      const dir = alvo >= L0 ? 1 : -1, passo = Math.abs(alvo - L0), z = y.map(v => dir * (v - L0));
+      const pico = Math.max.apply(null, z), over = Math.max(0, pico - passo);
+      const fim = t[t.length - 1], jan = y.filter((v, i) => t[i] >= fim - 20), dev = Math.max.apply(null, jan.map(v => Math.abs(v - alvo)));
+      let tr = null; for (let i = 0; i < z.length; i++) if (z[i] >= 0.9 * passo) { tr = t[i]; break; }
+      return { over, dev, tr, passo };
+    }
+    function avaliar(m, kp, ti) {
+      if (m.over > 4 || m.dev > 2.5) return { txt: "Muito agressivo: passa do setpoint e varia", kp: kp * 0.65, ti: ti * 1.4, ok: false };
+      if (m.over > 2 || m.dev > 1.5) return { txt: "Ainda varia um pouco", kp: kp * 0.85, ti: ti * 1.15, ok: false };
+      if (m.over < 1 && (m.tr == null || m.tr > 50)) return { txt: "Muito lento", kp: kp * 1.35, ti: ti * 0.8, ok: false };
+      return { txt: "Boa resposta", kp: kp, ti: ti, ok: true };
+    }
+    function fimFino(msg) { if (fino) clearInterval(fino.timer); fino = null; $("afMedir").style.display = ""; $("afCancelar").style.display = "none"; if (msg) $("afFase").innerHTML = msg; }
+    $("afCancelar").onclick = () => fimFino("Medição cancelada.");
+    $("afZerar").onclick = () => { if (fino) return; rodada = 0; sug = null; $("afHist").querySelector("tbody").innerHTML = ""; $("afHist").style.display = "none"; $("afRes").textContent = ""; $("afAplicar").style.display = "none"; $("afZerar").style.display = "none"; $("afCont").textContent = "Rodadas: 0 de 3"; $("afFase").textContent = ""; };
+    $("afMedir").onclick = () => {
+      if (fino || exec || !B()) return;
+      if (rodada >= 3) { $("afFase").innerHTML = `<span style="color:#FF8A7A">Você chegou ao máximo de 3 rodadas: novas medições não melhoram mais. Aplique a última sugestão ou use <b>Zerar rodadas</b> para recomeçar.</span>`; return; }
+      const kp = +$("afKp").value, ti = +$("afTi").value, td = +$("afTd").value || 0;
+      if (!(kp > 0) || !(ti > 0)) { $("afFase").innerHTML = `<span style="color:#FF8A7A">Informe o Kp e o Ti que estão em uso no seu PID (ou aplique os ganhos acima).</span>`; return; }
+      const I = window.ISP, tc = B().tipoControle(), pl = B().plant();
+      if (!I || !I.active || !I.ok) { $("afFase").innerHTML = `<span style="color:#FF8A7A">Conecte ao CLP (aba CLP) e deixe o programa em RUN.</span>`; return; }
+      if (tc.tipo !== "analogico") { $("afFase").innerHTML = `<span style="color:#FF8A7A">O PID não está controlando a bomba. Aperte LIGA e espere a referência de velocidade variar.</span>`; return; }
+      const L0 = pl.L, alvo = Math.round(L0 <= 55 ? L0 + 10 : L0 - 10), t0 = performance.now(), T = [], Y = [];
+      B().setLvlSp(alvo); $("afGraf").style.display = "block"; $("afMedir").style.display = "none"; $("afCancelar").style.display = "";
+      fino = { timer: setInterval(() => {
+        const t = (performance.now() - t0) / 1000, y = B().plant().L; T.push(t); Y.push(y);
+        $("afFase").textContent = `Medindo a resposta ao degrau de ${fmt(L0, 0)} % para ${alvo} %… ${fmt(Math.max(0, 75 - t), 0)} s · nível ${fmt(y, 1)} %`;
+        desenhar($("afGraf"), [{ x: T, y: Y, cor: "#4FA8F0", nome: "Nível (%)" }, { x: [0, Math.max(30, t)], y: [alvo, alvo], cor: "#FFFFFF", trac: true, larg: 1.5, nome: "Setpoint" }], { ymin: Math.min(L0, alvo) - 4, ymax: Math.max(L0, alvo) + 6 });
+        if (t >= 75) { const m = analisarFechada(T, Y, L0, alvo), av = avaliar(m, kp, ti); rodada++; fimFino("Medição concluída.");
+          const tb = $("afHist").querySelector("tbody"); $("afHist").style.display = "";
+          const tr = document.createElement("tr"); tr.innerHTML = `<td>${rodada}</td><td>${fmt(kp, 2)}</td><td>${fmt(ti, 1)}</td><td>${fmt(m.over, 1)} pontos</td><td>±${fmt(m.dev, 1)} pontos</td><td>${m.tr == null ? "—" : fmt(m.tr, 0) + " s"}</td><td><b>${av.txt}</b></td>`; tb.appendChild(tr); $("afCont").textContent = `Rodadas: ${rodada} de 3`; $("afZerar").style.display = "";
+          sug = av.ok ? null : { kp: av.kp, ti: av.ti, td: td };
+          $("afRes").innerHTML = av.ok ? `<b>Boa resposta.</b> Overshoot de ${fmt(m.over, 1)} pontos e variação final de ±${fmt(m.dev, 1)} pontos: não precisa mudar. Para ajuste fino extra, mexa um pouco no Ti.` : `<b>${av.txt}.</b> Sugestão para a próxima rodada: <b>Kp ${fmt(av.kp, 2)}</b> · <b>Ti ${fmt(av.ti, 1)} s</b> · Td ${fmt(td, 1)} s.`;
+          $("afAplicar").style.display = sug ? "" : "none"; $("afMsg").textContent = ""; if (rodada >= 3) $("afRes").innerHTML += " <b>Limite de 3 rodadas atingido:</b> aplique a sugestão e use esse ajuste (novas medições não melhoram mais)."; } }, 500) };
+    };
+    $("afAplicar").onclick = () => { if (!sug) return; const r = window.ISP && ISP.aplicarGanhos ? ISP.aplicarGanhos(sug.kp, sug.ti, sug.td) : { ok: false, msg: "Conexão com o CLP indisponível." }; $("afMsg").innerHTML = `<span style="color:${r.ok ? "#2EE07A" : "#FF8A7A"}">${r.msg}</span>`; if (r.ok) preencherEmUso(sug.kp, sug.ti, sug.td); };
 
     // o mesmo ajuste nas unidades que cada CLP costuma pedir (confira sempre no manual da instrução PID do seu CLP)
     function conversao(m) {

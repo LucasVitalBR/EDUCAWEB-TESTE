@@ -185,3 +185,8 @@ Princípio: a imperfeição vem da **bancada (planta)**, igual para qualquer CLP
 - [x] Botão **Aplicar no CLP** no cartão do auto ajuste: o site grava Kp × 100, Ti × 10 e Td × 10 (décimos de segundo) em três registradores mapeados (campos novos no Mapa de E/S; no Siemens são preenchidos sozinhos com HR[6], HR[7] e HR[8]). O programa de exemplo (`tia/guia/PID.scl`) lê esses registradores e atualiza `Retain.CtrlParams`. No Delta o botão grava nos registradores D mapeados, mas o programa do aluno precisa ler e converter para a instrução PID (não testado).
 - [x] Ensaio agora usa um **pulso** (sobe 30 s e volta 25 s) e ajusta o modelo "integrador com atraso" com a deriva medida antes e depois; as rodadas ficaram próximas (atraso 3,0 e 3,8 s; SIMC Kp 6,7 e 5,7). Antes, o atraso variava de 0,5 a 5,3 s entre rodadas.
 - Teste no PLCSIM: ganhos aplicados (Kp 5,65 / Ti 30 s), setpoint 50 → 70: bomba em 100 % até perto do valor, chegada em ~70 s, sem overshoot.
+
+### Ajuste fino em até 3 rodadas (BUILD 207)
+
+- [x] Cartão **Ajuste fino**: com o CLP em RUN e o PID controlando, a bancada muda o setpoint em 10 pontos, mede overshoot, variação final e tempo de subida da resposta **real do PID** e sugere Kp e Ti corrigidos (**Aplicar ganhos corrigidos no CLP**). Limite de **3 rodadas** (depois a medição não melhora mais; botão Zerar rodadas). Sem nenhuma rodada o PID fica no cenário menos eficiente (ganhos de fábrica).
+- [x] Teste no PLCSIM partindo de Kp 13,5 / Ti 7,5 (agressivo): variação final **±8,3 → ±4,7 → ±1,2 pontos** em 3 rodadas (Kp 13,5 → 8,8 → 5,7; Ti 7,5 → 10,5 → 14,7 s).
