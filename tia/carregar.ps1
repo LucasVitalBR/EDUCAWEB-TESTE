@@ -1,9 +1,10 @@
 # Carrega no CLP virtual (PLCSIM Advanced) o projeto EducaWEB_Bancada* que já está aberto no TIA Portal.
 # Só usa o "Siemens PLCSIM Virtual Ethernet Adapter"; não toca em CLP real nem na rede do PC.
+param([string]$Projeto = "")   # parte do nome do projeto, quando há mais de um aberto
 $ErrorActionPreference = "Stop"
 [void][Reflection.Assembly]::LoadFrom("C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20\Siemens.Engineering.dll")
 function Servico($obj, [Type]$tipo) { [Siemens.Engineering.IEngineeringServiceProvider].GetMethod("GetService").MakeGenericMethod($tipo).Invoke($obj, $null) }
-$proc = [Siemens.Engineering.TiaPortal]::GetProcesses() | Where-Object { $_.ProjectPath } | Select-Object -First 1
+$proc = [Siemens.Engineering.TiaPortal]::GetProcesses() | Where-Object { $_.ProjectPath -and ($Projeto -eq "" -or $_.ProjectPath.Name -like ("*" + $Projeto + "*")) } | Select-Object -First 1
 if (-not $proc) { throw "nenhum TIA com projeto aberto" }
 $tia = $proc.Attach()
 $proj = $tia.Projects | Select-Object -First 1
