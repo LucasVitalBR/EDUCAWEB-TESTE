@@ -32,7 +32,7 @@ Por que `HR[0]` e não `%I` direto: pelo Modbus o CLP não deixa gravar nas entr
    - `Comunicacao` (chama `MB_SERVER` com `MB_HOLD_REG := "Bancada".HR` e faz `%IW0 := "Bancada".HR[0]`);
    - `Controle` (partida com selo, bomba, válvula, alarme e controle de temperatura por histerese);
    - OB `Main` chamando os dois.
-4. **PID do nível**: insira o objeto tecnológico `PID_Compact` com o nome `PID_Nivel` e importe `tia/fontes/3-PID.scl` (OB cíclico de 100 ms). Ele lê o nível (`HR[1]`) e o setpoint (`HR[3]`) e escreve a referência da bomba em `HR[5]`.
+4. **PID do nível**: crie um bloco **Cyclic interrupt** (OB30, 100 ms) com o nome `PID_Ciclico`, insira o objeto tecnológico `PID_Compact` com o nome `PID_Nivel` e cole o código de `tia/fontes/3-PID.scl`. O PID **precisa** rodar numa interrupção cíclica (não no OB1). O código usa `Config.InputPerOn := FALSE` para ler o parâmetro `Input` (e não a entrada analógica), lê o nível (`HR[1]`) e o setpoint (`HR[3]`), escreve a referência da bomba em `HR[5]` e deixa o diagnóstico em `HR[6]` (estado; 3 = automático), `HR[7]` (erros) e `HR[8]` (saída em %). O parâmetro `Mode` do PID não aceita constante: use uma variável temporária.
 5. Propriedades do CLP → **Proteção e segurança** → "Permitir acesso com PUT/GET" **não** é necessário; o `MB_SERVER` usa a porta 502.
 6. Compile (sem erros) e **carregue** no CLP.
 
@@ -44,11 +44,16 @@ Por que `HR[0]` e não `%I` direto: pelo Modbus o CLP não deixa gravar nas entr
 
 ## 5. Ligar a bancada
 
+O mapa de E/S da página começa em branco, de propósito: o aluno monta. Para este programa use: emergência %I0.0, LIGA %I0.1, DESLIGA %I0.2, chave AUTO %I0.3, boia baixa %I0.4, boia alta %I0.5, termostato %I0.6, falha do inversor %I0.7, seletora da resistência %I1.0; saídas bomba %Q0.0, VY-01 %Q0.1, resistência %Q0.2, sinaleiro %Q0.3, alarme %Q0.4; registradores: nível HR1, temperatura HR2, setpoint do nível HR3, setpoint da temperatura HR4, referência de velocidade HR5.
+
 1. Abra **Comunicação com o CLP** no PC (deixe a janela aberta).
 2. Na bancada → aba **CLP** → escolha **Siemens (TIA Portal)**, informe o **IP do CLP** (porta 502) e clique em **Conectar**.
 3. A luz fica verde. Aperte LIGA na bancada: %I0.1 muda, o CLP aciona a bomba (%Q0.0) e o nível passa a ser controlado pelo PID.
 
 ## 6. Problemas comuns
+
+- **O servidor Modbus aceita uma conexão por vez**: feche outros clientes Modbus antes de conectar; se a primeira tentativa falhar, clique em Conectar de novo.
+- **A bomba vai a 100% e não segue o setpoint**: o PID está lendo a entrada analógica em vez de `Input` (falta `Config.InputPerOn := FALSE`) ou está no OB1 em vez de interrupção cíclica.
 
 - **Não conecta**: CLP em STOP; IP errado; firewall bloqueando a porta 502; `MB_SERVER` sem execução (confira `Comunicacao_DB` ativo no OB Main).
 - **Entradas não mudam**: DB com "Acesso otimizado" ligado, ou falta `%IW0 := "Bancada".HR[0]`.
