@@ -32,9 +32,21 @@ Por que `HR[0]` e não `%I` direto: pelo Modbus o CLP não deixa gravar nas entr
    - `Comunicacao` (chama `MB_SERVER` com `MB_HOLD_REG := "Bancada".HR` e faz `%IW0 := "Bancada".HR[0]`);
    - `Controle` (partida com selo, bomba, válvula, alarme e controle de temperatura por histerese);
    - OB `Main` chamando os dois.
-4. **PID do nível**: crie um bloco **Cyclic interrupt** (OB30, 100 ms) com o nome `PID_Ciclico`, insira o objeto tecnológico `PID_Compact` com o nome `PID_Nivel` e cole o código de `tia/fontes/3-PID.scl`. O PID **precisa** rodar numa interrupção cíclica (não no OB1). O código usa `Config.InputPerOn := FALSE` para ler o parâmetro `Input` (e não a entrada analógica), lê o nível (`HR[1]`) e o setpoint (`HR[3]`), escreve a referência da bomba em `HR[5]` e deixa o diagnóstico em `HR[6]` (estado; 3 = automático), `HR[7]` (erros) e `HR[8]` (saída em %). O parâmetro `Mode` do PID não aceita constante: use uma variável temporária.
+4. **PID do nível**: crie um bloco **Cyclic interrupt** (OB30, 100 ms) com o nome `PID_Ciclico`, insira o objeto tecnológico `PID_Compact` com o nome `PID_Nivel` e cole o código de `tia/fontes/3-PID.scl`. O PID **precisa** rodar numa interrupção cíclica (não no OB1). O código usa `Config.InputPerOn := FALSE` para ler o parâmetro `Input` (e não a entrada analógica), lê o nível (`HR[1]`) e o setpoint (`HR[3]`), escreve a referência da bomba em `HR[5]` e deixa o diagnóstico em `HR[6]` (estado; 3 = automático), `HR[7]` (erros) e `HR[8]` (saída em %). O parâmetro `Mode` do PID não aceita constante: use uma variável temporária. O código **não define ganhos**: o PID começa com os valores de fábrica do PID_Compact (Gain 1, Ti 20 s), que dão uma resposta lenta. Os ganhos você ajusta no próximo passo.
 5. Propriedades do CLP → **Proteção e segurança** → "Permitir acesso com PUT/GET" **não** é necessário; o `MB_SERVER` usa a porta 502.
 6. Compile (sem erros) e **carregue** no CLP.
+
+## 3b. Ajustar os ganhos do PID (Kp, Ti, Td)
+
+A bancada calcula uma sugestão, como o pré-ajuste do TIA, e você digita no PID_Compact:
+
+1. Ligue a bancada ao CLP (seção 5) e abra, na aba **CLP**, o cartão **Auto ajuste do PID**. O topo do cartão diz o tipo de controle detectado (liga/desliga ou analógico).
+2. Escolha o nível de operação (ex.: 50 %), a abertura do dreno e o degrau; clique em **Executar auto ajuste**. A bancada assume a bomba por cerca de 2 minutos (o CLP fica sem comando), leva o nível ao ponto, aplica o degrau na velocidade e mede o atraso e a rapidez de subida. É preciso ter um **inversor selecionado**.
+3. Clique no método desejado na tabela (Ziegler-Nichols PID, ZN PI ou Moderado) e veja a curva prevista.
+4. No TIA: objeto tecnológico `PID_Nivel` → **Configuração → Parâmetros do PID** (ou o bloco de dados do objeto, em `Retain.CtrlParams`): digite **Ganho (Gain) = Kp**, **Ti** e **Td** em segundos e carregue. O PID_Compact usa os valores diretamente, sem conversão.
+5. Coloque o setpoint num valor distante (ex.: de 30 para 70 %) e compare a curva com a prevista. Espere um pouco de overshoot: a planta tem atraso, inércia e variação de vazão, como uma bancada real. Ajuste fino é com você.
+
+Se o seu CLP não for Siemens, a seção "Converter para o seu CLP" do cartão mostra os mesmos valores em outras unidades (ganho em %, tempos em ms, repetições por minuto).
 
 ## 4. Testar com CLP virtual (PLCSIM Advanced)
 
@@ -53,6 +65,8 @@ O mapa de E/S da página começa em branco, de propósito: o aluno monta. Para e
 ## 6. Problemas comuns
 
 - **O servidor Modbus aceita uma conexão por vez**: feche outros clientes Modbus antes de conectar; se a primeira tentativa falhar, clique em Conectar de novo.
+- **"CLP não respondeu" ou "ECONNRESET" com o CLP em RUN**: uma conexão antiga ficou presa (página recarregada sem desconectar). Na aba CLP clique em **Desconectar**, espere uns segundos e **Conectar** de novo. Se persistir, feche e abra a Comunicação com o CLP, ou ponha o CLP em STOP e RUN.
+- **A bomba demora a chegar ao setpoint**: com os ganhos de fábrica (Gain 1, Ti 20 s) o PID é lento. Use o auto ajuste (seção 3b). Com o dreno 100 % aberto a bomba nunca alcança 80 % de nível: é da planta, igual para qualquer CLP.
 - **A bomba vai a 100% e não segue o setpoint**: o PID está lendo a entrada analógica em vez de `Input` (falta `Config.InputPerOn := FALSE`) ou está no OB1 em vez de interrupção cíclica.
 
 - **Não conecta**: CLP em STOP; IP errado; firewall bloqueando a porta 502; `MB_SERVER` sem execução (confira `Comunicacao_DB` ativo no OB Main).
