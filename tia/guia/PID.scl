@@ -8,6 +8,13 @@ VERSION : 0.1
    END_VAR
 
 BEGIN
+	// ganhos enviados pelo botão "Aplicar no CLP" da bancada: HR[6] = Kp × 100, HR[7] = Ti × 10 s, HR[8] = Td × 10 s (0 = ainda não aplicado)
+	IF WORD_TO_INT("Bancada".HR[6]) > 0 AND WORD_TO_INT("Bancada".HR[7]) > 0 THEN
+	    "PID_Nivel".Retain.CtrlParams.Gain := INT_TO_REAL(WORD_TO_INT("Bancada".HR[6])) / 100.0;
+	    "PID_Nivel".Retain.CtrlParams.Ti := INT_TO_REAL(WORD_TO_INT("Bancada".HR[7])) / 10.0;
+	    "PID_Nivel".Retain.CtrlParams.Td := INT_TO_REAL(WORD_TO_INT("Bancada".HR[8])) / 10.0;
+	END_IF;
+
 	#Modo := 3;                                   // 3 = automático
 	"PID_Nivel".Config.InputPerOn := FALSE;       // lê o parâmetro Input (em %), não a entrada analógica
 	"PID_Nivel"(Setpoint := INT_TO_REAL(WORD_TO_INT("Bancada".HR[3])) / 20.0,

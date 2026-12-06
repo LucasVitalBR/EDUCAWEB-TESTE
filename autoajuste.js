@@ -86,22 +86,25 @@
   function suavizar(y, w) { return y.map((_, i) => { let a = Math.max(0, i - w), b = Math.min(y.length - 1, i + w), s = 0; for (let k = a; k <= b; k++) s += y[k]; return s / (b - a + 1); }); }
   function regressao(t, y) { const n = t.length; let st = 0, sy = 0, stt = 0, sty = 0; for (let i = 0; i < n; i++) { st += t[i]; sy += y[i]; stt += t[i] * t[i]; sty += t[i] * y[i]; } const d = n * stt - st * st; return d ? (n * sty - st * sy) / d : 0; }
 
-  // Identifica R (%/s por %) e o atraso L (s): ajusta por mínimos quadrados o modelo "integrador com atraso + deriva" a toda a resposta ao degrau,
-  // y = y0 + a·(t − tStep) + R·deg·max(0, t − tStep − L). A deriva `a` absorve as variações lentas da vazão, que são parte da planta.
-  function identificar(t, y, tStep, r0, deg) {
-    const i0 = t.findIndex(v => v >= tStep); if (i0 < 4 || t.length - i0 < 20) return null;
-    const ini = t.findIndex(v => v >= tStep - 8), base = y.slice(ini, i0), y0 = base.reduce((p, c) => p + c, 0) / base.length;
-    let melhor = null;
-    for (let L = 0.5; L <= 20; L += 0.25) {
-      let s11 = 0, s12 = 0, s22 = 0, b1 = 0, b2 = 0;
-      for (let i = ini; i < t.length; i++) { const x = t[i] - tStep, f = Math.max(0, x - L) * deg, e = y[i] - y0; s11 += x * x; s12 += x * f; s22 += f * f; b1 += x * e; b2 += f * e; }
-      const d = s11 * s22 - s12 * s12; if (Math.abs(d) < 1e-9) continue;
-      const a = (b1 * s22 - b2 * s12) / d, R = (b2 * s11 - b1 * s12) / d; if (R <= 0) continue;
-      let sse = 0; for (let i = ini; i < t.length; i++) { const x = t[i] - tStep, e = y[i] - y0 - a * x - R * deg * Math.max(0, x - L); sse += e * e; }
-      if (!melhor || sse < melhor.sse) melhor = { sse, L, R, a };
+  // Identifica R (%/s por %) e o atraso L (s) ajustando por mínimos quadrados o modelo "integrador com atraso" ao PULSO aplicado na bomba (sobe e volta):
+  // y = y0 + a·x + R·deg·[ max(0, x − L) − max(0, x − W − L) ],  x = t − tStep, W = largura do pulso.
+  // A deriva natural do nível (a) é medida antes e depois do pulso, então não se confunde com a resposta e o atraso estimado fica estável.
+  function identificar(t, y, tStep, W, deg) {
+    const i0 = t.findIndex(v => v >= tStep), ini = t.findIndex(v => v >= tStep - 16); if (i0 < 4 || t.length - i0 < 20) return null;
+    const x = t.map(v => v - tStep); let melhor = null;
+    for (let L = 1; L <= 15; L += 0.25) {
+      let n = 0, s1 = 0, sx = 0, sf = 0, sxx = 0, sxf = 0, sff = 0, sy = 0, sxy = 0, sfy = 0;
+      for (let k = ini; k < t.length; k++) { const f = deg * (Math.max(0, x[k] - L) - Math.max(0, x[k] - W - L)); n++; sx += x[k]; sf += f; sxx += x[k] * x[k]; sxf += x[k] * f; sff += f * f; sy += y[k]; sxy += x[k] * y[k]; sfy += f * y[k]; }
+      const M = [[n, sx, sf, sy], [sx, sxx, sxf, sxy], [sf, sxf, sff, sfy]];   // eliminação de Gauss (y0, a, R)
+      let ok = true; for (let c = 0; c < 3 && ok; c++) { let p = c; for (let r = c + 1; r < 3; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; if (Math.abs(M[p][c]) < 1e-9) { ok = false; break; } [M[c], M[p]] = [M[p], M[c]]; for (let r = c + 1; r < 3; r++) { const m = M[r][c] / M[c][c]; for (let q = c; q < 4; q++) M[r][q] -= m * M[c][q]; } }
+      if (!ok) continue;
+      const R = M[2][3] / M[2][2], a1 = (M[1][3] - M[1][2] * R) / M[1][1], y0 = (M[0][3] - M[0][1] * a1 - M[0][2] * R) / M[0][0];
+      if (R <= 0) continue;
+      let sse = 0; for (let k = ini; k < t.length; k++) { const e = y[k] - y0 - a1 * x[k] - R * deg * (Math.max(0, x[k] - L) - Math.max(0, x[k] - W - L)); sse += e * e; }
+      if (!melhor || sse < melhor.sse) melhor = { sse, L, R, a: a1, y0 };
     }
     if (!melhor || melhor.R * deg < 0.02) return null;
-    return { rMax: melhor.R * deg, atraso: melhor.L, taxa: melhor.R, y0, tDeg: tStep, deriva: melhor.a };
+    return { rMax: melhor.R * deg, atraso: melhor.L, taxa: melhor.R, y0: melhor.y0, tDeg: tStep, deriva: melhor.a };
   }
 
   function montar() {
@@ -122,10 +125,11 @@
       <canvas id="aaTeste" style="width:100%;height:220px;display:none;background:rgba(0,0,0,.25);border-radius:8px"></canvas>
       <div id="aaSaida" class="small" style="display:none">
         <div id="aaModelo" style="margin:6px 0"></div>
-        <div class="small" style="margin:10px 0;padding:8px 10px;border-radius:8px;background:rgba(238,122,16,.15);border-left:4px solid #EE7A10"><b>Próximo passo:</b> o auto ajuste só calcula. <b>Nada mudou no seu CLP.</b> Digite Kp, Ti e Td da linha escolhida no PID do seu CLP (no TIA: PID_Nivel → Configuração → Parâmetros do PID → entrada manual), carregue o programa e depois mude o setpoint para ver a diferença na curva.</div>
+        <div class="small" style="margin:10px 0;padding:8px 10px;border-radius:8px;background:rgba(238,122,16,.15);border-left:4px solid #EE7A10"><b>Próximo passo:</b> o auto ajuste só calcula. <b>Nada mudou no seu CLP</b> até você aplicar: use <b>Aplicar no CLP</b> (o programa do CLP precisa ler os registradores de Kp, Ti e Td; o exemplo do Siemens já lê) ou digite Kp, Ti e Td da linha escolhida no PID do seu CLP. Depois mude o setpoint para ver a diferença na curva.</div>
         <div class="small" style="margin:10px 0 4px"><b>Valores sugeridos</b> (clique em uma linha para ver a curva prevista com aquele ajuste):</div>
         <table class="t3" id="aaTab" style="width:100%"><thead><tr><th>Método</th><th>Kp</th><th>Ti (s)</th><th>Td (s)</th><th>Overshoot previsto</th><th>Tempo de subida</th></tr></thead><tbody></tbody></table>
         <div id="aaObs" style="margin:6px 0"></div>
+        <div style="margin:6px 0"><button class="b3 pri" id="aaAplicar" type="button">Aplicar no CLP</button> <span class="small" id="aaAplMsg" style="margin-left:8px"></span></div>
         <canvas id="aaPrev" style="width:100%;height:220px;display:block;background:rgba(0,0,0,.25);border-radius:8px"></canvas>
         <div id="aaConv" style="margin-top:10px"></div>
         <p class="small" style="opacity:.8;margin-top:8px">Kp = ganho (% de saída por % de erro), Ti = tempo integral, Td = tempo derivativo. A previsão usa um PID ideal na planta sem ruído; no CLP real aparecem também o ruído e as variações da vazão, então espere uma curva um pouco pior. Os métodos são só um ponto de partida: o ajuste fino é seu.</p>
@@ -151,7 +155,7 @@
       const eq = PLANTA.drenoMax * dreno / 100 * Math.sqrt(nivel / 100) / PLANTA.qMax * 100;
       if (eq > 90) { $("aaFase").innerHTML = `<span style="color:#FF8A7A">Com o dreno em ${dreno} % a bomba não segura o nível de ${nivel} %: diminua o dreno ou o nível.</span>`; return; }
       B().setDrain(true, dreno);
-      const E = exec = { t0: performance.now(), t: [], y: [], u: [], fase: "subir", uSub: 0, estavel: 0, us: [], tFase: 0, u0: eq, tStep: 0, nivel, dreno, degrau, uAt: eq };
+      const E = exec = { W: 0, t0: performance.now(), t: [], y: [], u: [], fase: "subir", uSub: 0, estavel: 0, us: [], tFase: 0, u0: eq, tStep: 0, nivel, dreno, degrau, uAt: eq };
       $("aaRodar").style.display = "none"; $("aaCancelar").style.display = ""; $("aaSaida").style.display = "none"; $("aaTeste").style.display = "block";
       E.timer = setInterval(() => {
         const t = (performance.now() - E.t0) / 1000, y = B().plant().L; let u = E.uAt;
@@ -162,20 +166,22 @@
           if (E.estavel >= 10) { E.u0 = E.us.reduce((a, b) => a + b, 0) / E.us.length; E.fase = "base"; E.tFase = t; }
           else if (t > 200) return fim(`<span style="color:#FF8A7A">Não consegui estabilizar o nível em ${nivel} %. Confira a bancada (registros abertos, bomba) e tente de novo.</span>`);
         } else if (E.fase === "base") {
-          u = E.u0; $("aaFase").textContent = `2/3 · Medindo a linha de base (${fmt(12 - (t - E.tFase), 0)} s)…`;
-          if (t - E.tFase >= 12) { const idx = E.t.map((v, i) => i).filter(i => E.t[i] >= t - 8); E.r0 = regressao(idx.map(i => E.t[i]), idx.map(i => E.y[i])); E.tStep = t; E.fase = "degrau"; }
-        } else {
+          u = E.u0; $("aaFase").textContent = `2/3 · Medindo a linha de base (${fmt(20 - (t - E.tFase), 0)} s)…`;
+          if (t - E.tFase >= 20) { const idx = E.t.map((v, i) => i).filter(i => E.t[i] >= t - 16); E.r0 = regressao(idx.map(i => E.t[i]), idx.map(i => E.y[i])); E.tStep = t; E.fase = "degrau"; }
+        } else if (E.fase === "degrau") {
           u = Math.min(100, E.u0 + degrau); E.degReal = u - E.u0; const dt = t - E.tStep;
           $("aaFase").textContent = `3/3 · Degrau de +${fmt(E.degReal, 0)} % na bomba… nível ${fmt(y, 1)} %`;
-          if ((dt >= 45) || (dt >= 18 && y > Math.min(nivel + 18, 76)) || y > 78) { E.t.push(t); E.y.push(y); E.u.push(u); return concluir(E); }
+          if ((dt >= 30) || (dt >= 14 && y > Math.min(nivel + 18, 76)) || y > 78) { E.W = dt; E.tVolta = t; E.fase = "volta"; }
         }
+        if (E.fase === "volta") { u = E.u0; $("aaFase").textContent = `3/3 · Voltando a bomba ao valor inicial (${fmt(Math.max(0, 25 - (t - E.tVolta)), 0)} s)… nível ${fmt(y, 1)} %`; if (t - E.tVolta >= 25) { E.t.push(t); E.y.push(y); E.u.push(u); return concluir(E); } }
         E.uAt = u; B().ensaioBomba(u); E.t.push(t); E.y.push(y); E.u.push(u);
         desenhar($("aaTeste"), [{ x: E.t, y: E.y, cor: "#4FA8F0", nome: "Nível (%)" }, { x: E.t, y: E.u, cor: "#E0A458", nome: "Bomba (%)" }, { x: [0, Math.max(30, t)], y: [nivel, nivel], cor: "rgba(255,255,255,.5)", trac: true, larg: 1, nome: "Nível de operação" }], { ymin: 0, ymax: 100 });
       }, 100);
     };
 
     function concluir(E) {
-      fim(""); const id = identificar(E.t, E.y, E.tStep, E.r0 || 0, E.degReal);
+      fim(""); window.AutoAjuste.ultimo = { t: E.t.slice(), y: E.y.slice(), u: E.u.slice(), tStep: E.tStep, W: E.W, deg: E.degReal, nivel: E.nivel, dreno: E.dreno };   // dados do ensaio (para depuração)
+      const id = identificar(E.t, E.y, E.tStep, E.W, E.degReal);
       if (!id) return void ($("aaFase").innerHTML = `<span style="color:#FF8A7A">O nível quase não reagiu ao degrau. Aumente o degrau ou confira o inversor e a bomba.</span>`);
       $("aaFase").innerHTML = `Ensaio concluído. A bomba voltou ao comando do CLP. `;
       desenhar($("aaTeste"), [{ x: E.t, y: E.y, cor: "#4FA8F0", nome: "Nível (%)" }, { x: E.t, y: E.u, cor: "#E0A458", nome: "Bomba (%)" }], { ymin: 0, ymax: 100 });
@@ -189,8 +195,9 @@
       mostrar(ms[1], E.nivel);
     }
 
+    $("aaAplicar").onclick = () => { if (!sel) return; const r = window.ISP && ISP.aplicarGanhos ? ISP.aplicarGanhos(sel.kp, sel.ti, sel.td || 0) : { ok: false, msg: "Conexão com o CLP indisponível." }; $("aaAplMsg").innerHTML = `<span style="color:${r.ok ? "#2EE07A" : "#FF8A7A"}">${r.msg}</span>`; };
     function mostrar(m, nivel) {
-      sel = m;
+      sel = m; $("aaAplMsg").textContent = "";
       $("aaObs").innerHTML = `<b>${m.nome}</b>: Kp = ${fmt(m.kp, 2)} · Ti = ${fmt(m.ti, 1)} s · Td = ${m.td ? fmt(m.td, 1) : "0"} s. ${m.obs}`;
       const s = m.sim;
       desenhar($("aaPrev"), [{ x: s.t, y: s.y, cor: "#4FA8F0", nome: "Nível previsto (%)" }, { x: [0, s.t[s.t.length - 1]], y: [s.sp, s.sp], cor: "#FFFFFF", trac: true, larg: 1.5, nome: "Setpoint" }], { ymin: nivel - 2, ymax: Math.max(nivel + 14, Math.max.apply(null, s.y) + 1) });

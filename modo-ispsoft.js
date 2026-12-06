@@ -14,7 +14,7 @@
     y: { BOMBA: 0, VY: 0, RES: 0, SINAL: 0, ALARME: 0 } };
   const LBL = { LSL: "Boia baixa LSL", LSH: "Boia alta LSH", EMERG: "Botão de emergência", LIGA: "Botão LIGA", DESL: "Botão DESLIGA", SELRES: "Seletora da resistência", AUTO: "Chave AUTO", TSH: "Termostato TSH-104", FALHA: "Falha do inversor", BOMBA: "Bomba / marcha do inversor", VY: "Solenoide VY-01 (abre com a bomba)", RES: "Resistência", SINAL: "Sinaleiro", ALARME: "Lâmpada de alarme" };
   const XIDX = { EMERG: 0, SELRES: 6, LSL: 0, LSH: 1, LIGA: 2, DESL: 3, AUTO: 4, TSH: 5, FALHA: 7 }, YIDX = { BOMBA: 0, VY: 1, ALARME: 2, SINAL: 3, RES: 4 };
-  const EMPTY = () => ({ tipo: "sim", port: DEF.port, host: "", mport: 502, dTemp: null, dRef: null, dSp: null, dLevel: null, dSpN: null,
+  const EMPTY = () => ({ tipo: "sim", port: DEF.port, host: "", mport: 502, dTemp: null, dRef: null, dSp: null, dLevel: null, dSpN: null, dKp: null, dTi: null, dTd: null,
     x: Object.fromEntries(Object.keys(DEF.x).map(k => [k, { n: null, nf: false }])), y: Object.fromEntries(Object.keys(DEF.y).map(k => [k, null])) });
   const ISP = window.ISP = { active: false, busy: false, ok: false, msg: "Desconectado.", cfg: EMPTY(), t: 0, n: 0, _box: null, manualX: {} };   // começa tudo vazio: o aluno configura
   // Persistência automática: a configuração do aluno fica no sessionStorage da aba (sobrevive a recarregar/F5; some ao fechar a guia). Nada é salvo em arquivo.
@@ -25,7 +25,7 @@
     c.tipo = j.tipo === "rede" ? "rede" : "sim";
     c.host = typeof j.host === "string" ? j.host.trim().slice(0, 253) : "";
     c.mport = Number.isInteger(+j.mport) && +j.mport > 0 && +j.mport < 65536 ? +j.mport : 502;
-    for (const k of ["dTemp", "dRef", "dSp", "dLevel", "dSpN"]) c[k] = okD(j[k]);
+    for (const k of ["dTemp", "dRef", "dSp", "dLevel", "dSpN", "dKp", "dTi", "dTd"]) c[k] = okD(j[k]);
     for (const k in c.x) if (j.x && j.x[k]) c.x[k] = { n: okN(j.x[k].n), nf: !!j.x[k].nf };
     for (const k in c.y) if (j.y && k in j.y) c.y[k] = okN(j.y[k]);
     return c;
@@ -35,7 +35,17 @@
   const BASE = location.protocol !== "file:" && /^(localhost|127.0.0.1)$/.test(location.hostname) && location.port === "8765" ? "" : "http://localhost:8765";   // só quando a própria ponte serve a página (porta 8765) o endereço é relativo; página hospedada, arquivo ou outro servidor local falam com a ponte do computador do aluno
   const post = (u, b) => fetch(BASE + "/api/" + u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) }).then(r => r.json());
   const PLCo = () => window.PLC;
-  ISP.clear = () => { const o = ISP.cfg; ISP.cfg = EMPTY(); for (const k of ["tipo", "port", "host", "mport"]) ISP.cfg[k] = o[k]; ISP.manualX = {}; save(); ISP.render(); };
+  // Aplica no CLP os ganhos calculados pelo auto ajuste: grava Kp × 100, Ti × 10 e Td × 10 nos registradores mapeados (o programa do CLP precisa lê-los).
+  ISP.aplicarGanhos = function (kp, ti, td) {
+    if (!ISP.active) return { ok: false, msg: "Conecte ao CLP primeiro (aba CLP)." };
+    const c = ISP.cfg; if (c.dKp == null && c.dTi == null && c.dTd == null) {
+      if (!rede()) return { ok: false, msg: "Mapeie os registradores de Kp, Ti e Td no Mapa de E/S (aba CLP) e leia-os no programa do CLP." };
+      c.dKp = 6; c.dTi = 7; c.dTd = 8; save(); ISP.render();   // programa de exemplo do Siemens: HR[6], HR[7] e HR[8]
+    }
+    ISP.ganhos = { kp: kp, ti: ti, td: td };
+    return { ok: true, msg: "Enviado ao CLP: Kp " + kp.toFixed(2) + " · Ti " + ti.toFixed(1) + " s · Td " + td.toFixed(1) + " s (registradores " + [c.dKp, c.dTi, c.dTd].map(v => v == null ? "—" : (rede() ? "HR[" + v + "]" : "D" + v)).join(", ") + ")." };
+  };
+  ISP.clear = () => { ISP.ganhos = null; const o = ISP.cfg; ISP.cfg = EMPTY(); for (const k of ["tipo", "port", "host", "mport"]) ISP.cfg[k] = o[k]; ISP.manualX = {}; save(); ISP.render(); };
   // nomes dos endereços conforme o tipo de CLP
   const rede = () => ISP.cfg.tipo === "rede";
   const nomeX = i => rede() ? "%I" + (i >> 3) + "." + (i & 7) : "X" + i.toString(8);
@@ -103,6 +113,9 @@
     if (c.dTemp != null) d[c.dTemp] = io.D[1111] || 0;
     if (c.dLevel != null) d[c.dLevel] = io.D[1110] || 0;   // nível (LT-101, 0–10 kPa = 0..2000)
     if (c.dSpN != null) d[c.dSpN] = io.D[201] || 0;   // setpoint de nível do painel (mesma escala do nível, 0..2000)
+    if (ISP.ganhos) {   // ganhos do auto ajuste (botão "Aplicar no CLP"): Kp × 100, Ti e Td em décimos de segundo
+      if (c.dKp != null) d[c.dKp] = Math.round(ISP.ganhos.kp * 100); if (c.dTi != null) d[c.dTi] = Math.round(ISP.ganhos.ti * 10); if (c.dTd != null) d[c.dTd] = Math.round(ISP.ganhos.td * 10);
+    }
     if (c.dSp != null) d[c.dSp] = io.D[200] || 0;   // setpoint de temperatura vem do painel do simulador (10 = 1 °C)
     ISP.busy = true;
     post("xchg", { x, d, ry: 16, rd: c.dRef == null ? [] : [c.dRef] }).then(r => {
@@ -132,7 +145,7 @@
     const R = rede(), esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
     const sel = (g, k, v) => '<select data-g="' + g + '" data-k="' + k + '" style="color:#000;background:#fff;width:' + (R ? 92 : 78) + 'px"><option value=""' + (v == null ? " selected" : "") + '>—</option>' + Array.from({ length: 16 }, (_, i) => '<option value="' + i + '"' + (v === i ? " selected" : "") + '>' + (g === "x" ? nomeX(i) : nomeY(i)) + '</option>').join("") + '</select>';
     const dIn = (id, v, phSim, phRede) => `${R ? "HR[" : "D"}<input type="number" id="${id}" value="${v == null ? '' : v}" placeholder="${R ? phRede : phSim}" min="${R ? 1 : 0}" style="${ST};width:62px">${R ? "]" : ""}`;
-    const ESC = { ispDs: "10 = 1 °C", ispDl: "0 a 2000 = 0 a 100 %", ispDn: "0 a 2000 = 0 a 100 %", ispDt: "10 = 1 °C", ispDr: "0 a 4000 = 0 a 100 %" };   // escala aparece à direita só depois que o aluno escolhe o endereço
+    const ESC = { ispDs: "10 = 1 °C", ispDl: "0 a 2000 = 0 a 100 %", ispDn: "0 a 2000 = 0 a 100 %", ispDt: "10 = 1 °C", ispDr: "0 a 4000 = 0 a 100 %", ispDkp: "Kp × 100 (ex.: 8,48 → 848)", ispDti: "Ti × 10 (ex.: 22 s → 220)", ispDtd: "Td × 10 (0 = sem derivativo)" };   // escala aparece à direita só depois que o aluno escolhe o endereço
     const nota = (id, v) => `<span class="small" id="${id}N" style="opacity:.7;margin-left:8px">${v == null ? "" : ESC[id]}</span>`;
     const dupX = {}, dupY = {};
     for (const k in c.x) { const n = c.x[k].n; if (n != null) (dupX[n] = dupX[n] || []).push(k); }
@@ -159,7 +172,10 @@
       <tr><td>Nível atual</td><td>${dIn("ispDl", c.dLevel, 1110, 1)}${nota("ispDl", c.dLevel)}</td></tr>
       <tr><td>Setpoint de nível</td><td>${dIn("ispDn", c.dSpN, 201, 3)}${nota("ispDn", c.dSpN)}</td></tr>
       <tr><td>Temperatura atual</td><td>${dIn("ispDt", c.dTemp, 1111, 2)}${nota("ispDt", c.dTemp)}</td></tr>
-      <tr><td>Referência de velocidade da bomba</td><td>${dIn("ispDr", c.dRef, 1116, 5)}${nota("ispDr", c.dRef)}</td></tr></table>
+      <tr><td>Referência de velocidade da bomba</td><td>${dIn("ispDr", c.dRef, 1116, 5)}${nota("ispDr", c.dRef)}</td></tr>
+      <tr><td>Ganho Kp (do auto ajuste)</td><td>${dIn("ispDkp", c.dKp, 210, 6)}${nota("ispDkp", c.dKp)}</td></tr>
+      <tr><td>Tempo integral Ti (do auto ajuste)</td><td>${dIn("ispDti", c.dTi, 211, 7)}${nota("ispDti", c.dTi)}</td></tr>
+      <tr><td>Tempo derivativo Td (do auto ajuste)</td><td>${dIn("ispDtd", c.dTd, 212, 8)}${nota("ispDtd", c.dTd)}</td></tr></table>
       <button class="b3" id="ispClr">Limpar tudo</button></div>
       ${on ? ioPanel() : ""}`;
     box.querySelectorAll("button[data-x]").forEach(b => b.onclick = () => { const n = +b.dataset.x, current = Object.prototype.hasOwnProperty.call(ISP.manualX, n) ? ISP.manualX[n] : !!(ISP.sentX && ISP.sentX[n]); ISP.manualX[n] = !current; ISP.render(); });
@@ -176,7 +192,7 @@
     }
     // endereços D/R editáveis também com o CLP conectado: a troca de dados os lê a cada ciclo; na rede o R0 é das entradas (mínimo R1)
     const dVal = e => e.target.value === "" ? null : Math.min(65535, Math.max(R ? 1 : 0, Math.floor(+e.target.value) || 0));
-    for (const [id, k] of [["ispDs", "dSp"], ["ispDl", "dLevel"], ["ispDn", "dSpN"], ["ispDt", "dTemp"], ["ispDr", "dRef"]])
+    for (const [id, k] of [["ispDs", "dSp"], ["ispDl", "dLevel"], ["ispDn", "dSpN"], ["ispDt", "dTemp"], ["ispDr", "dRef"], ["ispDkp", "dKp"], ["ispDti", "dTi"], ["ispDtd", "dTd"]])
       for (const ev of ["input", "change"]) box.querySelector("#" + id)["on" + ev] = e => { c[k] = dVal(e); save(); const nt = box.querySelector("#" + id + "N"); if (nt) nt.textContent = c[k] == null ? "" : ESC[id]; };   // vale ao digitar, sem depender de sair do campo
   };
   // atualiza só a linha de status/Y lidos a cada ~0,5 s sem refazer os campos

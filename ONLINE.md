@@ -179,3 +179,9 @@ Princípio: a imperfeição vem da **bancada (planta)**, igual para qualquer CLP
 - [ ] Sem prints do TIA Portal no guia Siemens (só texto e código); os rótulos de menu foram conferidos pela API do TIA, não clicando na janela.
 
 - (BUILD 197+) `tia/carregar.ps1 -Projeto <parte do nome>` escolhe o projeto quando há mais de um TIA aberto; `tia/trocar-pid.ps1 <arquivo.scl> [-Projeto nome]` converte o OB do PID em OB30. **PLCSIM Advanced V7.0 não simula S7-1200** (só S7-1500 e ET 200SP): projetos 1214C não carregam nele; use CPU 1511-1 PN.
+
+### Aplicar no CLP (BUILD 205)
+
+- [x] Botão **Aplicar no CLP** no cartão do auto ajuste: o site grava Kp × 100, Ti × 10 e Td × 10 (décimos de segundo) em três registradores mapeados (campos novos no Mapa de E/S; no Siemens são preenchidos sozinhos com HR[6], HR[7] e HR[8]). O programa de exemplo (`tia/guia/PID.scl`) lê esses registradores e atualiza `Retain.CtrlParams`. No Delta o botão grava nos registradores D mapeados, mas o programa do aluno precisa ler e converter para a instrução PID (não testado).
+- [x] Ensaio agora usa um **pulso** (sobe 30 s e volta 25 s) e ajusta o modelo "integrador com atraso" com a deriva medida antes e depois; as rodadas ficaram próximas (atraso 3,0 e 3,8 s; SIMC Kp 6,7 e 5,7). Antes, o atraso variava de 0,5 a 5,3 s entre rodadas.
+- Teste no PLCSIM: ganhos aplicados (Kp 5,65 / Ti 30 s), setpoint 50 → 70: bomba em 100 % até perto do valor, chegada em ~70 s, sem overshoot.
