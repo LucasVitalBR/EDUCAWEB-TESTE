@@ -235,8 +235,9 @@
       return { over, dev, tr, passo };
     }
     function avaliar(m, kp, ti) {
-      if (m.over > 4 || m.dev > 2.5) return { txt: "Muito agressivo: passa do setpoint e varia", kp: kp * 0.65, ti: ti * 1.4, ok: false };
-      if (m.over > 2 || m.dev > 1.5) return { txt: "Ainda varia um pouco", kp: kp * 0.85, ti: ti * 1.15, ok: false };
+      if (rodada >= 3 && m.dev <= 1.5) return { txt: "Boa resposta (limite de rodadas)", kp: kp, ti: ti, ok: true };   // 3ª rodada: variação já pequena, é o melhor que a medição entrega
+      if (m.over > 6 || m.dev > 2.5) return { txt: "Muito agressivo: passa do setpoint e varia", kp: kp * 0.65, ti: ti * 1.4, ok: false };
+      if (m.over > 3 || m.dev > 1.5) return { txt: "Ainda varia um pouco", kp: kp * 0.85, ti: ti * 1.15, ok: false };
       if (m.over < 1 && (m.tr == null || m.tr > 50)) return { txt: "Muito lento", kp: kp * 1.35, ti: ti * 0.8, ok: false };
       return { txt: "Boa resposta", kp: kp, ti: ti, ok: true };
     }
@@ -257,7 +258,7 @@
         const t = (performance.now() - t0) / 1000, y = B().plant().L; T.push(t); Y.push(y);
         $("afFase").textContent = `Medindo a resposta ao degrau de ${fmt(L0, 0)} % para ${alvo} %… ${fmt(Math.max(0, 75 - t), 0)} s · nível ${fmt(y, 1)} %`;
         desenhar($("afGraf"), [{ x: T, y: Y, cor: "#4FA8F0", nome: "Nível (%)" }, { x: [0, Math.max(30, t)], y: [alvo, alvo], cor: "#FFFFFF", trac: true, larg: 1.5, nome: "Setpoint" }], { ymin: Math.min(L0, alvo) - 4, ymax: Math.max(L0, alvo) + 6 });
-        if (t >= 75) { const m = analisarFechada(T, Y, L0, alvo), av = avaliar(m, kp, ti); rodada++; fimFino("Medição concluída.");
+        if (t >= 75) { rodada++; const m = analisarFechada(T, Y, L0, alvo), av = avaliar(m, kp, ti); fimFino("Medição concluída.");
           const tb = $("afHist").querySelector("tbody"); $("afHist").style.display = "";
           const tr = document.createElement("tr"); tr.innerHTML = `<td>${rodada}</td><td>${fmt(kp, 2)}</td><td>${fmt(ti, 1)}</td><td>${fmt(m.over, 1)} pontos</td><td>±${fmt(m.dev, 1)} pontos</td><td>${m.tr == null ? "—" : fmt(m.tr, 0) + " s"}</td><td><b>${av.txt}</b></td>`; tb.appendChild(tr); $("afCont").textContent = `Rodadas: ${rodada} de 3`; $("afZerar").style.display = "";
           sug = av.ok ? null : { kp: av.kp, ti: av.ti, td: td };
