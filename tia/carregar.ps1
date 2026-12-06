@@ -3,8 +3,8 @@
 $ErrorActionPreference = "Stop"
 [void][Reflection.Assembly]::LoadFrom("C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20\Siemens.Engineering.dll")
 function Servico($obj, [Type]$tipo) { [Siemens.Engineering.IEngineeringServiceProvider].GetMethod("GetService").MakeGenericMethod($tipo).Invoke($obj, $null) }
-$proc = [Siemens.Engineering.TiaPortal]::GetProcesses() | Where-Object { $_.ProjectPath -and $_.ProjectPath.Name -like "EducaWEB_Bancada*" } | Select-Object -First 1
-if (-not $proc) { throw "nenhum TIA com o projeto EducaWEB_Bancada aberto" }
+$proc = [Siemens.Engineering.TiaPortal]::GetProcesses() | Where-Object { $_.ProjectPath } | Select-Object -First 1
+if (-not $proc) { throw "nenhum TIA com projeto aberto" }
 $tia = $proc.Attach()
 $proj = $tia.Projects | Select-Object -First 1
 Write-Host "Projeto: $($proj.Name)"

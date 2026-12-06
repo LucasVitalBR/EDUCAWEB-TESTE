@@ -13,6 +13,7 @@ VERSION : 0.1
 
 BEGIN
 	#Modo := 3;
+	"PID_Nivel".Config.InputPerOn := FALSE;   // usa o parâmetro Input (valor em %), não a entrada analógica Input_PER
 	"PID_Nivel"(Setpoint := INT_TO_REAL(WORD_TO_INT("Bancada".HR[3])) / 20.0,
 	            Input := INT_TO_REAL(WORD_TO_INT("Bancada".HR[1])) / 20.0,
 	            Reset := NOT "Controle_DB".Marcha,
@@ -25,4 +26,8 @@ BEGIN
 	ELSE
 	    "Bancada".HR[5] := 0;
 	END_IF;
+	// diagnóstico do PID para a bancada: HR[6] = estado, HR[7] = bits de erro, HR[8] = saída em %
+	"Bancada".HR[6] := INT_TO_WORD("PID_Nivel".State);
+	"Bancada".HR[7] := DWORD_TO_WORD("PID_Nivel".ErrorBits);
+	"Bancada".HR[8] := INT_TO_WORD(REAL_TO_INT(#Saida));
 END_ORGANIZATION_BLOCK
