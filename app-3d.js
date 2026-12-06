@@ -10,7 +10,7 @@
   try { const z = parseFloat(localStorage.getItem("nivel-lt-zero")); if (isFinite(z)) ltZero = Math.max(-10, Math.min(10, z)); } catch (e) { }
   const LVL_CM = 88;   // altura útil da água no modelo (m ×100): 100 % = 88 cm
   const lvlSpCounts = () => { const L = S.lvl, kPa = 9.81 * (LVL_CM * (L ? L.spN : 50) / 100) / 100; return Math.round(Math.min(1, kPa / 10) * 2000); };   // setpoint de nível (painel) na mesma escala do D1110 (LT-101, sem o erro de zero)
-  const ltInfo = Lp => { const cmReal = LVL_CM * Lp / 100, cm = Math.max(0, cmReal + ltZero), kPa = 9.81 * cm / 100, f = Math.min(1, kPa / 10); return { cmReal, cm, kPa, mA: 4 + 16 * f, counts: Math.round(f * 2000) }; };   // P = ρ·g·h (ρ = 1000 kg/m³), faixa 0–10 kPa = 4–20 mA = 0–2000
+  const ltInfo = Lp => { const cmReal = LVL_CM * Lp / 100, cm = Math.max(0, cmReal + ltZero + ((S.lvl && S.lvl.nz) || 0)), kPa = 9.81 * cm / 100, f = Math.min(1, kPa / 10); return { cmReal, cm, kPa, mA: 4 + 16 * f, counts: Math.round(f * 2000) }; };   // P = ρ·g·h (ρ = 1000 kg/m³), faixa 0–10 kPa = 4–20 mA = 0–2000
   function setLtZero(v) { ltZero = Math.max(-10, Math.min(10, Math.round((+v || 0) * 2) / 2)); try { localStorage.setItem("nivel-lt-zero", String(ltZero)); } catch (e) { } if (S.proc) updateReadings(); }
   const Tm = P => P.T + ttZero;   // temperatura que o TT-104 mede (real + erro de zero)
   function setTtZero(v) { ttZero = Math.max(-10, Math.min(10, Math.round((+v || 0) * 2) / 2)); try { localStorage.setItem("nivel-tt-zero", String(ttZero)); } catch (e) { } if (S.proc) updateReadings(); }
@@ -2385,7 +2385,9 @@
     L.Q = vyCmd && L.pumpOn && !blocked ? 30 * L.fv / 100 * nEff : 0;
     // vazão real nunca é uma reta: ondulação lenta e pequena (~±1,5 %) em torno do valor, como turbulência e pulsação da bomba
     L.qn = (L.qn || 0) + ((Math.random() * 2 - 1) - (L.qn || 0)) * Math.min(1, dt * 3);
-    if (L.Q > 0) L.Q = Math.max(0, L.Q * (1 + 0.14 * L.qn + 0.006 * Math.sin(performance.now() / 1000 * 2.3)));
+    L.qd = (L.qd || 0) + ((Math.random() * 2 - 1) - (L.qd || 0)) * Math.min(1, dt * 0.35);   // deriva lenta da vazão (~±3 %): bomba e tubulação nunca entregam exatamente o mesmo valor
+    if (L.Q > 0) L.Q = Math.max(0, L.Q * (1 + 0.14 * L.qn + 1.1 * L.qd + 0.006 * Math.sin(performance.now() / 1000 * 2.3)));
+    L.nz = (L.nz || 0) + ((Math.random() * 2 - 1) * 0.45 - (L.nz || 0)) * Math.min(1, dt * 6);   // ruído de medição do LT-101 (~±0,2 cm): o sinal real não é uma linha lisa
     // bomba com registro fechado: gira sem vazão e sobreaquece; no inversor dispara falha de sobrecarga, na partida direta atua o relé térmico
     if (L.pumpOn && blocked) S.pumpT += 1.1 * nEff * dt; else S.pumpT += (25 - S.pumpT) * Math.min(1, 0.025 * dt);
     if (S.pumpT >= 70 && !S.pumpWarn) { S.pumpWarn = true; tip("<b>Bomba sobreaquecendo!</b> Ela está girando com o registro fechado, sem vazão. Abra o registro ou desligue a bomba.", "bad"); } else if (S.pumpT < 55) S.pumpWarn = false;
