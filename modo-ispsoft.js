@@ -14,13 +14,9 @@
     y: { BOMBA: 0, VY: 0, RES: 0, SINAL: 0, ALARME: 0 } };
   const LBL = { LSL: "Boia baixa LSL", LSH: "Boia alta LSH", EMERG: "Botão de emergência", LIGA: "Botão LIGA", DESL: "Botão DESLIGA", SELRES: "Seletora da resistência", AUTO: "Chave AUTO", TSH: "Termostato TSH-104", FALHA: "Falha do inversor", BOMBA: "Bomba / marcha do inversor", VY: "Solenoide VY-01 (abre com a bomba)", RES: "Resistência", SINAL: "Sinaleiro", ALARME: "Lâmpada de alarme" };
   const XIDX = { EMERG: 0, SELRES: 6, LSL: 0, LSH: 1, LIGA: 2, DESL: 3, AUTO: 4, TSH: 5, FALHA: 7 }, YIDX = { BOMBA: 0, VY: 1, ALARME: 2, SINAL: 3, RES: 4 };
-  // Perfil de cada CLP: endereços dos valores analógicos (nível, temperatura, setpoints e referência da bomba), já preenchidos ao escolher o CLP.
-  // Escalas fixas em qualquer marca: nível e setpoint de nível 0..2000 (= 0..100 %), temperatura 10 = 1 °C, referência da bomba 0..4000 (= 0..100 %).
-  const PERFIL = { sim: { dSp: 200, dLevel: 1110, dSpN: 201, dTemp: 1111, dRef: 1116 }, rede: { dLevel: 1, dTemp: 2, dSpN: 3, dSp: 4, dRef: 5 } };
-  const aplicarPerfil = (c, tipo) => { Object.assign(c, PERFIL[tipo === "rede" ? "rede" : "sim"]); return c; };
   const EMPTY = () => ({ tipo: "sim", port: DEF.port, host: "", mport: 502, dTemp: null, dRef: null, dSp: null, dLevel: null, dSpN: null,
     x: Object.fromEntries(Object.keys(DEF.x).map(k => [k, { n: null, nf: false }])), y: Object.fromEntries(Object.keys(DEF.y).map(k => [k, null])) });
-  const ISP = window.ISP = { active: false, busy: false, ok: false, msg: "Desconectado.", cfg: aplicarPerfil(EMPTY(), "sim"), t: 0, n: 0, _box: null, manualX: {} };   // começa tudo vazio: o aluno configura
+  const ISP = window.ISP = { active: false, busy: false, ok: false, msg: "Desconectado.", cfg: EMPTY(), t: 0, n: 0, _box: null, manualX: {} };   // começa tudo vazio: o aluno configura
   // Persistência automática: a configuração do aluno fica no sessionStorage da aba (sobrevive a recarregar/F5; some ao fechar a guia). Nada é salvo em arquivo.
   const okN = v => Number.isInteger(v) && v >= 0 && v < 16 ? v : null, okD = v => Number.isInteger(v) && v >= 0 && v < 65536 ? v : null;
   function sanitize(j) {
@@ -34,12 +30,12 @@
     for (const k in c.y) if (j.y && k in j.y) c.y[k] = okN(j.y[k]);
     return c;
   }
-  try { const j = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (j) { ISP.cfg = sanitize(j); if (ISP.cfg.dRef == null && ISP.cfg.dLevel == null && ISP.cfg.dSpN == null && ISP.cfg.dTemp == null && ISP.cfg.dSp == null) aplicarPerfil(ISP.cfg, ISP.cfg.tipo); } } catch (e) {}
+  try { const j = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (j) ISP.cfg = sanitize(j); } catch (e) {}
   const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(ISP.cfg)); } catch (e) {} };
   const BASE = location.protocol !== "file:" && /^(localhost|127.0.0.1)$/.test(location.hostname) && location.port === "8765" ? "" : "http://localhost:8765";   // só quando a própria ponte serve a página (porta 8765) o endereço é relativo; página hospedada, arquivo ou outro servidor local falam com a ponte do computador do aluno
   const post = (u, b) => fetch(BASE + "/api/" + u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) }).then(r => r.json());
   const PLCo = () => window.PLC;
-  ISP.clear = () => { const o = ISP.cfg; ISP.cfg = EMPTY(); for (const k of ["tipo", "port", "host", "mport"]) ISP.cfg[k] = o[k]; aplicarPerfil(ISP.cfg, o.tipo); ISP.manualX = {}; save(); ISP.render(); };
+  ISP.clear = () => { const o = ISP.cfg; ISP.cfg = EMPTY(); for (const k of ["tipo", "port", "host", "mport"]) ISP.cfg[k] = o[k]; ISP.manualX = {}; save(); ISP.render(); };
   // nomes dos endereços conforme o tipo de CLP
   const rede = () => ISP.cfg.tipo === "rede";
   const nomeX = i => rede() ? "%I" + (i >> 3) + "." + (i & 7) : "X" + i.toString(8);
@@ -171,7 +167,7 @@
     box.querySelectorAll("select[data-k]").forEach(i => i.onchange = e => { const v = e.target.value === "" ? null : +e.target.value; if (i.dataset.g === "x") c.x[i.dataset.k].n = v; else c.y[i.dataset.k] = v; save(); ISP.render(); });
     box.querySelectorAll("button[data-ct]").forEach(b => b.onclick = () => { c.x[b.dataset.k].nf = b.dataset.ct === "NF"; save(); ISP.render(); });
     if (!on) {
-      box.querySelector("#ispTipo").onchange = e => { c.tipo = e.target.value === "rede" ? "rede" : "sim"; aplicarPerfil(c, c.tipo); ISP.msg = "Desconectado."; save(); ISP.render(); };
+      box.querySelector("#ispTipo").onchange = e => { c.tipo = e.target.value === "rede" ? "rede" : "sim"; ISP.msg = "Desconectado."; save(); ISP.render(); };
       const ip = box.querySelector("#ispPort"); if (ip) ip.onchange = e => { c.port = +e.target.value || DEF.port; save(); };
       const ih = box.querySelector("#ispHost"); if (ih) ih.oninput = ih.onchange = e => { c.host = e.target.value.trim().slice(0, 253); save(); };
       const im = box.querySelector("#ispMport"); if (im) im.onchange = e => { const v = Math.floor(+e.target.value); c.mport = v > 0 && v < 65536 ? v : 502; save(); };
