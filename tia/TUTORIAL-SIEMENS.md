@@ -38,16 +38,17 @@ Por que `HR[0]` e não `%I` direto: pelo Modbus o CLP não deixa gravar nas entr
 
 ## 3b. Ajustar os ganhos do PID (Kp, Ti, Td)
 
-A bancada calcula uma sugestão, como o pré-ajuste do TIA, e você digita no PID_Compact:
+A bancada calcula a sugestão e **aplica no CLP pelo botão**, sem digitar nada no TIA:
 
-1. Ligue a bancada ao CLP (seção 5) e abra, na aba **CLP**, o cartão **Auto ajuste do PID**. O topo do cartão diz o tipo de controle detectado (liga/desliga ou analógico).
-2. Escolha o nível de operação (ex.: 50 %), a abertura do dreno e o degrau; clique em **Executar auto ajuste**. A bancada assume a bomba por cerca de 2 minutos (o CLP fica sem comando), leva o nível ao ponto, aplica o degrau na velocidade e mede o atraso e a rapidez de subida. É preciso ter um **inversor selecionado**.
-3. Clique no método desejado na tabela (Ziegler-Nichols PID, ZN PI ou Moderado) e veja a curva prevista.
-4. No TIA: objeto tecnológico `PID_Nivel` → **Configuração → Parâmetros do PID** (ou o bloco de dados do objeto, em `Retain.CtrlParams`): digite **Ganho (Gain) = Kp**, **Ti** e **Td** em segundos e carregue. O PID_Compact usa os valores diretamente, sem conversão.
-5. Coloque o setpoint num valor distante (ex.: de 30 para 70 %) e compare a curva com a prevista. Espere um pouco de overshoot: a planta tem atraso, inércia e variação de vazão, como uma bancada real. Ajuste fino é com você.
+1. Ligue a bancada ao CLP (seção 5) e abra, na aba **CLP**, o cartão **Auto ajuste do PID**.
+2. Clique em **Executar auto ajuste** (~2 minutos; a bancada assume a bomba; é preciso ter um inversor selecionado).
+3. Escolha uma linha da tabela (o método Moderado é o mais suave) e clique em **Aplicar no CLP**. A bancada grava Kp × 100 em **HR[6]**, Ti × 10 em **HR[7]** e Td × 10 em **HR[8]**; o OB30 (PID_Ciclico) lê esses registradores e atualiza o PID_Nivel.
+4. **Ajuste fino (até 3 rodadas):** com o CLP em RUN, LIGA acionado e o PID controlando, use **Medir resposta do CLP**. A bancada muda o setpoint em 10 pontos, mede ~75 s (overshoot, variação final, tempo de subida) e propõe Kp/Ti corrigidos; aplique e meça de novo. Depois de 3 rodadas a melhora para.
+5. Sem o botão? Digite à mão em PID_Nivel → **Configuration → PID Parameters** (Enable manual entry).
 
-Se o seu CLP não for Siemens, a seção "Converter para o seu CLP" do cartão mostra os mesmos valores em outras unidades (ganho em %, tempos em ms, repetições por minuto).
+> O PLCSIM Advanced simula só **S7-1500** e ET200SP (não S7-1200): use a CPU 1511-1 PN.
 
+Se o seu CLP não for Siemens, a seção "Converter para o seu CLP" do cartão mostra os mesmos valores em outras unidades.
 ## 4. Testar com CLP virtual (PLCSIM Advanced)
 
 1. PLCSIM Advanced → modo de rede **TCP/IP (single adapter)** e use o adaptador "Siemens PLCSIM Virtual Ethernet Adapter" (faixa 169.254.x.x, não mexe na rede do PC).

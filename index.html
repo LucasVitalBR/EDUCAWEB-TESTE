@@ -956,7 +956,7 @@ const pt = (() => {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("max")) { box.classList.remove("max"); document.body.style.overflow = ""; label(); if (typeof closeWiring === "function") closeWiring(); } });
 })();
 let load3dP = null;
-const BUILD = "20261206-208"; // muda a cada versão para o navegador não usar arquivos antigos do cache
+const BUILD = "20261206-209"; // muda a cada versão para o navegador não usar arquivos antigos do cache
 // Reportar erro: mesmo formulário dos outros simuladores, já com o programa e a versão preenchidos
 (() => { const a = document.getElementById("btnReport"); if (a) a.href = "https://docs.google.com/forms/d/e/1FAIpQLScvwhxR_dPJLsjz-sLVfchfGrIAKXNVmgeXWEyI-qpZTwqw0g/viewform?usp=pp_url&entry.1089698257=" + encodeURIComponent("NívelWEB (bancada de nível)") + "&entry.1902876557=" + encodeURIComponent("Beta " + BUILD); })();
 function load3dAll() { if (!load3dP) load3dP = loadScript("vendor/three-bundle.js").then(() => loadScript("app-clp.js?v=" + BUILD)).then(() => loadScript("modo-direto.js?v=" + BUILD)).then(() => loadScript("modo-ispsoft.js?v=" + BUILD)).then(() => loadScript("vendor/cfw500-img.js?v=" + BUILD)).then(() => loadScript("app-drives.js?v=" + BUILD)).then(() => loadScript("app-3d.js?v=" + BUILD)).then(() => loadScript("painel-clp.js?v=" + BUILD)); return load3dP; }

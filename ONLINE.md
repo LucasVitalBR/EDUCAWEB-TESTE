@@ -190,3 +190,6 @@ Princípio: a imperfeição vem da **bancada (planta)**, igual para qualquer CLP
 
 - [x] Cartão **Ajuste fino**: com o CLP em RUN e o PID controlando, a bancada muda o setpoint em 10 pontos, mede overshoot, variação final e tempo de subida da resposta **real do PID** e sugere Kp e Ti corrigidos (**Aplicar ganhos corrigidos no CLP**). Limite de **3 rodadas** (depois a medição não melhora mais; botão Zerar rodadas). Sem nenhuma rodada o PID fica no cenário menos eficiente (ganhos de fábrica).
 - [x] Teste no PLCSIM partindo de Kp 13,5 / Ti 7,5 (agressivo): variação final **±8,3 → ±4,7 → ±1,2 pontos** em 3 rodadas (Kp 13,5 → 8,8 → 5,7; Ti 7,5 → 10,5 → 14,7 s).
+
+## Passo a passo Siemens com prints (BUILD 209)
+Guia Siemens refeito no padrao do Delta: 20 prints reais (TIA Portal V20, PLCSIM Advanced e site local) em guia/siemens-*.png (originais em guia/orig). Novo passo do Ajuste fino (3 rodadas), aviso de que o PLCSIM Advanced so simula S7-1500, problemas comuns novos e secao 3b do TUTORIAL-SIEMENS.md atualizada. Comentarios dos blocos de exemplo reimportados com UTF-8 BOM para os acentos aparecerem certos no TIA.
