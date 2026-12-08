@@ -1425,7 +1425,7 @@
     terminalStrip(dg, -0.16, 0.98, [3, 1, 1, 0, 0, 0, 0, 2, 2, 0, 0, 0, 3]);
     S.drv3d = {}; S.clickables = S.clickables || [];
     const DRV_TIP = {
-      cfw500: "Inversor <b>CF-500</b> já parametrizado: parte pelo <b>Y0</b> do CLP e a velocidade vem do <b>D1116</b> (4–20 mA, 0 a 60 Hz); sem o D1116 mapeado ele vai a 60 Hz; com o D1116 mapeado e igual a 0 fica na frequência mínima (3 Hz, ~5 %). Rampas de 10 s (padrão de fábrica).",
+      cfw500: "Inversor <b>CF-500</b> já parametrizado: parte pelo <b>Y0</b> do CLP e a velocidade vem do <b>D1116</b> (4–20 mA, 0 a 60 Hz); se o programa nunca escreve no D1116 ele vai a 60 Hz; depois de escrever (ou com o D1116 no mapa), 0 fica na frequência mínima (3 Hz, ~5 %). Rampas de 10 s (padrão de fábrica).",
     };
     const mkDrive = (key, x, w, h, d, body) => {
       const g = new T.Group(); g.position.set(x, 1.6, 0.04); dg.add(g);
@@ -2110,7 +2110,7 @@
     const AA = S.aaTest;   // ensaio do auto ajuste: a bancada assume o comando e a referência da bomba
     const cmd = !S.ui.emerg && (AA ? true : clp ? !!PL.io.Y[0] : !!L.pump);                                   // Y0 (ou botão local) fecha a entrada de partida
     let ai = clp ? (PL.aoUsed() ? clamp((PL.io.D[1116] || 0) / RAO, 0, 1) : clamp(L.fvCmd / 100, 0, 1)) : null;   // AO CH0 do CLP (D1116) → entrada 4–20 mA
-    const refDoAluno = !!(window.ISP && ISP.active && ISP.cfg.dRef != null) || !!(window.SALA && SALA.refRemota && SALA.refRemota());   // sala de aula: a referência vem do CLP do grupo (mesma regra do computador dele)   // o programa do aluno manda a referência (D1116): 0 = frequência mínima do CFW500 (3 Hz, ~5 %), sem forçar 100 %
+    const refDoAluno = !!(window.ISP && ISP.active && (ISP.cfg.dRef != null || ISP.refVista)) || !!(window.SALA && SALA.refRemota && SALA.refRemota());   // sala de aula: a referência vem do CLP do grupo (mesma regra do computador dele)   // o programa do aluno manda a referência (D1116): 0 = frequência mínima do CFW500 (3 Hz, ~5 %), sem forçar 100 %
     if (clp && ai != null && !refDoAluno && !((PL.io.D[1116] || 0) > 0)) ai = 1;   // parâmetros automáticos: se o programa não manda velocidade (D1116 = 0), o inversor vai a 100 % (60 Hz) para encher o tanque
     if (AA) ai = clamp(AA.u / 100, 0, 1);
     else if (clp && ai != null) {   // detector do tipo de controle: observa a referência de velocidade que o CLP escreve (qualquer marca)
@@ -2390,10 +2390,10 @@
     const blocked = !!(S.valves && S.valves.some(x => !x.open)); S.blocked = blocked;
     const nEff = clamp(L.motorN || 0, 0, 1.25) * (L.motorDir < 0 ? 0.25 : 1);   // vazão ∝ rotação (lei de afinidade); ao contrário, a centrífuga entrega pouco
     L.Q = vyCmd && L.pumpOn && !blocked ? 16 * L.fv / 100 * nEff : 0;   // bomba: 16 L/min no máximo (80 % da vazão máxima do dreno, 20 L/min): com o dreno 100 % aberto ela nunca alcança 80 % de nível (fica em ~64 %); com o dreno em 80 % ou menos ela alcança, devagar
-    // vazão real nunca é uma reta: ondulação lenta e pequena (~±1,5 %) em torno do valor, como turbulência e pulsação da bomba
+    // vazão real nunca é uma reta: ondulação pequena (~±0,5 %) em torno do valor, como turbulência e pulsação da bomba
     L.qn = (L.qn || 0) + ((Math.random() * 2 - 1) - (L.qn || 0)) * Math.min(1, dt * 3);
-    L.qd = (L.qd || 0) + ((Math.random() * 2 - 1) - (L.qd || 0)) * Math.min(1, dt * 0.35);   // deriva lenta da vazão (~±5 %): bomba e tubulação nunca entregam exatamente o mesmo valor
-    if (L.Q > 0) L.Q = Math.max(0, L.Q * (1 + 0.10 * L.qn + 1.2 * L.qd + 0.006 * Math.sin(performance.now() / 1000 * 2.3)));
+    L.qd = (L.qd || 0) + ((Math.random() * 2 - 1) - (L.qd || 0)) * Math.min(1, dt * 0.35);   // deriva lenta da vazão (~±1,5 %; total com a ondulação ~±2 %): bomba e tubulação nunca entregam exatamente o mesmo valor
+    if (L.Q > 0) L.Q = Math.max(0, L.Q * (1 + 0.033 * L.qn + 0.36 * L.qd + 0.002 * Math.sin(performance.now() / 1000 * 2.3)));
     L.nzf = (L.nzf || 0) + ((Math.random() * 2 - 1) * 0.16 - (L.nzf || 0)) * Math.min(1, dt * 2.5);   // ruído fino de medição do LT-101 (~±0,1 cm)
     L.nzs = (L.nzs || 0) + ((Math.random() * 2 - 1) - (L.nzs || 0)) * Math.min(1, dt * 0.18);   // ondulação lenta da superfície (marolas): a leitura passeia alguns % em volta do valor
     L.nz = L.nzf + 14 * L.nzs;

@@ -71,7 +71,7 @@
     }
     if (!r.ok) { ISP.msg = r.error; ISP.active = false; ISP.render(); return; }
     const P = PLCo(); ISP._aoUsed = P.aoUsed; P.aoUsed = () => true;           // a referência de velocidade vem do programa do software do CLP
-    P.run = true; P.firstScan = false; P.io.Y.fill(false);
+    P.run = true; P.firstScan = false; P.io.Y.fill(false); ISP.refVista = false;   // refVista: o programa já escreveu na referência (a partir daí 0 = velocidade mínima)
     if (window.MD && MD.demo) { const bd = document.getElementById("b3demo"); if (bd) bd.click(); else MD.toggleDemo(); }   // conectar ao CLP encerra a demonstração: só um modo manda na bomba
     ISP.active = true; ISP.ok = true; ISP.msg = rede() ? "Conectado ao CLP em " + ISP.cfg.host + ":" + ISP.cfg.mport + ". O CLP precisa estar em RUN." : "Conectado (porta " + ISP.cfg.port + "). O CLP precisa estar em RUN no software do CLP."; ISP.render();
     if (window.App3D && App3D.refreshHud) App3D.refreshHud();
@@ -95,6 +95,8 @@
     try { const a = document.createElement("a"); a.href = "nivelponte://iniciar"; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {}
     setTimeout(reconectar, 2500);
   }
+  // registrador da referência de velocidade: o do mapa; no Delta, com o campo vazio, vale a saída analógica D1116 (o inversor está ligado nela)
+  const regRef = () => ISP.cfg.dRef != null ? ISP.cfg.dRef : (rede() ? null : 1116);
   // chamado a cada passo da simulação (plcCycle): a troca de dados é assíncrona, ~8 por segundo
   // estado (1/0) que cada endereço X recebe do mapa de E/S, conforme os dispositivos do 3D (NA/NF respeitado); sem efeito colateral
   ISP.calcX = function (io) {
@@ -117,13 +119,14 @@
       if (c.dKp != null) d[c.dKp] = Math.round(ISP.ganhos.kp * 100); if (c.dTi != null) d[c.dTi] = Math.round(ISP.ganhos.ti * 10); if (c.dTd != null) d[c.dTd] = Math.round(ISP.ganhos.td * 10);
     }
     if (c.dSp != null) d[c.dSp] = io.D[200] || 0;   // setpoint de temperatura vem do painel do simulador (10 = 1 °C)
+    const dr = regRef();
     ISP.busy = true;
-    post("xchg", { x, d, ry: 16, rd: c.dRef == null ? [] : [c.dRef] }).then(r => {
+    post("xchg", { x, d, ry: 16, rd: dr == null ? [] : [dr] }).then(r => {
       ISP.busy = false; if (!ISP.active) return;
       if (!r.ok) { ISP.ok = false; ISP.msg = "Sem comunicação com " + alvo() + ", tentando reconectar… (" + r.error + ")"; ISP.render(); reconectar(); return; }
       const wasOk = ISP.ok; ISP.ok = true; ISP.n++; ISP.lastY = r.y;
       for (const k in YIDX) io.Y[YIDX[k]] = c.y[k] == null ? false : !!r.y[c.y[k]];
-      io.D[1116] = c.dRef == null ? 0 : ((r.d[c.dRef] || 0) << 16 >> 16);   // o registrador tem sinal: -100 chega como 65436 e não pode virar 100 % (negativo = velocidade mínima)
+      io.D[1116] = dr == null ? 0 : ((r.d[dr] || 0) << 16 >> 16); if (io.D[1116] !== 0) ISP.refVista = true;   // o registrador tem sinal: -100 chega como 65436 e não pode virar 100 % (negativo = velocidade mínima)
       if (!wasOk) { ISP.msg = rede() ? "Comunicando com o CLP." : "Comunicando com o simulador."; ISP.render(); }
     }).catch(e => { ISP.busy = false; ISP.ok = false; ISP.msg = "a ponte parou de responder, tentando reiniciar…"; ISP.render(); reiniciarPonte(); });
   };
@@ -136,7 +139,7 @@
     const dd = (v, nome, val) => v == null ? "" : nomeD(v) + " (" + nome + ") = " + val;
     return '<div class="small" style="margin-top:6px">Entradas enviadas ao CLP · clique para alternar</div><div>' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(input).join("") + '</div>' +
       '<div class="small" style="margin-top:4px">Saídas lidas do CLP</div><div>' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(i => led(nomeY(i), y[i])).join("") + '</div>' +
-      '<div class="small" style="margin-top:4px;color:var(--muted)">' + [dd(ISP.cfg.dTemp, "temperatura", io.D[1111] || 0), dd(ISP.cfg.dSp, "setpoint", io.D[200] || 0), dd(ISP.cfg.dRef, "referência da bomba", (io.D[1116] || 0) + " → " + Math.round((io.D[1116] || 0) / 40) + " %")].filter(Boolean).join(" · ") + '</div>' +
+      '<div class="small" style="margin-top:4px;color:var(--muted)">' + [dd(ISP.cfg.dTemp, "temperatura", io.D[1111] || 0), dd(ISP.cfg.dSp, "setpoint", io.D[200] || 0), dd(regRef(), "referência da bomba", (io.D[1116] || 0) + " → " + Math.round((io.D[1116] || 0) / 40) + " %")].filter(Boolean).join(" · ") + '</div>' +
       '<div class="small" style="margin-top:4px">Dica: clique nas boias e no termostato do 3D para forçar o contato.' + (forced.length ? ' <b>Forçados: ' + forced.join(", ") + '</b> <button class="b3" id="ispRel">Soltar</button>' : "") + '</div>';
   }
   ISP.render = function (box) {

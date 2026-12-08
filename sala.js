@@ -506,7 +506,7 @@
       { const mt = SALA.modoTeste(); if (mt !== !!SALA._mt) { SALA._mt = mt; diag(mt ? "modo teste: o professor está testando na bancada do telão (bancada daqui só mostra)" : "fim do modo teste: os comandos voltaram para este computador"); toast(mt ? `${icon("lock")}<b>Modo teste</b>: o professor está testando o programa do grupo no telão` : `${icon("check")}Fim do modo teste: a bancada voltou para o grupo`); if (window.App3D && App3D.refreshHud) App3D.refreshHud(); renderSoon(); } }
       // dreno do grupo: manda junto a hora da última mudança; o telão aplica quando o grupo mexe (vale a última mudança, de qualquer lado)
       if (window.App3D && App3D.estado) { const e = App3D.estado(), k = e.drain + ":" + e.drainPct; if (k !== SALA._drKey) { SALA._drKey = k; SALA._drT = Date.now(); } SALA.drenoLocal = { on: e.drain, pct: e.drainPct, t: SALA._drT }; }
-      if (SALA.canal) { const P = window.PLC, I = window.ISP; SALA.canal.send("out", { ts: SALA.lastIn ? SALA.lastIn.ts : 0, Y: [0, 1, 2, 3, 4].map(i => !!(P && P.io.Y[i])), d: P ? P.io.D[1116] | 0 : 0, ok: !!(I && I.active && I.ok), ref: !!(I && I.cfg && I.cfg.dRef != null), drv: window.DRV ? DRV.sel : "direta", dr: SALA.drenoLocal || null }); }
+      if (SALA.canal) { const P = window.PLC, I = window.ISP; SALA.canal.send("out", { ts: SALA.lastIn ? SALA.lastIn.ts : 0, Y: [0, 1, 2, 3, 4].map(i => !!(P && P.io.Y[i])), d: P ? P.io.D[1116] | 0 : 0, ok: !!(I && I.active && I.ok), ref: !!(I && I.cfg && (I.cfg.dRef != null || I.refVista)), drv: window.DRV ? DRV.sel : "direta", dr: SALA.drenoLocal || null }); }
       if (SALA.canal) renderSoon();
     } else if (SALA.role === "prof" && window.PLC) {
       for (const [g, c] of canais) c.send("in", entradasPara(g));
