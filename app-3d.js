@@ -100,21 +100,27 @@
     orientY(o, d);
     parent.add(o); return o;
   }
-  function elbow(corner, d1, d2, R, r, m, parent) {
+  function elbow(corner, d1, d2, R, r, m, parent, joelho) {
     const u = d2.clone().negate(), z = new T.Vector3().crossVectors(u, d1);
     const C = corner.clone().addScaledVector(d1, -R).addScaledVector(d2, R);
     const o = mesh(new T.TorusGeometry(R, r, 16, 18, Math.PI / 2), m);
     o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(u, d1, z));
     o.position.copy(C); parent.add(o);
-    weld(corner.clone().addScaledVector(d1, -R), d1, r, parent);
-    weld(corner.clone().addScaledVector(d2, R), d2, r, parent);
+    for (const [d, sg] of [[d1, -1], [d2, 1]]) {
+      const fim = corner.clone().addScaledVector(d, sg * R);
+      if (!joelho) { weld(fim, d, r, parent); continue; }
+      // joelho roscado: bolsa mais grossa nas duas pontas, com um aro na boca
+      const L = r * 0.9, c = fim.clone().addScaledVector(d, sg * L / 2);
+      pipe(c.clone().addScaledVector(d, -L / 2), c.clone().addScaledVector(d, L / 2), r * 1.2, m, parent);
+      weld(fim.clone().addScaledVector(d, sg * L), d, r * 1.14, parent);
+    }
   }
   function weld(p, dir, r, parent) {
     const ring = mesh(new T.TorusGeometry(r * 1.02, r * 0.12, 8, 24), M.weld, false);
     ring.quaternion.setFromUnitVectors(v3(0, 0, 1), dir); ring.position.copy(p); parent.add(ring);
   }
   function pipeRun(pts, r, m, parent, opt = {}) {
-    const R = opt.bend || r * 3.2, n = pts.length;
+    const R = opt.joelho ? r * 1.35 : opt.bend || r * 3.2, n = pts.length;
     const dirs = []; for (let i = 0; i < n - 1; i++) dirs.push(new T.Vector3().subVectors(pts[i + 1], pts[i]).normalize());
     for (let i = 0; i < n - 1; i++) {
       const a = pts[i].clone(), b = pts[i + 1].clone();
@@ -122,7 +128,7 @@
       if (i < n - 2) b.addScaledVector(dirs[i], -R);
       pipe(a, b, r, m, parent);
     }
-    for (let i = 1; i < n - 1; i++) elbow(pts[i], dirs[i - 1], dirs[i], R, r, m, parent);
+    for (let i = 1; i < n - 1; i++) elbow(pts[i], dirs[i - 1], dirs[i], R, r, m, parent, opt.joelho);
     if (opt.flangeStart) flange(pts[0], dirs[0], r, parent);
     if (opt.flangeEnd) flange(pts[n - 1], dirs[n - 2], r, parent);
   }
@@ -842,52 +848,22 @@
     P(new T.BoxGeometry(0.74, 0.03, 0.3), skid, v3(0.09, 0.03, 0));
     for (const z of [-0.14, 0.14]) P(new T.BoxGeometry(0.74, 0.05, 0.02), skid, v3(0.09, 0.025, z));
     P(new T.BoxGeometry(0.72, 0.004, 0.28), mat(0x8A939C, 0.6, 0.4), v3(0.09, 0.047, 0));
-    // motor elétrico (verde), aletas, tampas, caixa de ligação, pés e olhal
-    const green = new T.MeshStandardMaterial({ color: 0x1A1C20, metalness: 0.35, roughness: 0.42 }), greenD = new T.MeshStandardMaterial({ color: 0x101215, metalness: 0.35, roughness: 0.45 });   // motor preto (industrial), como na bancada real
-    S.pumpMats = [[green, new T.Color(0x1A1C20)], [greenD, new T.Color(0x101215)]]; S.pumpT = 25; S.pumpBurnt = false; S.pumpSmokeT = 0;
+    // motobomba WEG W22: modelo 3D de bomba-weg-azul.js, girado 180° para a sucção ficar à esquerda e o recalque atrás
+    const bm = window.BOMBA3D.criar({ T, M, v3, at, canvasTex, mat, mesh, cylX, cylZ });
+    bm.objeto.rotation.y = Math.PI; bm.objeto.scale.setScalar(1.5); bm.objeto.position.set(0.22, 0.047, 0); pump.add(bm.objeto);
+    bm.controles[0].aplicar(1);   // caixa de ligação com a tampa
+    S.pumpFan = bm.eixo;
+    S.pumpMats = bm.carcaca.map(m => [m, m.color.clone()]); S.pumpT = 25; S.pumpBurnt = false; S.pumpSmokeT = 0;
     S.clickables = S.clickables || []; S.clickables.push({ obj: pump, tag: 'BOMBA-MOTOR', fn: () => { if (S.pumpBurnt) replacePump(); else tip('<b>Motor da bomba</b> a ' + fmt(S.pumpT || 25, 0) + ' °C. Com o registro fechado ele gira sem vazão e sobreaquece.', ''); } });
-    P(cylX(0.092, 0.25, 28), green, v3(0.27, 0.17, 0));
-    const noRayP = () => {};
-    for (let i = 0; i < 16; i++) { const an = i / 16 * Math.PI * 2; if (Math.abs(Math.sin(an)) < 0.3 && Math.cos(an) < 0) continue; const fn = P(new T.BoxGeometry(0.22, 0.012, 0.01), green, v3(0.27, 0.17 + Math.sin(an) * 0.096, Math.cos(an) * 0.096)); fn.rotation.x = -an; fn.raycast = noRayP; }
-    P(cylX(0.088, 0.03, 32), greenD, v3(0.135, 0.17, 0));
-    P(cylX(0.088, 0.03, 32), greenD, v3(0.405, 0.17, 0));
-    P(cylX(0.092, 0.06, 32), mat(0x24272C, 0.4, 0.45), v3(0.45, 0.17, 0));
-    P(new T.BoxGeometry(0.085, 0.06, 0.085), green, v3(0.27, 0.285, 0));
-    P(new T.BoxGeometry(0.09, 0.008, 0.09), greenD, v3(0.27, 0.318, 0));
-    gland(pump, v3(0.27, 0.285, -0.0425), v3(0, 0, -1), 0.008); // saída de cabos para trás, rumo à eletrocalha
-    for (const x of [0.2, 0.34]) P(new T.BoxGeometry(0.05, 0.06, 0.2), greenD, v3(x, 0.08, 0));
-    P(new T.TorusGeometry(0.014, 0.004, 8, 16).rotateY(Math.PI / 2), M.steel, v3(0.33, 0.275, 0));
-    // ventilador (gira) visível na grade da tampa
-    const fan = new T.Group(); fan.position.set(0.482, 0.17, 0); pump.add(fan); S.pumpFan = fan;
-    for (let i = 0; i < 6; i++) { const sp = mesh(new T.BoxGeometry(0.004, 0.16, 0.018), mat(i % 2 ? 0xE6EAEE : 0xD62718, 0.3, 0.5), false); sp.rotation.x = i * Math.PI / 6; fan.add(sp); }   // pás alternadas branca/vermelha: dá para ver que giram
-    fan.add(mesh(cylX(0.022, 0.01, 16), mat(0xF2C318, 0.3, 0.5), false));
-    for (let i = 1; i <= 3; i++) P(new T.TorusGeometry(i * 0.028, 0.003, 6, 32).rotateY(Math.PI / 2), mat(0x3A3E45, 0.4, 0.45), v3(0.481, 0.17, 0));
-    // eixo, protetor de acoplamento (cinza com borda amarela) e mancal
-    P(cylX(0.013, 0.08, 16), M.chrome, v3(0.08, 0.17, 0));
-    const guard = mat(0xB9C0C7, 0.5, 0.45, { side: T.DoubleSide }), yellow = mat(0xE8C21C, 0.3, 0.45);
-    const gd = P(new T.CylinderGeometry(0.075, 0.075, 0.075, 24, 1, true, 0, Math.PI), guard, v3(0.085, 0.17, 0)); gd.rotation.set(0, 0, Math.PI / 2);
-    for (const x of [0.048, 0.122]) { const e = P(new T.TorusGeometry(0.075, 0.005, 6, 28, Math.PI), yellow, v3(x, 0.17, 0)); e.rotation.set(0, Math.PI / 2, 0); }
-    P(cylX(0.048, 0.07, 24), mat(0x9AA3AD, 0.55, 0.4), v3(0.015, 0.17, 0));
-    P(new T.BoxGeometry(0.06, 0.1, 0.12), mat(0x9AA3AD, 0.55, 0.4), v3(0.015, 0.1, 0));
-    // voluta (carcaça) com nervuras, bocal axial de sucção e bocal de recalque no topo
-    const casing = mat(0x9AA3AD, 0.6, 0.38);
-    P(cylX(0.112, 0.075, 40), casing, v3(-0.04, 0.17, 0));
-    g_spiral(pump, casing);
-    for (let i = 0; i < 10; i++) { const an = i / 10 * Math.PI * 2; P(new T.BoxGeometry(0.006, 0.02, 0.012), casing, v3(-0.002, 0.17 + Math.sin(an) * 0.1, Math.cos(an) * 0.1)).rotation.x = -an; }
-    for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2; P(cylX(0.006, 0.012, 6), M.bolt, v3(-0.08, 0.17 + Math.sin(an) * 0.095, Math.cos(an) * 0.095)); }
-    P(cylX(0.08, 0.02, 32), casing, v3(-0.085, 0.17, 0));
-    P(cylX(0.032, 0.06, 20), casing, v3(-0.125, 0.17, 0));
-    flange(v3(-0.155, 0.17, 0), v3(-1, 0, 0), 0.026, pump, 4);
-    P(new T.CylinderGeometry(0.028, 0.034, 0.05, 20), casing, v3(-0.03, 0.29, 0));
     S.pumpLamp = new T.MeshStandardMaterial({ color: 0x224433, emissive: 0x000000 });
-    P(new T.SphereGeometry(0.012, 12, 8), S.pumpLamp, v3(0.29, 0.31, 0.047));
+    P(new T.SphereGeometry(0.012, 12, 8), S.pumpLamp, v3(0.238, 0.258, 0.135));
     // sucção axial (sai do fundo do tanque de acrílico e entra pela frente da voluta)
-    pipeRun([v3(1.7, 0.64, -1.0), v3(1.7, 0.17, -1.0), v3(1.7, 0.17, -0.62), v3(0.78, 0.17, -0.62), v3(0.78, 0.17, -0.95), v3(0.895, 0.17, -0.95)], 0.026, M.water, root, { flangeStart: true, flangeEnd: true });
-    handValve(root, v3(0.78, 0.17, -0.79), v3(0, 0, -1), 0.026);
+    pipeRun([v3(1.7, 0.64, -1.0), v3(1.7, 0.17, -1.0), v3(1.7, 0.17, -0.62), v3(0.72, 0.17, -0.62), v3(0.72, 0.17, -0.95), v3(0.72, 0.7, -0.95), v3(0.9025, 0.7, -0.95), v3(0.9025, 0.49, -0.95)], 0.026, M.water, root, { flangeStart: true, joelho: true });   // chega na união da própria bomba, sem flange
+    handValve(root, v3(0.72, 0.17, -0.79), v3(0, 0, -1), 0.026);
     handValve(root, v3(1.02, 0.45, -0.68), v3(0, 0, 1), 0.024);
     // recalque com trecho para a solenoide (VY)
     const Y = 0.45, Z = -0.35, R = 0.024;
-    pipeRun([v3(1.02, 0.31, -0.95), v3(1.02, Y, -0.95), v3(1.02, Y, Z), v3(1.24, Y, Z)], R, M.water, root, { flangeStart: true, flangeEnd: true });
+    pipeRun([v3(1.02, 0.12, -1.175), v3(1.02, 0.12, -1.25), v3(1.02, Y, -1.25), v3(1.02, Y, Z), v3(1.24, Y, Z)], R, M.water, root, { flangeEnd: true, joelho: true });
     pipe(v3(1.24, Y, Z), v3(2.26, Y, Z), R, M.water, root); flange(v3(2.26, Y, Z), v3(1, 0, 0), R, root, 4);
     pipeRun([v3(2.46, Y, Z), v3(2.75, Y, Z), v3(2.75, Y, -1.0), v3(2.75, 0.62, -1.0)], R, M.water, root, { flangeStart: true, flangeEnd: true });
     support(1.6, Z, Y, R, root, "x"); support(2.75, -0.7, Y, R, root, "z");
@@ -1541,7 +1517,7 @@
       const dz = []; for (let i = 0; i <= 4; i++) { const a = (Math.PI / 2) * i / 4; dz.push(v(xd, YT - 0.06 + 0.06 * Math.cos(a), -1.39 - 0.06 * Math.sin(a))); }
       makeCable("TZ-104", [...riseTo(zi), v(xd - 0.6, YT, zi), ...tt, v(xd, YT, -1.37), ...dz, v(xd, TY - 0.25, -1.45), v(xd, 1.6, -1.45), v(xd, 0.9, -1.45), v(xd, 0.66, -1.44), v(xd, 0.545, -1.41), v(xd, 0.56, -1.375), tzE], { always: true }); }
     { const zi = ZIN["BOMBA"], xd = 1.3;        // sai da calha principal para baixo (trajeto clássico até a caixa do motor)
-      makeCable("BOMBA", [...riseTo(zi), v(xd - 0.6, YT, zi), ...dropAt(xd, zi), v(1.3, 2.4, -1.16), v(1.28, 1.8, -1.3), v(1.3, 0.6, -1.3), v(1.32, 0.24, -1.17), v(1.32, 0.285, -1.1), v(1.32, 0.285, -1.052)], { always: true }); }
+      makeCable("BOMBA", [...riseTo(zi), v(xd - 0.6, YT, zi), ...dropAt(xd, zi), v(1.3, 2.4, -1.16), v(1.28, 1.8, -1.3), v(1.3, 0.6, -1.3), v(1.14, 0.55, -1.2), v(1.12, 0.52, -0.9), v(1.12, 0.19, -0.845), v(1.18, 0.19, -0.845)], { always: true }); }
     { const zi = ZIN["VY-01"], lane = XL.VY;
       const bend = []; for (let i = 0; i <= 4; i++) { const a = (Math.PI / 2) * i / 4; bend.push(v(lane, YT - 0.1 + 0.1 * Math.cos(a), ZB - 0.1 + 0.1 * Math.sin(a))); }
       makeCable("VY-01", [...riseTo(zi), v(lane - 0.6, YT, zi), ...turnZ(lane, zi, +1), v(lane, YT, ZB - 0.14), ...bend, v(lane, TY - 0.45, ZB), v(lane, 1.2, ZB), v(lane, 0.96, ZB), v(lane + 0.002, 0.86, ZB + 0.05), v(2.36, 0.76, -0.385), v(2.36, 0.7, -0.35), v(2.36, 0.657, -0.35)], { lane, yPeel: 0.9 }); }
@@ -2420,9 +2396,9 @@
     for (let i = 0; i < 6; i++) S.ac.add(at(mesh(new T.BoxGeometry(0.14, 0.008, 0.008), mat(0x2B2F36), false), v3(0.12, 0.007, 0.39 + i * 0.05)));
     // setas de fluxo na tubulação
     A.suc = flowSleeves(S.bench, [
-      [v3(1.7, 0.64, -1.0), v3(1.7, 0.17, -1.0), v3(1.7, 0.17, -0.62), v3(0.78, 0.17, -0.62), v3(0.78, 0.17, -0.95), v3(0.895, 0.17, -0.95)]], 0.026);
+      [v3(1.7, 0.64, -1.0), v3(1.7, 0.17, -1.0), v3(1.7, 0.17, -0.62), v3(0.72, 0.17, -0.62), v3(0.72, 0.17, -0.95), v3(0.72, 0.7, -0.95), v3(0.9025, 0.7, -0.95), v3(0.9025, 0.49, -0.95)]], 0.026);
     A.dis = flowSleeves(S.bench, [
-      [v3(1.02, 0.31, -0.95), v3(1.02, 0.45, -0.95), v3(1.02, 0.45, -0.35), v3(1.24, 0.45, -0.35)],
+      [v3(1.02, 0.12, -1.175), v3(1.02, 0.12, -1.25), v3(1.02, 0.45, -1.25), v3(1.02, 0.45, -0.35), v3(1.24, 0.45, -0.35)],
       [v3(1.46, 0.45, -0.35), v3(1.74, 0.45, -0.35)], [v3(1.98, 0.45, -0.35), v3(2.26, 0.45, -0.35)],
       [v3(2.46, 0.45, -0.35), v3(2.75, 0.45, -0.35), v3(2.75, 0.45, -1.0), v3(2.75, 0.62, -1.0)],
       [v3(2.75, 1.175, -1.0), v3(2.75, 1.4, -1.0), v3(2.23, 1.4, -1.0)]], 0.024);
