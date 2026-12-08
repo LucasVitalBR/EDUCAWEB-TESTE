@@ -12,6 +12,9 @@
   const lvlSpCounts = () => { const L = S.lvl, kPa = 9.81 * (LVL_CM * (L ? L.spN : 50) / 100) / 100; return Math.round(Math.min(1, kPa / 10) * 2000); };   // setpoint de nível (painel) na mesma escala do D1110 (LT-101, sem o erro de zero)
   const ltInfo = Lp => { const cmReal = LVL_CM * Lp / 100, cm = Math.max(0, cmReal + ltZero + ((S.lvl && S.lvl.nz) || 0)), kPa = 9.81 * cm / 100, f = Math.min(1, kPa / 10); return { cmReal, cm, kPa, mA: 4 + 16 * f, counts: Math.round(f * 2000) }; };   // P = ρ·g·h (ρ = 1000 kg/m³), faixa 0–10 kPa = 4–20 mA = 0–2000
   function setLtZero(v) { ltZero = Math.max(-10, Math.min(10, Math.round((+v || 0) * 2) / 2)); try { localStorage.setItem("nivel-lt-zero", String(ltZero)); } catch (e) { } if (S.proc) updateReadings(); }
+  const sinal = v => v > 0 ? "+" : "";
+  const ltErro = () => { const p = ltZero / (1000 / 9.81) * 100; return sinal(p) + p.toFixed(1).replace(".", ",") + " % da faixa"; };
+  const ttErro = () => { const p = ttZero / 200 * 100; return sinal(p) + p.toFixed(1).replace(".", ",") + " % da faixa"; };
   const Tm = P => P.T + ttZero;   // temperatura que o TT-104 mede (real + erro de zero)
   function setTtZero(v) { ttZero = Math.max(-10, Math.min(10, Math.round((+v || 0) * 2) / 2)); try { localStorage.setItem("nivel-tt-zero", String(ttZero)); } catch (e) { } if (S.proc) updateReadings(); }
   window.__ttWired = true;   // a aba "Ligação do PT100" está fora por enquanto: o TT-104 conta como ligado
@@ -1858,8 +1861,8 @@
   function trendVals() {
     const L = S.lvl, P = S.proc, ln = ready("ln"), tq = ready("tq") && !!window.__ttWired;
     return {
-      spN: ln ? L.spN : null, pvN: ln ? ltInfo(L.L).cm / LVL_CM * 100 : null,
-      spT: tq ? P.sp : null, pvT: tq ? Tm(P) : null, heat: tq ? (P.heat ? 1 : 0) : null,
+      spN: ln ? L.spN : null, pvN: ln ? L.L : null,
+      spT: tq ? P.sp : null, pvT: tq ? P.T : null, heat: tq ? (P.heat ? 1 : 0) : null,
       rot: ln ? pumpPct() : null, q: ln ? (L.Q || 0) : null
     };
   }
@@ -2164,19 +2167,19 @@
       if (S.ltScreen) S.ltScreen.draw([fmt(q.cm), "LT-101 cm"]);
       if (S.lvRefScreen) S.lvRefScreen.draw([fmt(q.cmReal), "PADRÃO cm"]);
       lab("LT-101", fmt(q.cm) + " cm · " + fmt(q.mA, 2) + " mA");
-      const z4 = $("#b4zt"); if (z4) { const zt = (ltZero > 0 ? "+" : "") + fmt(ltZero) + " cm" + (ltZero === 0 ? " (calibrado)" : " (descalibrado)"); if (z4.textContent !== zt) z4.textContent = zt; } }
+      const z4 = $("#b4zt"); if (z4) { const zt = (ltZero > 0 ? "+" : "") + fmt(ltZero) + " cm" + (ltZero === 0 ? " (calibrado)" : " = " + ltErro() + " (descalibrado)"); if (z4.textContent !== zt) z4.textContent = zt; } }
     if (S.refScreen && P) { S.refScreen.draw([fmt(P.T), "PADRÃO °C"]); }
     if (P && ready("tq")) {
       const wired = !!window.__ttWired;
       const mA = wired ? 4 + 16 * clamp(Tm(P), 0, 200) / 200 : 0;
       if (S.hudOn) {
-        const z = $("#b3zt"); if (z) { const zt = (ttZero > 0 ? "+" : "") + fmt(ttZero) + " °C" + (ttZero === 0 ? " (calibrado)" : " (descalibrado)"); if (z.textContent !== zt) z.textContent = zt; }
+        const z = $("#b3zt"); if (z) { const zt = (ttZero > 0 ? "+" : "") + fmt(ttZero) + " °C" + (ttZero === 0 ? " (calibrado)" : " = " + ttErro() + " (descalibrado)"); if (z.textContent !== zt) z.textContent = zt; }
         const t3 = $("#t3");
-        setTxt("#pvT", wired ? fmt(Tm(P)) + " °C" : "sem sinal", wired && Math.abs(Tm(P) - P.sp) <= 2);
+        setTxt("#pvT", fmt(P.T) + " °C", Math.abs(P.T - P.sp) <= 2);   // valor real do processo
         if (t3 && S.detOpen) {
           const h3 = `
         <tr><td><b>Padrão (real)</b></td><td>${fmt(P.T)} °C</td><td>referência</td></tr>
-        <tr><td><b>TT-104 (lido)</b></td><td>${wired ? fmt(Tm(P)) + " °C" : "FALHA"}</td><td>${fmt(mA, 2)} mA</td></tr>
+        <tr><td><b>TT-104 (lido)</b></td><td>${wired ? fmt(Tm(P)) + " °C" : "FALHA"}</td><td>${fmt(mA, 2)} mA · erro ${ttErro()}</td></tr>
         <tr><td><b>Resistência</b></td><td colspan="2">${S.burnt ? "<span class='al'>QUEIMADA: substituir</span>" : fmt(P.Th, 0) + " °C (máx. 200)"}</td></tr>
         <tr><td><b>${window.PLC && window.PLC.run ? "CLP Y4" : "TIC-104"}</b></td><td>SP ${P.sp} °C</td><td>D200 = ${Math.round(P.sp * 10)}</td></tr>
         <tr><td><b>Saída</b></td><td>${P.trip ? "bloqueado" : P.heat ? "aquecendo" : "parado"}</td></tr>
@@ -2198,7 +2201,7 @@
     if (L && ready("ln")) {
       const PL = { X: PLCo().io.X };
       if (S.hudOn) {
-        const t4 = $("#t4"), qn = ltInfo(L.L), pn = qn.cm / LVL_CM * 100;
+        const t4 = $("#t4"), pn = L.L;   // valor real do processo
         setTxt("#pvN", fmt(pn, 0) + " %", Math.abs(pn - L.spN) <= 2);
         setTxt("#pvB", pumpPct() + " %", null);
         { const st = [];
@@ -2211,7 +2214,7 @@
           const q4 = ltInfo(L.L), d1110 = PLCo().io.D[1110];
           const h4 = `
         <tr><td><b>Nível padrão (real)</b></td><td>${fmt(q4.cmReal)} cm</td><td>referência</td></tr>
-        <tr><td><b>LT-101 (lido)</b></td><td>${fmt(q4.cm)} cm · ${fmt(q4.kPa, 2)} kPa</td><td>${fmt(q4.mA, 2)} mA · D1110 = ${d1110}</td></tr>
+        <tr><td><b>LT-101 (lido)</b></td><td>${fmt(q4.cm)} cm · ${fmt(q4.kPa, 2)} kPa</td><td>${fmt(q4.mA, 2)} mA · D1110 = ${d1110} · erro ${ltErro()}</td></tr>
         <tr><td><b>Setpoint (D201)</b></td><td>${L.spN} % · ${fmt(LVL_CM * L.spN / 100, 0)} cm</td><td>D201 = ${PLCo().io.D[201]}</td></tr>
         <tr><td><b>Rotação da bomba</b></td><td>${pumpPct()} %</td><td>D1116 = ${PLCo().io.D[1116] || 0}</td></tr>
         <tr><td><b>VY-01</b></td><td colspan="2">${L.vy ? "aberta (bobina energizada)" : "fechada"}</td></tr>
@@ -2409,7 +2412,7 @@
     // qualquer setpoint é alcançável com qualquer abertura, com folga para o PID (antes o dreno ia a 60 L/min e, aberto acima de 50 %, o nível empacava abaixo do setpoint)
     // dreno: a saída nunca é fixa (entupimento parcial, ar na tubulação) e leva alguns segundos para estabilizar quando a abertura ou o nível mudam
     L.dd = (L.dd || 0) + ((Math.random() * 2 - 1) - (L.dd || 0)) * Math.min(1, dt * 0.2);
-    const outAlvo = (L.drain ? 20 * clamp(L.drainPct, 0, 100) / 100 : 0) * Math.sqrt(Math.max(L.L, 0) / 100) * (1 + 1.4 * L.dd);   // dreno fechado = sem saída
+    const outAlvo = (L.drain ? 20 * clamp(L.drainPct, 0, 100) / 100 : 0) * Math.sqrt(Math.max(L.L, 0) / 100) * (1 + 0.2 * L.dd);   // dreno fechado = sem saída
     L.outL = (L.outL == null ? outAlvo : L.outL) + (outAlvo - (L.outL == null ? outAlvo : L.outL)) * Math.min(1, dt / 5 / 4);
     const out = Math.max(0, L.outL);
     // física da bancada (vale para qualquer CLP): a água leva ~2,5 s (tempo real) para percorrer a tubulação até o tanque (atraso) e a vazão sobe/desce com inércia (~2 s); o dt de stepLevel vem multiplicado por 5, por isso dt/5; por isso um controle agressivo passa do ponto e oscila
