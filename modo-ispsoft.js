@@ -123,7 +123,7 @@
       if (!r.ok) { ISP.ok = false; ISP.msg = "Sem comunicação com " + alvo() + ", tentando reconectar… (" + r.error + ")"; ISP.render(); reconectar(); return; }
       const wasOk = ISP.ok; ISP.ok = true; ISP.n++; ISP.lastY = r.y;
       for (const k in YIDX) io.Y[YIDX[k]] = c.y[k] == null ? false : !!r.y[c.y[k]];
-      io.D[1116] = c.dRef == null ? 0 : (r.d[c.dRef] || 0);
+      io.D[1116] = c.dRef == null ? 0 : ((r.d[c.dRef] || 0) << 16 >> 16);   // o registrador tem sinal: -100 chega como 65436 e não pode virar 100 % (negativo = velocidade mínima)
       if (!wasOk) { ISP.msg = rede() ? "Comunicando com o CLP." : "Comunicando com o simulador."; ISP.render(); }
     }).catch(e => { ISP.busy = false; ISP.ok = false; ISP.msg = "a ponte parou de responder, tentando reiniciar…"; ISP.render(); reiniciarPonte(); });
   };
