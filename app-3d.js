@@ -1430,25 +1430,24 @@
     const DRV_TIP = {
       cfw500: "Inversor <b>CF-500</b> já parametrizado: parte pelo <b>Y0</b> do CLP e a velocidade vem do <b>D1116</b> (4–20 mA, 0 a 60 Hz); se o programa nunca escreve no D1116 ele vai a 60 Hz; depois de escrever (ou com o D1116 no mapa), 0 fica na frequência mínima (3 Hz, ~5 %). Rampas de 10 s (padrão de fábrica).",
     };
-    const mkDrive = (key, x, w, h, d, body) => {
+    const mkDrive = (key, x, w, h, d) => {
       const g = new T.Group(); g.position.set(x, 1.6, 0.04); dg.add(g);
-      g.add(at(mesh(new T.BoxGeometry(w, h, d), mat(body, 0.25, 0.55)), v3(0, 0, d / 2)));
-      for (const sx of [-1, 1]) for (let i = 0; i < 9; i++) g.add(at(mesh(new T.BoxGeometry(0.004, h * 0.5, 0.006), mat(0x2A2D32, 0.3, 0.6)), v3(sx * (w / 2 + 0.002), h * 0.08, 0.03 + i * (d - 0.04) / 8)));
       g.add(at(mesh(new T.BoxGeometry(w + 0.03, h + 0.02, 0.006), M.alu), v3(0, 0, 0.003)));
-      const D = window.DRV && window.DRV.list[key], FW = (D && D.FW) || 400, FH = (D && D.FH) || 855;
-      const scr = (() => { const c = document.createElement("canvas"); c.width = FW; c.height = FH; const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return { c, t }; })();
-      const front = at(mesh(new T.PlaneGeometry(w * 0.98, h * 0.98), new T.MeshStandardMaterial({ map: scr.t, roughness: 0.5 }), false), v3(0, 0, d + 0.002)); g.add(front);
+      // modelo 3D do inversor (inversor-cfw500.js): origem na base, ampliado para a altura h usada na bancada
+      const inv = window.INV3D.criar({ T, v3, at, canvasTex, mat, mesh }), k = h / 0.189, kz = d / 0.15;
+      inv.controles[0].aplicar(1);   // com a tampa dos bornes
+      inv.objeto.scale.set(k, k, kz); inv.objeto.position.set(0, -h / 2, d / 2 + 0.006); g.add(inv.objeto);
       // cabos de saída do inversor descendo para a canaleta
       for (let k = 0; k < 3; k++) { const wx = x - 0.03 + k * 0.03, z0 = 0.04 + d * 0.6; wireOn(dg, [[wx, 1.6 - h / 2, z0], [wx, 1.6 - h / 2 - 0.03, z0 + 0.012], ...dip(wx, 1.2, 1)], [wireM[0], wireM[1], wireM[2]][k], 0.003); }   // entram por rasgos da canaleta de baixo
-      S.drv3d[key] = { g, front, scr, h };
-      if (D) D.paint3D(scr.c);
+      S.drv3d[key] = { g, inv, h };
+      const D = window.DRV && window.DRV.list[key]; if (D) inv.mostrar(D.state);
       S.clickables.push({ obj: g, tag: key, fn: (hit, ev) => {
         goView("inversor");
         tip(DRV_TIP[key], "");
       } });
     };
-    mkDrive("cfw500", 0, 0.135, 0.353, 0.17, 0x3B4047);
-    S.vfd = S.drv3d.cfw500.g; S.vfdFront = S.drv3d.cfw500.front; S.vfdScreen = S.drv3d.cfw500.scr;
+    mkDrive("cfw500", 0, 0.14, 0.353, 0.19);
+    S.vfd = S.drv3d.cfw500.g;
     // fonte 24 V e régua de bornes
     psu(pn, 0.27, 1.38);
     terminalStrip(pn, -0.33, 1.04, [3, 1, 1, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 3]);
@@ -2125,7 +2124,7 @@
     for (const k in DV.list) {
       const D = DV.list[k], on = k === sel, r = D.step(dt, { di02: on && cmd, di1: on && cmd, ai: on ? ai : null });
       if (on) { L.motorN = Math.abs(r.n); L.motorDir = r.n < 0 ? -1 : 1; }
-      const o = S.drv3d && S.drv3d[k]; if (o && pt && D.paint3D(o.scr.c)) o.scr.t.needsUpdate = true;
+      const o = S.drv3d && S.drv3d[k]; if (o && pt) o.inv.mostrar(D.state);
     }
   }
   function setHud(on) {
