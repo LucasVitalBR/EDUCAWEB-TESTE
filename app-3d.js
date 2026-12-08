@@ -1258,34 +1258,9 @@
     // trilhos DIN e canaletas
     rail3d(pn, 0, 1.78, 0.78, [-0.37, 0, 0.37]); rail3d(pn, 0, 1.38, 0.78, [-0.37, -0.07, 0.3, 0.37]); rail3d(pn, -0.2, 1.04, 0.32, [-0.35, -0.05]);
     for (const y of [1.97, 1.58, 1.16]) duct3d(pn, 0, y, 0.78);
-    // CLP DVP20SX2 (modelo baseado no equipamento real, em escala 2:1 para ficar legível)
-    const PW = 0.16, PH = 0.2, PD = 0.11;
-    S.plcScreen = (() => { const c = document.createElement("canvas"); c.width = 512; c.height = 640; const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return { c, t }; })();
-    const plc = new T.Group(); plc.position.set(-0.2, 1.78, 0.04); pn.add(plc);
-    const body = mat(0xE6E8EA, 0.05, 0.55);
-    plc.add(at(mesh(new T.BoxGeometry(PW, PH, PD), body), v3(0, 0, PD / 2)));
-    plc.add(at(mesh(new T.BoxGeometry(0.014, PH * 0.97, PD * 0.92), mat(0xD3D6D9, 0.05, 0.6)), v3(-PW / 2 - 0.007, 0, PD / 2)));
-    for (let i = 0; i < 6; i++) plc.add(at(mesh(new T.BoxGeometry(0.002, PH * 0.6, 0.006), mat(0xBFC3C7)), v3(-PW / 2 - 0.0145, 0, 0.02 + i * 0.014)));
-    for (const x of [-0.045, 0.045]) plc.add(at(mesh(new T.BoxGeometry(0.03, 0.014, 0.03), body), v3(x, PH / 2 + 0.007, PD * 0.55)));
-    plc.add(at(mesh(new T.PlaneGeometry(PW, PH), new T.MeshStandardMaterial({ map: S.plcScreen.t, roughness: 0.55 }), false), v3(0, 0, PD + 0.0006)));
-    // bornes verdes destacáveis
-    const bt = canvasTex(128, 384, (g) => {
-      g.fillStyle = "#2DBE4E"; g.fillRect(0, 0, 128, 384);
-      for (let i = 0; i < 9; i++) { const y = 21 + i * 42.6;
-        g.fillStyle = "#1E8A39"; g.fillRect(4, y - 19, 120, 2);
-        g.fillStyle = "#145C27"; g.fillRect(14, y - 11, 34, 22);
-        g.fillStyle = "#9AA0A6"; g.beginPath(); g.arc(88, y, 14, 0, 7); g.fill();
-        g.strokeStyle = "#4A4F57"; g.lineWidth = 4; g.beginPath(); g.moveTo(80, y - 6); g.lineTo(96, y + 6); g.stroke(); }
-    });
-    const green = mat(0x2DBE4E, 0.05, 0.5), frontB = new T.MeshStandardMaterial({ map: bt, roughness: 0.5 });
-    const P2 = (cx, cy) => v3((cx / 512 - 0.5) * PW, (0.5 - cy / 640) * PH, PD);
-    const BL = [[262, 342, 84, 330], [262, 342, 350, 598], [408, 488, 84, 330], [408, 488, 350, 598]];
-    const wireCols = [0x2F6DB5, 0x1F2328, 0xB83A2E, 0x2F6DB5, 0x6E7782];
-    BL.forEach(([x0, x1, y0, y1], bi) => {
-      const w = (x1 - x0) / 512 * PW, h = (y1 - y0) / 640 * PH, c = P2((x0 + x1) / 2, (y0 + y1) / 2);
-      plc.add(at(mesh(new T.BoxGeometry(w, h, 0.018), [green, green, green, green, frontB, green]), v3(c.x, c.y, PD + 0.009)));
-      // os fios que saem destes bornes são desenhados na seção "Fiação" (mais abaixo), entrando pelos rasgos das canaletas
-    });
+    // CLP DVP20SX2: modelo 3D de clp-delta-dvp20sx2.js (escala 2:1), já com os fios que seguem para as canaletas
+    S.plcModel = window.CLP3D.criar({ T, v3, at, canvasTex, mat, mesh, cylX, cylZ });
+    const plc = S.plcModel.objeto; plc.position.set(-0.2, 1.78, 0.04); pn.add(plc);
     S.plc3d = plc;
     drawPlc();
     // Contatores e relés de interface no trilho DIN: as janelas verdes indicam bobinas energizadas.
@@ -1385,25 +1360,6 @@
       wire([[fy, 2.10, 0.12], ...hop(fy, xf, D1, 1, -1), ...hop(xf, k2x, D2, 1, -1), ...land(k2x, 1.38 + 0.022, faceZ, 1)], phaseMat[i], 0.0028);
       const k2out = 0.21 + i * 0.02;                     // saída de K2: canaleta de baixo, resistência
       wire([...land(k2x, 1.38 - 0.050, faceZ, -1).reverse(), ...hop(k2x, k2out, D3, 1, -1), [k2out, 0.89, 0.14], [k2out, 0.84, 0.14]], phaseMat[i], 0.0028);
-    });
-    const wc = (bi, k) => mat(wireCols[(bi + k) % wireCols.length], 0.1, 0.6);
-    // --- fios do CLP: entram de LADO no parafuso de cada borne verde (como no equipamento real), saem para a direita do CLP, sobem/descem em colunas e entram nos rasgos das canaletas
-    //     coluna da direita do CLP: bloco 2 (em cima: S/S, X0..X7) e bloco 3 (embaixo: C0, Y0..Y2, *, C1, Y3..Y5)
-    const plcTerm = (bi, row) => {       // posição do parafuso (x, y) de um borne e a borda direita do bloco; o parafuso fica a 88/128 da largura e a linha i a 21 + 42,6·i de 384 px
-      const [x0, x1, y0, y1] = BL[bi], cl = ((x0 + x1) / 2 / 512 - 0.5) * PW, ch = (0.5 - (y0 + y1) / 2 / 640) * PH, w = (x1 - x0) / 512 * PW, h = (y1 - y0) / 640 * PH;
-      return { sx: plc.position.x + cl - w / 2 + w * 88 / 128, sy: plc.position.y + ch + h / 2 - h * (21 + row * 42.6) / 384, ex: plc.position.x + cl + w / 2 };
-    };
-    const sideWire = (bi, row, lane, up, tail, color, radius) => {
-      const t = plcTerm(bi, row), xl = SLX0 + 16 * SLP + lane * SLP;   // coluna (alinhada ao rasgo da canaleta), começando logo à direita do CLP
-      const yMid = up ? D1 - SLE - 0.05 : D2 + SLE + 0.05;
-      wire([[t.sx, t.sy, 0.171], [t.ex + 0.003, t.sy, 0.172], [xl - 0.008, t.sy, 0.172], [xl, t.sy + (up ? 0.008 : -0.008), 0.172], [xl, yMid, 0.172], ...tail(xl)], color, radius);
-    };
-    // entradas (X) vão para a canaleta de cima: S/S, X0, X1, X2, X3, X4 (linhas 0 a 5); a coluna mais próxima fica com a linha mais alta, para os fios não se cruzarem
-    for (let r = 0; r <= 5; r++) sideWire(2, r, r, true, xl => dip(xl, D1, -1), wc(2, r), 0.0011);
-    // saídas (Y) vão para a canaleta do meio e daí às bobinas de KA1 e KA2: Y0 + C0 → KA1, Y4 + C1 → KA2 (a linha mais baixa fica na coluna mais próxima)
-    [[7, 0, -0.18, 1], [5, 1, -0.18, 0], [1, 2, -0.30, 1], [0, 3, -0.30, 0]].forEach(([row, lane, rx, pos]) => {
-      const rxx = rx + (pos ? -0.012 : 0.012);
-      sideWire(3, row, lane, false, xl => [...hop(xl, rxx, D2, 1, -1), ...land(rxx, 1.38 + 0.047, controlZ, 1)], pos ? wireM[3] : wireM[4], 0.0011);
     });
     // --- contatos de KA1/KA2 -> bobinas de K1/K2 (sobem pelas canaletas do meio e de cima, sem cruzar a frente dos contatores)
     [[-0.30, 0, [0.208, 0.256]], [-0.18, 1, [0.066, 0.094]]].forEach(([rx, n, coils]) => {
@@ -1592,45 +1548,15 @@
     buildBundleTies();
   }
   function drawPlc() {
-    if (!S.plcScreen) return;
+    if (!S.plcModel) return;
     if (S.panelInterior && S.panelIntVis === false) { S.plcDirty = true; return; }
-    const { c, t } = S.plcScreen, g = c.getContext("2d"), PL = window.PLC;
-    const X = PL ? PL.io.X : [], Y = PL ? PL.io.Y : [], run = !!(PL && PL.run);
-    let key = run ? "1" : "0";
-    for (let i = 0; i < 8; i++) key += X[i] ? "1" : "0";
-    for (let i = 0; i < 6; i++) key += Y[i] ? "1" : "0";
-    if (S.plcScreen.last === key) { S.plcDirty = false; return; }
-    S.plcScreen.last = key; S.plcDirty = false;
-    g.fillStyle = "#E6E8EA"; g.fillRect(0, 0, 512, 640);
-    g.fillStyle = "#DADDE0"; g.fillRect(0, 0, 512, 24); g.fillRect(0, 616, 512, 24);
-    g.fillStyle = "#4A4F57"; g.font = "bold 40px Arial"; g.textAlign = "left"; g.fillText("DVP20SX2", 22, 66);
-    const led = (x, y, on, col) => { if (on) { g.fillStyle = col; g.globalAlpha = 0.35; g.fillRect(x - 5, y - 12, 32, 20); g.globalAlpha = 1; } g.fillStyle = on ? col : "#3A3F46"; g.fillRect(x, y - 7, 22, 10); };
-    g.font = "18px Arial";
-    [["POWER", true, "#3BE07A"], ["RUN", run, "#3BE07A"], ["ERROR", false, "#FF4A3A"], ["USB", false, "#FFB020"]].forEach(([l, on, col], i) => { led(22, 112 + i * 30, on, col); g.fillStyle = "#3A3F46"; g.fillText(l, 54, 116 + i * 30); });
-    ["RS-232", "RS-485"].forEach((l, i) => { led(22, 250 + i * 30, false, "#3BE07A"); g.fillStyle = "#3A3F46"; g.fillText(l, 54, 254 + i * 30); });
-    g.fillStyle = "#3A3F46"; g.fillRect(28, 318, 40, 24); g.fillRect(104, 318, 54, 24);
-    g.fillStyle = "#fff"; g.font = "bold 16px Arial"; g.fillText("IN", 37, 336); g.fillText("OUT", 111, 336);
-    g.font = "16px Arial";
-    for (let i = 0; i < 8; i++) { led(26, 364 + i * 26, X[i], "#3BE07A"); g.fillStyle = "#3A3F46"; g.fillText(i, 56, 369 + i * 26); }
-    for (let i = 0; i < 6; i++) { led(104, 364 + i * 26, Y[i], "#FF8A3D"); g.fillStyle = "#3A3F46"; g.fillText(i, 134, 369 + i * 26); }
-    // USB, RUN/STOP, potenciômetros, mini-DIN
-    g.fillStyle = "#2B2F36"; g.fillRect(28, 566, 40, 16); g.fillStyle = "#3A3F46"; g.font = "13px Arial"; g.fillText("USB", 32, 600);
-    g.fillStyle = "#3A3F46"; g.font = "bold 15px Arial"; g.fillText("RUN", 168, 548); g.fillText("STOP", 164, 612);
-    g.fillStyle = "#2B2F36"; g.fillRect(176, 556, 24, 40); g.fillStyle = "#B83A2E"; g.fillRect(179, run ? 559 : 575, 18, 18);
-    [[74, 0], [124, 1]].forEach(([x, n]) => { g.fillStyle = "#D7DBDF"; g.beginPath(); g.arc(x, 640 - 40, 17, 0, 7); g.fill(); g.fillStyle = "#2F6DB5"; g.beginPath(); g.arc(x, 640 - 40, 12, 0, 7); g.fill(); g.fillStyle = "#fff"; g.fillRect(x - 1.5, 640 - 50, 3, 20); g.fillStyle = "#3A3F46"; g.font = "13px Arial"; g.fillText(n, x - 4, 640 - 12); });
-    g.fillStyle = "#1F2328"; g.beginPath(); g.arc(300, 600, 30, 0, 7); g.fill(); g.fillStyle = "#555B63"; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g.beginPath(); g.arc(300 + Math.cos(a) * 15, 600 + Math.sin(a) * 15, 3, 0, 7); g.fill(); }
-    // legendas dos bornes
-    const col = (labels, x, y0, y1) => { const st = (y1 - y0) / labels.length; g.textAlign = "right"; labels.forEach((l, i) => g.fillText(l, x, y0 + st * (i + 0.5) + 6)); g.textAlign = "left"; };
-    g.fillStyle = "#3A3F46"; g.font = "bold 16px Arial";
-    col(["V0+", "I0+", "VI0-", "V1+", "I1+", "VI1-", "V2+", "I2+", "VI2-"], 256, 84, 330);
-    col(["V3+", "I3+", "VI3-", "FE", "VO0", "IO0", "VO1", "IO1", "AG"], 256, 350, 598);
-    col(["S/S", "X0", "X1", "X2", "X3", "X4", "X5", "X6", "X7"], 402, 84, 330);
-    col(["C0", "Y0", "Y1", "Y2", "•", "C1", "Y3", "Y4", "Y5"], 402, 350, 598);
-    g.strokeStyle = "#3A3F46"; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(210, 90); g.lineTo(204, 90); g.lineTo(204, 590); g.lineTo(210, 590); g.stroke();
-    g.font = "bold 14px Arial"; g.fillText("A/D", 166, 230); g.fillText("D/A", 166, 500);
-    g.fillStyle = "#3A3F46"; g.fillRect(412, 30, 40, 22); g.fillRect(412, 330, 50, 18); g.fillStyle = "#fff"; g.font = "bold 14px Arial"; g.fillText("IN", 422, 46); g.fillText("OUT", 418, 344);
-    t.needsUpdate = true;
+    const PL = window.PLC, X = [], Y = [], run = !!(PL && PL.run);
+    for (let i = 0; i < 8; i++) X.push(!!(PL && PL.io.X[i]));
+    for (let i = 0; i < 6; i++) Y.push(!!(PL && PL.io.Y[i]));
+    const key = [run, ...X, ...Y].map(Number).join("");
+    S.plcDirty = false;
+    if (S.plcKey === key) return;
+    S.plcKey = key; S.plcModel.mostrar(run, X, Y);
   }
 
   /* ---------- modelos das peças ---------- */
