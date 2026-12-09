@@ -188,7 +188,7 @@
     box.querySelectorAll("select[data-k]").forEach(i => i.onchange = e => { const v = e.target.value === "" ? null : +e.target.value; if (i.dataset.g === "x") c.x[i.dataset.k].n = v; else c.y[i.dataset.k] = v; save(); ISP.render(); });
     box.querySelectorAll("button[data-ct]").forEach(b => b.onclick = () => { c.x[b.dataset.k].nf = b.dataset.ct === "NF"; save(); ISP.render(); });
     if (!on) {
-      box.querySelector("#ispTipo").onchange = e => { c.tipo = e.target.value === "rede" ? "rede" : "sim"; ISP.msg = "Desconectado."; save(); ISP.render(); };
+      box.querySelector("#ispTipo").onchange = e => { c.tipo = e.target.value === "rede" ? "rede" : "sim"; ISP.msg = "Desconectado."; save(); ISP.render(); if (window.App3D) App3D.refreshHud(); };
       const ip = box.querySelector("#ispPort"); if (ip) ip.onchange = e => { c.port = +e.target.value || DEF.port; save(); };
       const ih = box.querySelector("#ispHost"); if (ih) ih.oninput = ih.onchange = e => { c.host = e.target.value.trim().slice(0, 253); save(); };
       const im = box.querySelector("#ispMport"); if (im) im.onchange = e => { const v = Math.floor(+e.target.value); c.mport = v > 0 && v < 65536 ? v : 502; save(); };

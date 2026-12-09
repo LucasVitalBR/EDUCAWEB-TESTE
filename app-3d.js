@@ -1876,8 +1876,8 @@
       const kv = (k, nome, tag, sp, pvId) => { const o = !!S.kvOpen[k]; return `<div class="kvq ${o ? "open" : ""}"><div class="kvr"><button class="kvn" data-kv="${k}" aria-expanded="${o}" title="${o ? "Fechar" : "Abrir"} o gráfico de ${nome.toLowerCase()}">${nome}<i>${tag}</i></button>${sp}<b class="kvv" id="${pvId}">–</b></div>${o ? kvChart(k) : ""}</div>`; };
       if (ln && trv) html += kv("N", "Nível", "LT-101", spLock(Ld.spN, "%", "Nível desejado"), "pvN");
       if (tq && trv) html += kv("T", "Temperatura", "TT-104", spLock(P0.sp, "°C", "Temperatura desejada"), "pvT");
-      if (ln && !trv) html += kv("N", "Nível", "LT-101", `<label class="spbox" title="Nível desejado (0 a 100 %). O CLP recebe em D201, na mesma escala do D1110 (LT-101)"><input type="number" id="b4sp" min="0" max="100" step="1" value="${Ld.spN}"><em>%</em><span class="spst"><button type="button" tabindex="-1" data-st="1" aria-label="Aumentar">▴</button><button type="button" tabindex="-1" data-st="-1" aria-label="Diminuir">▾</button></span></label>`, "pvN");
-      if (tq && !trv) html += kv("T", "Temperatura", "TT-104", `<label class="spbox" title="Temperatura desejada (30 a 200 °C). O CLP recebe em D200 (10 contagens = 1 °C)"><input type="number" id="b3sp" min="30" max="200" step="1" value="${P0.sp}"><em>°C</em><span class="spst"><button type="button" tabindex="-1" data-st="1" aria-label="Aumentar">▴</button><button type="button" tabindex="-1" data-st="-1" aria-label="Diminuir">▾</button></span></label>`, "pvT");
+      if (ln && !trv) html += kv("N", "Nível", "LT-101", `<label class="spbox" title="Nível desejado (0 a 100 %). O CLP recebe em ${endClp().spN || "um registrador do mapa de E/S"}, na mesma escala do nível (LT-101)"><input type="number" id="b4sp" min="0" max="100" step="1" value="${Ld.spN}"><em>%</em><span class="spst"><button type="button" tabindex="-1" data-st="1" aria-label="Aumentar">▴</button><button type="button" tabindex="-1" data-st="-1" aria-label="Diminuir">▾</button></span></label>`, "pvN");
+      if (tq && !trv) html += kv("T", "Temperatura", "TT-104", `<label class="spbox" title="Temperatura desejada (30 a 200 °C). O CLP recebe em ${endClp().spT || "um registrador do mapa de E/S"} (10 contagens = 1 °C)"><input type="number" id="b3sp" min="30" max="200" step="1" value="${P0.sp}"><em>°C</em><span class="spst"><button type="button" tabindex="-1" data-st="1" aria-label="Aumentar">▴</button><button type="button" tabindex="-1" data-st="-1" aria-label="Diminuir">▾</button></span></label>`, "pvT");
       if (ln) html += kv("B", "Bomba", "rotação", `<span class="spbox none" title="A rotação da bomba é a saída do controle: não tem setpoint próprio">–</span>`, "pvB");
       html += `</div><div class="kvst" id="hudSt"></div>`;
     } else html += `<div class="small">Monte a bancada (bandeja abaixo) para ver os setpoints e os valores do processo.</div>`;
@@ -1902,7 +1902,7 @@
       const wired = !!window.__ttWired, isp = !!(window.ISP && ISP.active);
       html += `<div class="sec3"><details id="detBox" ${S.detOpen ? "open" : ""}><summary class="hh" style="cursor:pointer">Detalhes (sinais e registros)</summary>`;
       if (ln) html += `<div class="small" style="margin-top:6px">Nível: <b>${salaNm("nivel") || (isp ? "programa no software do CLP" : clp0 ? "CLP em RUN" : "simulação sem programa")}</b></div><table class="t3" id="t4"></table>`;
-      if (tq) html += `<div class="small" style="margin-top:8px">Temperatura: ${wired ? "TT-104 ligado ao CLP ✔" : "TT-104 sem ligação (o CLP lê 0 mA)"} · comando <b>${salaNm("temp") || (clp0 ? "CLP (Y4)" : "local (TIC-104)")}</b></div><table class="t3" id="t3"></table>`;
+      if (tq) html += `<div class="small" style="margin-top:8px">Temperatura: ${wired ? "TT-104 ligado ao CLP ✔" : "TT-104 sem ligação (o CLP lê 0 mA)"} · comando <b>${salaNm("temp") || (clp0 ? "CLP" + (endClp().res ? " (" + endClp().res + ")" : "") : "local (TIC-104)")}</b></div><table class="t3" id="t3"></table>`;
       html += `</details></div>`;
     }
     if (!trv) html += `<div class="sec3"><details id="profBox" ${S.profOpen ? "open" : ""}><summary class="hh" style="cursor:pointer">Professor (erros injetados)</summary>
@@ -1957,12 +1957,22 @@
     if (!dv) return;
     const DV = window.DRV;
     dv.innerHTML = `<div class="small">Partida da bomba: <b>${DV ? DV.names[DV.sel] : "Direta (K1)"}</b></div>
-      <div class="small">${DV && DV.sel !== "direta" ? "CF-500 já parametrizado: parte pelo Y0 e a velocidade vem do D1116 (4–20 mA); sem D1116 vai a 60 Hz." : "Para usar o CF-500, escolha <b>CLP + inversor</b> no modo de comando."}</div>`;
+      <div class="small">${DV && DV.sel !== "direta" ? "CF-500 já parametrizado: parte pela saída " + (endClp().bomba || "da bomba") + " do CLP e a velocidade vem " + (endClp().ref ? "do " + endClp().ref : "do registrador de referência") + " (4–20 mA); sem essa referência vai a 60 Hz." : "Para usar o CF-500, escolha <b>CLP + inversor</b> no modo de comando."}</div>`;
   }
 
   /* ---------- integração com o CLP programável (app-clp.js) ---------- */
   const RAW = 2000, RAO = 4000; // DVP-SX2: AI 4–20 mA → 0..2000 · AO 4–20 mA → 0..4000
   const PLCo = () => window.PLC;
+  // nomes dos endereços conforme o CLP escolhido na aba CLP (Delta ou Siemens) e o mapa de E/S do aluno
+  function endClp() {
+    const I = window.ISP, c = (I && I.cfg) || { x: {}, y: {} }, sie = c.tipo === "rede";
+    const reg = (k, delta) => sie ? (c[k] != null ? "HR[" + c[k] + "]" : "") : "D" + (c[k] != null ? c[k] : delta);
+    const out = (k, delta) => c.y[k] != null && I.nomeY ? I.nomeY(c.y[k]) : (sie ? "" : delta);
+    return { sie, nome: sie ? "Siemens (TIA Portal)" : "Delta (ISPSoft)",
+      nivel: reg("dLevel", 1110), spN: reg("dSpN", 201), temp: reg("dTemp", 1111), spT: reg("dSp", 200), ref: reg("dRef", 1116),
+      bomba: out("BOMBA", "Y0"), res: out("RES", "Y4") };
+  }
+  const regTxt = (nome, v) => nome ? nome + " = " + v : "registrador não mapeado";
   function plcInputs() {
     const io = PLCo().io, L = S.lvl;
     io.X[0] = L.L <= 17;                                                           // LSL: boia desce (nível baixo) abaixo de ~17 % (posição da chave)
@@ -2013,7 +2023,7 @@
   function floatTxt(k, up, alarm) {
     const m = window.ISP && ISP.active && ISP.cfg && ISP.cfg.x[k], pos = up ? "levantada" : "baixa";
     let t = "boia " + pos;
-    if (m && m.n != null) { const closed = !!(ISP.sentX && ISP.sentX[m.n]); t += " · contato " + (m.nf ? "NF" : "NA") + " " + (closed ? "fechado" : "aberto") + " (X" + m.n.toString(8) + " = " + (closed ? 1 : 0) + ")"; }
+    if (m && m.n != null) { const closed = !!(ISP.sentX && ISP.sentX[m.n]); t += " · contato " + (m.nf ? "NF" : "NA") + " " + (closed ? "fechado" : "aberto") + " (" + ISP.nomeX(m.n) + " = " + (closed ? 1 : 0) + ")"; }
     return alarm ? "<span class='al'>" + t + "</span>" : t;
   }
   function syncLabelVis() {
@@ -2056,7 +2066,7 @@
         <tr><td><b>Padrão (real)</b></td><td>${fmt(P.T)} °C</td><td>referência</td></tr>
         <tr><td><b>TT-104 (lido)</b></td><td>${wired ? fmt(Tm(P)) + " °C" : "FALHA"}</td><td>${fmt(mA, 2)} mA · erro ${ttErro()}</td></tr>
         <tr><td><b>Resistência</b></td><td colspan="2">${S.burnt ? "<span class='al'>QUEIMADA: substituir</span>" : fmt(P.Th, 0) + " °C (máx. 200)"}</td></tr>
-        <tr><td><b>${window.PLC && window.PLC.run ? "CLP Y4" : "TIC-104"}</b></td><td>SP ${P.sp} °C</td><td>D200 = ${Math.round(P.sp * 10)}</td></tr>
+        <tr><td><b>${window.PLC && window.PLC.run ? "CLP " + endClp().res : "TIC-104"}</b></td><td>SP ${P.sp} °C</td><td>${regTxt(endClp().spT, Math.round(P.sp * 10))}</td></tr>
         <tr><td><b>Saída</b></td><td>${P.trip ? "bloqueado" : P.heat ? "aquecendo" : "parado"}</td></tr>
         <tr><td><b>TSH-104</b></td><td colspan="2">${P.trip === "tsh" ? "<span class='al'>ATUOU a " + P.lim + " °C</span>" : "vigiando (" + P.lim + " °C)"}</td></tr>`;
           if (t3._last !== h3) { t3._last = h3; t3.innerHTML = h3; }
@@ -2086,12 +2096,13 @@
           setHtml("#hudSt", st.join(" · ")); }
         { const rb4 = $("#b4repl"); if (rb4) rb4.style.display = S.pumpBurnt ? "" : "none"; }
         if (t4 && S.detOpen) {
-          const q4 = ltInfo(L.L), d1110 = PLCo().io.D[1110];
+          const q4 = ltInfo(L.L), d1110 = PLCo().io.D[1110], E = endClp();
           const h4 = `
+        <tr><td><b>CLP</b></td><td colspan="2">${E.nome}</td></tr>
         <tr><td><b>Nível padrão (real)</b></td><td>${fmt(q4.cmReal)} cm</td><td>referência</td></tr>
-        <tr><td><b>LT-101 (lido)</b></td><td>${fmt(q4.cm)} cm · ${fmt(q4.kPa, 2)} kPa</td><td>${fmt(q4.mA, 2)} mA · D1110 = ${d1110} · erro ${ltErro()}</td></tr>
-        <tr><td><b>Setpoint (D201)</b></td><td>${L.spN} % · ${fmt(LVL_CM * L.spN / 100, 0)} cm</td><td>D201 = ${PLCo().io.D[201]}</td></tr>
-        <tr><td><b>Rotação da bomba</b></td><td>${pumpPct()} %</td><td>D1116 = ${PLCo().io.D[1116] || 0}</td></tr>
+        <tr><td><b>LT-101 (lido)</b></td><td>${fmt(q4.cm)} cm · ${fmt(q4.kPa, 2)} kPa</td><td>${fmt(q4.mA, 2)} mA · ${regTxt(E.nivel, d1110)} · erro ${ltErro()}</td></tr>
+        <tr><td><b>Setpoint${E.spN ? " (" + E.spN + ")" : ""}</b></td><td>${L.spN} % · ${fmt(LVL_CM * L.spN / 100, 0)} cm</td><td>${regTxt(E.spN, PLCo().io.D[201])}</td></tr>
+        <tr><td><b>Rotação da bomba</b></td><td>${pumpPct()} %</td><td>${regTxt(E.ref, PLCo().io.D[1116] || 0)}</td></tr>
         <tr><td><b>VY-01</b></td><td colspan="2">${L.vy ? "aberta (bobina energizada)" : "fechada"}</td></tr>
         <tr><td><b>Bomba</b></td><td colspan="2">${fmt(S.pumpT || 25, 0)} °C ${S.blocked ? "<span class='al'>REGISTRO FECHADO</span>" : ""}${S.thermalTrip ? " <span class='al'>RELÉ TÉRMICO</span>" : ""}${S.pumpBurnt ? " <span class='al'>QUEIMADA</span>" : ""}</td></tr>
         <tr><td><b>LSH-101</b></td><td colspan="2">${floatTxt("LSH", !!PL.X[1], L.trip || PL.X[1])}</td></tr>
