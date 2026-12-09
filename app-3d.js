@@ -1867,11 +1867,9 @@
       const itens = [...lg.querySelectorAll("label.ck")].filter(l => l.querySelector("input").checked).map(l => { const i = l.querySelector("i"); return { txt: l.textContent.trim(), col: i.classList.contains("bd") ? "rgba(255,90,60,.7)" : getComputedStyle(i).borderTopColor, dash: i.classList.contains("sp"), band: i.classList.contains("bd") }; });
       const j = TR.i1 - 1, pv = (TR.s[g.pv] || [])[j], sp = g.sp ? (TR.s[g.sp] || [])[j] : null;
       const val = (sp != null ? "Setpoint " + fmt(sp, 0) + " · " : "") + (pv != null ? "Atual " + fmt(pv, g.d) + " " + g.un : "");
-      let i0 = 0; while (i0 < TR.t.length && TR.t[i0] < TR.fim - TR.win) i0++;
-      const mm = trMinMax(c.dataset.g, i0, null).map(m => m.nome + ": máx " + m.max + " · mín " + m.min).join("     ");
-      return { c, g, itens, val, mm, ih: Math.min(520, Math.round(IW * c.height / c.width)) };
+      return { c, g, itens, val, ih: Math.min(520, Math.round(IW * c.height / c.width)) };
     });
-    const H = 118 + secs.reduce((t, q) => t + 34 + 28 + q.ih + 50, 0) + 20;
+    const H = 118 + secs.reduce((t, q) => t + 34 + 28 + q.ih + 26, 0) + 20;
     const o = document.createElement("canvas"); o.width = W; o.height = H; const x = o.getContext("2d");
     x.fillStyle = "#101822"; x.fillRect(0, 0, W, H);
     x.textBaseline = "alphabetic"; x.textAlign = "left"; x.fillStyle = "#FFD3AE"; x.font = "700 28px " + F; x.fillText("NívelWEB · Tendências do processo", M, 46);
@@ -1891,8 +1889,7 @@
       y += 14;
       x.fillStyle = "rgba(0,0,0,.28)"; x.fillRect(M, y, IW, q.ih); x.drawImage(q.c, M, y, IW, q.ih);
       x.strokeStyle = "rgba(255,255,255,.12)"; x.lineWidth = 1; x.strokeRect(M + .5, y + .5, IW - 1, q.ih - 1);
-      x.fillStyle = "rgba(255,255,255,.9)"; x.font = "14px 'IBM Plex Mono', monospace"; x.fillText(q.mm, M, y + q.ih + 22, IW);
-      y += q.ih + 50;
+      y += q.ih + 26;
     }
     return o;
   }
@@ -1913,6 +1910,8 @@
     let h = "";
     if (g.sp) h += ck("sp", s.sp, `<i class="sp" style="border-color:${SPCOL}"></i>`, "Setpoint");
     h += ck("pv", s.pv, `<i style="border-color:${TRQ[k].col}"></i>`, "Atual");
+    h += ck("max", s.max, `<i style="border-top-style:dotted;border-color:#fff"></i>`, "Máximo", "Linha no maior valor de cada curva marcada, na janela que está na tela");
+    h += ck("min", s.min, `<i style="border-top-style:dotted;border-color:#fff"></i>`, "Mínimo", "Linha no menor valor de cada curva marcada, na janela que está na tela");
     if (g.band) h += ck("band", s.band, `<i class="bd"></i>`, g.bandTxt);
     for (const q in TRQ) if (q !== k && ready(TRQ[q].need)) h += ck(q, !!s[q], `<i style="border-color:${TRQ[q].col}"></i>`, TRQ[q].nome, TRQ[q].un === g.un ? "" : `Na escala deste gráfico: ${fmt(TRQ[q].r[0], 0)} a ${fmt(TRQ[q].r[1], 0)} ${TRQ[q].un} ocupa a altura toda. O valor real aparece ao passar o mouse.`);
     return h;
@@ -1945,13 +1944,13 @@
       const ks = Object.keys(TRG).filter(q => ready(TRG[q].need));
       box.innerHTML = `<div class="trhd"><b>${icon("chart")}Tendências do processo</b><span class="trwin">${winBtns()}</span>${navBar()}${repBar()}<button class="b3" id="trClose">${icon("x")}Fechar</button></div>
         <div class="trgrid n${ks.length}">${ks.map(q => `<div class="trc"><div class="trt"><b>${icon(TRG[q].ic)}${TRG[q].tit}</b> <span>(${TRG[q].un})</span></div><div class="trlg">${legend(q)}</div>
-          <div class="kvcw big"><canvas class="trcv" data-g="${q}"></canvas><div class="trtip"></div></div><div class="trmm" data-g="${q}"></div>
+          <div class="kvcw big"><canvas class="trcv" data-g="${q}"></canvas><div class="trtip"></div></div>
           <div class="trft"><button class="b3" data-big="${q}" title="Ver só este gráfico">${icon("max")}Expandir</button></div></div>`).join("") || `<div class="small">Monte a bancada para ver as tendências.</div>`}</div>`;
     } else {
       const g = TRG[k];
       box.innerHTML = `<div class="trhd"><b>${icon(g.ic)}${g.tit} <span>(${g.un})</span></b><span class="trwin">${winBtns()}</span>${navBar()}${repBar()}<button class="b3" id="trClose">${icon("x")}Fechar</button></div>
         <div class="trlg">${legend(k)}<span class="trv"></span></div>
-        <div class="kvcw big"><canvas class="trcv" data-g="${k}"></canvas><div class="trtip"></div></div><div class="trmm" data-g="${k}"></div>
+        <div class="kvcw big"><canvas class="trcv" data-g="${k}"></canvas><div class="trtip"></div></div>
         <div class="trft"><button class="b3" data-big="all" title="Voltar a ver todos os gráficos juntos">${icon("rows")}Ver todos os gráficos</button></div>`;
     }
     $("#trClose").onclick = () => { TR.pausado = false; TR.drag = null; trendBig(null); };
@@ -1967,24 +1966,9 @@
     TR.i1 = i1;
     const live = TR.pausado ? null : trendVals();   // valor de agora: a linha vai até o "agora" sem esperar a próxima amostra
     cs.forEach(c => drawChart(c, TRG[c.dataset.g], now, t0, i0, live));
-    cs.forEach(c => {
-      const box = c.parentNode.parentNode.querySelector('.trmm[data-g="' + c.dataset.g + '"]'); if (!box) return;
-      const h = trMinMax(c.dataset.g, i0, live).map(m => `<span class="mm"><b><i style="background:${m.col}"></i>${m.nome}</b>máx <em>${m.max}</em> · mín <em>${m.min}</em></span>`).join("");
-      if (box._h !== h) box.innerHTML = box._h = h;
-    });
     const bv = document.querySelector("#trend3d .trv");
     if (bv && TRG[TR.big]) { const g = TRG[TR.big], pv = TR.s[g.pv] || [], sp = g.sp ? TR.s[g.sp] || [] : null, last = pv[i1 - 1];
       bv.textContent = last == null ? "" : (TR.pausado ? "Pausado · " : "") + (sp && sp[i1 - 1] != null ? "Setpoint " + fmt(sp[i1 - 1], 0) + " · " : "") + "Atual " + fmt(last, g.d) + " " + g.un; }
-  }
-  // mínimo e máximo, na janela que está na tela, de cada curva marcada (valor real, na unidade de cada grandeza)
-  function trMinMax(k, i0, live) {
-    const sel = trSel(k);
-    return Object.keys(TRQ).filter(q => (q === k ? sel.pv : sel[q]) && ready(TRQ[q].need)).map(q => {
-      const Q = TRQ[q], raw = TR.s[Q.pv] || []; let mn = Infinity, mx = -Infinity;
-      const ver = v => { if (v == null) return; if (v < mn) mn = v; if (v > mx) mx = v; };
-      for (let i = i0; i < TR.i1; i++) ver(raw[i]); if (live) ver(live[Q.pv]);
-      return mx < mn ? null : { nome: q === k ? TRG[k].tit : Q.nome, col: Q.col, min: fmt(mn, Q.d) + " " + Q.un, max: fmt(mx, Q.d) + " " + Q.un };
-    }).filter(Boolean);
   }
   function drawChart(c, g, now, t0, i0, live) {
     const W = c.clientWidth, H = c.clientHeight; if (!W || !H || !g) return;
@@ -2019,6 +2003,28 @@
     if (sp && sel.sp) line(sp, SPCOL, [7, 5], live ? live[g.sp] : null);
     if (sel.pv) line(pv, col, null, live ? live[g.pv] : null);
     x.restore();
+    // máximo e mínimo de cada curva marcada, na janela que está na tela (linha pontilhada com o valor real)
+    if (sel.max || sel.min) {
+      const curvas = extra.map(e => ({ nome: e.Q.nome, col: e.Q.col, val: e.val, raw: e.raw, now: live ? live[e.Q.pv] : null, nowY: e.now, un: e.Q.un, d: e.Q.d }));
+      if (sel.pv) curvas.unshift({ nome: "", col, val: pv, raw: pv, now: live ? live[g.pv] : null, nowY: live ? live[g.pv] : null, un: g.un, d: g.d });
+      const usados = [];
+      for (const cv of curvas) {
+        let mn = null, mx = null;
+        const ver = (y, v) => { if (y == null || v == null) return; if (!mn || y < mn.y) mn = { y, v }; if (!mx || y > mx.y) mx = { y, v }; };
+        for (let i = i0; i < n1; i++) ver(cv.val[i], cv.raw[i]); ver(cv.nowY, cv.now);
+        for (const [on, m, rot] of [[sel.max, mx, "máx"], [sel.min, mn, "mín"]]) {
+          if (!on || !m) continue;
+          const yy = Y(m.y), txt = (cv.nome ? cv.nome + " " : "") + rot + " " + fmt(m.v, cv.d) + " " + cv.un;
+          x.strokeStyle = cv.col; x.lineWidth = big ? 1.6 : 1.2; x.setLineDash([2, 4]); x.beginPath(); x.moveTo(pl, yy); x.lineTo(pl + w, yy); x.stroke(); x.setLineDash([]);
+          x.font = "600 " + fs + "px 'IBM Plex Mono', monospace"; x.textAlign = "left"; x.textBaseline = "middle";
+          const tw = x.measureText(txt).width + 8, th = fs + 6;
+          let tx = pl + 6, ty = Math.max(pt, Math.min(pt + h - th, rot === "máx" ? yy - th - 1 : yy + 1));
+          while (usados.some(u => tx < u.x + u.w && tx + tw > u.x && ty < u.y + u.h && ty + th > u.y) && tx + tw * 2 < pl + w) tx += tw + 6;   // rótulos não ficam um sobre o outro
+          usados.push({ x: tx, y: ty, w: tw, h: th });
+          x.fillStyle = "rgba(14,22,32,.85)"; x.fillRect(tx, ty, tw, th); x.fillStyle = cv.col; x.fillText(txt, tx + 4, ty + th / 2 + 0.5);
+        }
+      }
+    }
     // cursor do mouse: linha vertical e valores daquele instante
     const tip = c.parentNode.querySelector(".trtip");
     if (TR.hx && TR.hx.c === c && TR.hx.x >= pl && TR.hx.x <= pl + w && n1) {
@@ -2999,7 +3005,7 @@
     if (window.DRV) { let hq = 0; const hudSoon = () => { if (hq) return; hq = setTimeout(() => { hq = 0; try { if (S.hudOn) renderHud(); } catch (e) { } }, 40); };   // vários avisos seguidos viram uma única atualização do painel
       window.DRV.onChange(() => { hudSoon(); }); for (const k in window.DRV.list) window.DRV.list[k].onChange(hudSoon); }
     S.proc = { T: 25, Th: 25, burnT: 0, P: 0, sp: 60, lim: 180, plim: 2.2, run: false, stuck: false, trip: false, heat: false, ctrl: false };
-    S.lvl = { L: 0, Q: 0, fv: 100, fvCmd: 100, pump: false, pumpOn: false, vy: false, trip: false, drain: false, drainPct: 60, av: 50, spN: 50 };
+    S.lvl = { L: 0, Q: 0, fv: 100, fvCmd: 100, pump: false, pumpOn: false, vy: false, trip: false, drain: true, drainPct: 60, av: 50, spN: 50 };
     setWater(S.lvl.L);
 
     const ray = new T.Raycaster(), ndc = new T.Vector2();
@@ -3256,7 +3262,7 @@
     for (const k of ["pitScreen", "pgNeedle", "tshLamp", "pshLamp", "lshLamp", "lslLamp", "fitScreen", "fvMark", "vyLamp", "litScreen", "lshPivot", "lslPivot"]) S[k] = null;
     for (const id in SLOTDEF) S.slots[id].ghost.visible = !SLOTDEF[id].req;
     S.burnt = false; Object.assign(S.proc, { T: 25, Th: 25, burnT: 0, P: 0, run: false, stuck: false, trip: false, heat: false, ctrl: false });
-    Object.assign(S.lvl, { L: 0, Q: 0, motorN: 0, motorDir: 1, fv: 100, fvCmd: 100, pump: false, pumpOn: false, vy: false, trip: false, drain: false, drainPct: 60 });
+    Object.assign(S.lvl, { L: 0, Q: 0, motorN: 0, motorDir: 1, fv: 100, fvCmd: 100, pump: false, pumpOn: false, vy: false, trip: false, drain: true, drainPct: 60 });
     if (window.PLC) window.PLC.reset();
     setWater(0); S.tzGlow = 0; S.tzLamp.emissive.setHex(0); S.tzLamp.emissiveIntensity = 0; if (S.tzLight) S.tzLight.intensity = 0; S.pumpLamp.emissive.setHex(0); S.k1Lamp.emissive.setHex(0); for (const m of Object.values(S.coilLamps || {})) { m.emissive.setHex(0); m.emissiveIntensity = 0; }
     S.panelScreen.draw(["HMI", "aguardando"], "#1F2A37"); drawPlc();
