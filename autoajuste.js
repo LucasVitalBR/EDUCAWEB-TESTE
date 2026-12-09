@@ -265,16 +265,17 @@
       if (tc.tipo !== "analogico") { const mt = { sem: "A bancada ainda está lendo a referência do CLP (leva alguns segundos). Espere um pouco e clique de novo.", parada: "A bomba está parada. Aperte LIGA no painel para o PID assumir e clique de novo.", onoff: "A referência de velocidade (D1116) está fixa no máximo, como liga/desliga: o PID ainda não está controlando a bomba. Confira se o programa escreve o resultado do PID no D1116." }; $("afFase").innerHTML = `<span style="color:#FF8A7A">${mt[tc.tipo] || mt.onoff}</span>`; return; }
       // 1ª fase: leva o nível ao ponto de operação e espera ele estabilizar (o integral do PID do aluno não pode estar acumulado de antes, senão o degrau mede o acúmulo e não a resposta)
       const nivelOp = ENSAIO_PADRAO.nivel, tIni = performance.now(), T = [], Y = [];
-      let fase = "prep", estavel = 0, ys = [], L0 = 0, alvo = 0, t0 = 0;
+      let fase = "prep", estavel = 0, ys = [], rec = [], L0 = 0, alvo = 0, t0 = 0;
       B().setLvlSp(nivelOp); $("afGraf").style.display = "none"; $("afMedir").style.display = "none"; $("afCancelar").style.display = "";
       fino = { timer: setInterval(() => {
         const y = B().plant().L;
         if (fase === "prep") {
           const tp = (performance.now() - tIni) / 1000;
           if (Math.abs(y - nivelOp) < 2) { estavel += 0.5; ys.push(y); } else { estavel = 0; ys = []; }
-          $("afFase").textContent = `Preparando: levando o nível a ${nivelOp} % e esperando estabilizar (agora ${fmt(y, 1)} %, estável há ${fmt(estavel, 0)} de 20 s)…`;
-          if (estavel >= 20) { fase = "med"; L0 = ys.reduce((a, b) => a + b, 0) / ys.length; alvo = Math.round(L0 <= 55 ? L0 + 10 : L0 - 10); t0 = performance.now(); B().setLvlSp(alvo); $("afGraf").style.display = "block"; }
-          else if (tp > 150) fimFino(`<span style="color:#FF8A7A">O PID não conseguiu estabilizar o nível em ${nivelOp} % em 150 s (agora ${fmt(y, 1)} %). Com o nível oscilando, a medição não vale. Aplique ganhos mais calmos (linha Moderado) e meça de novo.</span>`);
+          rec.push(y); if (rec.length > 60) rec.shift();   // últimos 30 s
+          $("afFase").textContent = `Preparando: levando o nível a ${nivelOp} % (agora ${fmt(y, 1)} %). A medição começa quando estabilizar ou em ${fmt(Math.max(0, 60 - tp), 0)} s…`;
+          // um PID mal ajustado pode nunca estabilizar: depois de 60 s mede do jeito que está, partindo da média dos últimos 30 s
+          if (estavel >= 20 || tp >= 60) { const base = estavel >= 20 ? ys : rec; fase = "med"; L0 = base.reduce((a, b) => a + b, 0) / base.length; alvo = Math.round(L0 <= 55 ? L0 + 10 : L0 - 10); t0 = performance.now(); B().setLvlSp(alvo); $("afGraf").style.display = "block"; }
           return;
         }
         const t = (performance.now() - t0) / 1000; T.push(t); Y.push(y);
