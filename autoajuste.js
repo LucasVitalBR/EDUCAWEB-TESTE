@@ -245,7 +245,7 @@
     }
     function avaliar(m, kp, ti) {
       if (rodada >= 3 && m.dev <= 1.5) return { txt: "Boa resposta (limite de rodadas)", kp: kp, ti: ti, ok: true };   // 3ª rodada: variação já pequena, é o melhor que a medição entrega
-      if (Math.abs(m.err) > 3) return { txt: "Não chega ao setpoint: fica " + fmt(Math.abs(m.err), 1) + " pontos " + (m.err < 0 ? "abaixo" : "acima") + " na média (se o PID está agindo e mesmo assim não chega, confira o erro de zero do LT-101)", kp: kp, ti: ti * 0.75, ok: false };   // integral mais rápido para zerar o erro
+      if (Math.abs(m.err) > 3) return { txt: "Não chega ao setpoint: fica " + fmt(Math.abs(m.err), 1) + " pontos " + (m.err < 0 ? "abaixo" : "acima") + " na média (se o PID está agindo e mesmo assim não chega, confira o erro de zero do LT-101)", kp: kp * 1.35, ti: ti * 0.75, ok: false };   // parado fora do setpoint: mais ganho e integral mais rápido (baixar o Kp só aumentaria o erro)
       if (m.over > 6 || m.dev > 2.5) return { txt: "Muito agressivo: passa do setpoint e varia", kp: kp * 0.65, ti: ti * 1.4, ok: false };
       if (m.over > 3 || m.dev > 1.5) return { txt: "Ainda varia um pouco", kp: kp * 0.85, ti: ti * 1.15, ok: false };
       if (m.over < 1 && (m.tr == null || m.tr > 50)) return { txt: "Muito lento", kp: kp * 1.35, ti: ti * 0.8, ok: false };
