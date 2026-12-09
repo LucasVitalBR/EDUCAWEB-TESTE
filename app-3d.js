@@ -1060,18 +1060,6 @@
       return g;
     };
     // disjuntor modular DIN (estilo Acti9): corpo branco, alavanca escura, parafusos nos bornes e etiqueta amarela
-    const breaker3d = (p, x, y, poles, tag) => {
-      const g = new T.Group(); g.position.set(x, y, 0.04); p.add(g); const W = 0.036 * poles;
-      bx(g, W, 0.1, 0.062, mat(0xEEF0F2, 0.05, 0.55), 0, 0, 0.031);
-      for (let i = 1; i < poles; i++) bx(g, 0.0012, 0.1, 0.0625, mat(0xBFC4C9, 0.1, 0.6), -W / 2 + i * 0.036, 0, 0.031);
-      for (let i = 0; i < poles; i++) { const cx = -W / 2 + i * 0.036 + 0.018;
-        bx(g, 0.018, 0.026, 0.014, mat(0x1F2328, 0.2, 0.55), cx, 0.016, 0.066);
-        for (const sy of [-1, 1]) { bx(g, 0.026, 0.014, 0.006, blkM, cx, sy * 0.044, 0.063); cyl(g, 0.0055, 0.003, steelM, cx, sy * 0.044, 0.0675, 12); } }
-      bx(g, W, 0.007, 0.0645, mat(0x2EA84F, 0.05, 0.55), 0, 0.0335, 0.031);
-      const tg = canvasTex(160, 48, c => { c.fillStyle = "#F0CF18"; c.fillRect(0, 0, 160, 48); c.fillStyle = "#111"; c.font = "bold 28px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(tag, 80, 25); });
-      const pl = mesh(new T.PlaneGeometry(Math.max(0.05, W * 0.8), 0.016), decalM(tg)); pl.position.set(0, -0.016, 0.0642); g.add(pl);
-      return g;
-    };
     // barra de terra (PE) com parafusos e fio verde-amarelo
     const earthBar = (p, cx, y) => {
       bx(p, 0.26, 0.014, 0.012, mat(0xB96F32, 0.4, 0.45), cx, y, 0.045);
@@ -1122,21 +1110,11 @@
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) { hg.add(at(mesh(new T.BoxGeometry(0.03, 0.012, 0.012), mat(0xB4BCC4, 0.7, 0.4)), v3(sx * 0.1, sy * 0.1, -0.003))); hg.add(at(mesh(cylZ(0.0035, 0.01, 10), mat(0x8A9097, 0.7, 0.4)), v3(sx * 0.1, sy * 0.1, -0.012))); }   // grampos de fixação
       hg.add(at(mesh(new T.BoxGeometry(0.034, 0.014, 0.026), rd), v3(0.08, -0.1, -0.04)));                   // conector de comunicação
       const port = new T.Object3D(); port.position.set(0.08, -0.11, -0.04); hg.add(port);
-      // cabo de comunicação IHM → CLP (RS-485): refeito a cada quadro enquanto a porta se move, para acompanhar a articulação
+      // cabo de comunicação IHM → CLP (RS-485): o caminho fica escondido na canaleta, sem trecho solto na frente dos componentes
       const cabM = new T.MeshStandardMaterial({ color: 0x1B2025, roughness: 0.6 });
-      const cable = new T.Mesh(new T.BufferGeometry(), cabM); cable.userData.ext = false; pn.add(cable);
-      const plug = at(mesh(new T.BoxGeometry(0.014, 0.016, 0.022), rd), v3(-0.299, 1.83, 0.085)); pn.add(plug);
-      const pv = new T.Vector3();
-      S.updateHmiCable = () => {
-        pn.updateWorldMatrix(true, false); port.getWorldPosition(pv); const s = pn.worldToLocal(pv.clone()), e = v3(-0.298, 1.83, 0.085);
-        // o cabo desce da IHM com uma barriga (caimento pela gravidade, maior quanto mais longe a porta estiver) e entra no rasgo de cima da canaleta do meio, perto da IHM
-        const inX = -0.368 + 32 * 0.016, entry = v3(inX, 1.6125, 0.07), appr = v3(inX, 1.69, 0.115), a2 = s.clone().add(v3(0, -0.045, 0));
-        const mid = a2.clone().lerp(appr, 0.5), dist = a2.distanceTo(appr); mid.y -= 0.22 * dist; mid.z = Math.max(mid.z, 0.16);
-        const pts = [s.clone(), a2, mid, appr, entry, v3(inX, 1.598, 0.062)];
-        cable.geometry.dispose(); cable.geometry = new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, "centripetal"), 48, 0.0035, 8, false);
-      };
+      pn.add(at(mesh(new T.BoxGeometry(0.014, 0.016, 0.022), rd), v3(-0.299, 1.83, 0.085)));   // conector no CLP
+      S.updateHmiCable = () => {};
       { const cab2 = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([v3(-0.304, 1.598, 0.062), v3(-0.304, 1.6125, 0.07), v3(-0.304, 1.66, 0.088), v3(-0.304, 1.76, 0.092), v3(-0.3, 1.82, 0.09), v3(-0.298, 1.83, 0.085)], false, 'centripetal'), 24, 0.0035, 8, false), cabM); pn.add(cab2); }   // trecho que sai da canaleta e sobe até o CLP
-      S.updateHmiCable();
       drawHmi(true); }
     const plate = (txt, x, y, w, col = "#1F2328", fg = "#fff", fs = 34) => hinge.add(at(mesh(new T.PlaneGeometry(w, w * 0.3), new T.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: canvasTex(200, 60, (c) => { c.fillStyle = col; c.fillRect(0, 0, 200, 60); c.fillStyle = fg; c.font = "bold " + fs + "px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, 100, 32); }) }), false), dp(x, y)));
     const bezel = mat(0x2A2F36, 0.4, 0.5);
@@ -1246,6 +1224,22 @@
     const switchgear = (tag, x, y, kind) => {
       const contactor = kind === "contator", w = contactor ? 0.118 : 0.078, h = contactor ? 0.136 : 0.117, d = contactor ? 0.11 : 0.062;
       const g = new T.Group(); g.position.set(x, y, 0.04); pn.add(g);
+      const etiqueta = (larg, yy, zz) => {
+        const label = canvasTex(240, 64, c => { c.fillStyle = "#F0CF18"; c.fillRect(0, 0, 240, 64); c.fillStyle = "#111"; c.font = "bold 34px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(tag, 120, 32); });
+        g.add(at(mesh(new T.PlaneGeometry(larg, 0.014), new T.MeshBasicMaterial({ map: label, toneMapped: false }), false), v3(0, yy, zz)));
+      };
+      if (contactor) {
+        // modelo 3D de contator.js (escala 1,7: os polos ficam a 24 mm, onde chegam os fios)
+        const km = window.KM3D.criar({ T, v3, at, canvasTex, mat, mesh, cylZ });
+        km.controles[1].aplicar(0);
+        const ocultos = []; km.objeto.traverse(o => { if (!o.visible) ocultos.push(o); }); ocultos.forEach(o => o.parent.remove(o));   // tira o esquema didático
+        km.objeto.scale.setScalar(1.7); km.objeto.position.set(0, -0.072, 0.081); g.add(km.objeto);
+        const lamp = new T.MeshStandardMaterial({ color: 0x344039, emissive: 0x000000 });
+        g.add(at(mesh(new T.BoxGeometry(0.012, 0.008, 0.004), lamp), v3(0.027, -0.012, 0.166)));
+        etiqueta(0.1, -0.083, 0.182);
+        S.coilLamps[tag] = lamp;
+        return g;
+      }
       const shell = mat(contactor ? 0xC4CAD0 : 0xD6DCE1, 0.05, 0.72), dark = mat(0x252B31, 0.05, 0.72), metal = mat(0xAEB6BE, 0.35, 0.42), copper = mat(0xB96F32, 0.25, 0.48);
       g.add(at(mesh(new T.BoxGeometry(w, h, d), shell), v3(0, 0, d / 2)));
       // Terminais embutidos com parafusos 3D; as coordenadas coincidem com as pontas dos fios.
@@ -1254,46 +1248,33 @@
         g.add(at(mesh(cylZ(0.006, 0.004, 12), metal), v3(sx, sy, d + 0.007)));
         const slot = at(mesh(new T.BoxGeometry(0.007, 0.0015, 0.001), dark), v3(sx, sy, d + 0.0095)); slot.rotation.z = Math.PI / 4; g.add(slot); const slot2 = at(mesh(new T.BoxGeometry(0.007, 0.0015, 0.001), dark), v3(sx, sy, d + 0.0095)); slot2.rotation.z = -Math.PI / 4; g.add(slot2);
       };
-      if (contactor) {   // blocos de bornes escuros com entradas de fio e numeração dos polos (1/L1 3/L2 5/L3 e 2/T1 4/T2 6/T3)
-        const capM = mat(0x2A2F35, 0.1, 0.7);
-        for (const sy of [0.022, -0.05]) { g.add(at(mesh(new T.BoxGeometry(w * 0.86, 0.034, 0.016), capM), v3(0, sy, d - 0.004))); for (const sx of [-0.024, 0, 0.024]) g.add(at(mesh(new T.BoxGeometry(0.014, 0.004, 0.002), mat(0x0D0F11, 0.1, 0.8)), v3(sx, sy + (sy > 0 ? 0.0135 : -0.0135), d + 0.004))); }
-        g.add(at(mesh(new T.BoxGeometry(0.056, 0.026, 0.014), capM), v3(0, 0.055, d - 0.003)));
-        const nm = (txt, y) => { const t = canvasTex(256, 24, c => { c.clearRect(0, 0, 256, 24); c.fillStyle = '#F2F3F4'; c.font = 'bold 17px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; txt.forEach((q, i) => c.fillText(q, 52 + i * 76, 12)); }); g.add(at(mesh(new T.PlaneGeometry(0.098, 0.0092), new T.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false })), v3(0, y, d + 0.0052))); };
-        nm(['1/L1', '3/L2', '5/L3'], 0.0405); nm(['2/T1', '4/T2', '6/T3'], -0.0685);
-      }
-      const rows = contactor ? [[0.022, [-0.024, 0, 0.024]], [-0.050, [-0.024, 0, 0.024]]] : [[0.047, [-0.012, 0.012]], [-0.047, [-0.012, 0.012]]];
-      rows.forEach(([sy, xs]) => xs.forEach(sx => screw(sx, sy, contactor ? 0.022 : 0.018)));
+      const rows = [[0.047, [-0.012, 0.012]], [-0.047, [-0.012, 0.012]]];
+      rows.forEach(([sy, xs]) => xs.forEach(sx => screw(sx, sy, 0.018)));
       let lamp;
-      if (contactor) {
-        // Frente do contator: câmara de acionamento, armadura móvel e janela de estado.
-        g.add(at(mesh(new T.BoxGeometry(w * 0.72, h * 0.47, 0.008), dark), v3(0, -0.012, d + 0.004)));
-        g.add(at(mesh(new T.BoxGeometry(w * 0.31, h * 0.18, 0.012), mat(0xB9C0C6, 0.15, 0.55)), v3(-0.004, -0.012, d + 0.014)));
-        g.add(at(mesh(new T.BoxGeometry(0.012, 0.018, 0.012), mat(0x555D65, 0.2, 0.6)), v3(0.015, 0.006, d + 0.015)));
-        lamp = new T.MeshStandardMaterial({ color: 0x344039, emissive: 0x000000 });
-        g.add(at(mesh(new T.BoxGeometry(0.012, 0.008, 0.006), lamp), v3(0.034, -0.026, d + 0.012)));
-        // Bobina A1/A2 no alto do contator.
-        for (const sx of [-0.014, 0.014]) screw(sx, 0.055, 0.014);
-      } else {
-        // Relé de interface: base, bobina de cobre e tampa âmbar transparente.
-        g.add(at(mesh(cylX(0.009, 0.026, 16), copper), v3(0, 0.004, d * 0.63)));
-        g.add(at(mesh(new T.BoxGeometry(0.009, h * 0.35, 0.008), metal), v3(0.011, -0.004, d * 0.7)));
-        const cover = new T.MeshStandardMaterial({ color: 0xD89145, transparent: true, opacity: 0.42, roughness: 0.28, metalness: 0.05, depthWrite: false });
-        g.add(at(mesh(new T.BoxGeometry(w * 0.78, h * 0.56, d * 0.55), cover, false, false), v3(0, -0.002, d * 0.77)));
-        lamp = new T.MeshStandardMaterial({ color: 0x38433A, emissive: 0x000000 });
-        g.add(at(mesh(new T.SphereGeometry(0.005, 10, 8), lamp), v3(-0.018, -0.036, d + 0.012)));
-        g.add(at(mesh(new T.BoxGeometry(0.012, 0.012, 0.006), mat(0xE77B27, 0.05, 0.62)), v3(0.012, -0.036, d + 0.012)));
-      }
-      const label = canvasTex(240, 64, c => { c.fillStyle = "#F0CF18"; c.fillRect(0, 0, 240, 64); c.fillStyle = "#111"; c.font = "bold 34px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(tag, 120, 32); });
-      g.add(at(mesh(new T.PlaneGeometry(w * 1.3, 0.014), new T.MeshBasicMaterial({ map: label, toneMapped: false }), false), v3(0, -h / 2 - 0.009, d + 0.012)));
+      // Relé de interface: base, bobina de cobre e tampa âmbar transparente.
+      g.add(at(mesh(cylX(0.009, 0.026, 16), copper), v3(0, 0.004, d * 0.63)));
+      g.add(at(mesh(new T.BoxGeometry(0.009, h * 0.35, 0.008), metal), v3(0.011, -0.004, d * 0.7)));
+      const cover = new T.MeshStandardMaterial({ color: 0xD89145, transparent: true, opacity: 0.42, roughness: 0.28, metalness: 0.05, depthWrite: false });
+      g.add(at(mesh(new T.BoxGeometry(w * 0.78, h * 0.56, d * 0.55), cover, false, false), v3(0, -0.002, d * 0.77)));
+      lamp = new T.MeshStandardMaterial({ color: 0x38433A, emissive: 0x000000 });
+      g.add(at(mesh(new T.SphereGeometry(0.005, 10, 8), lamp), v3(-0.018, -0.036, d + 0.012)));
+      g.add(at(mesh(new T.BoxGeometry(0.012, 0.012, 0.006), mat(0xE77B27, 0.05, 0.62)), v3(0.012, -0.036, d + 0.012)));
+      etiqueta(w * 1.3, -h / 2 - 0.009, d + 0.012);
       // engate no trilho (aba laranja), frestas de ventilação e bloco de contato auxiliar
       g.add(at(mesh(new T.BoxGeometry(0.034, 0.012, 0.014), mat(0xE0731B, 0.15, 0.6)), v3(0, -h / 2 - 0.005, 0.012)));
       for (let i = 0; i < 3; i++) g.add(at(mesh(new T.BoxGeometry(w * 0.46, 0.0028, 0.002), dark), v3(0, h * 0.5 - 0.008 - i * 0.0065, d + 0.0005)));
-      if (contactor) { g.add(at(mesh(new T.BoxGeometry(0.024, h * 0.62, d * 0.62), mat(0xC4CAD0, 0.05, 0.65)), v3(w / 2 + 0.012, 0, d * 0.42))); g.add(at(mesh(new T.BoxGeometry(0.018, 0.012, 0.002), dark), v3(w / 2 + 0.012, 0.012, d * 0.73 + 0.0006))); }
       S.coilLamps[tag] = lamp;
       return g;
     };
     switchgear("K1 · BOMBA", 0.22, 1.78, "contator");
-    breaker3d(pn, 0.01, 1.78, 3, "QM1");
+    { // disjuntor QM1: modelo 3D de disjuntor.js, na mesma escala dos contatores (1,7), ligado
+      const g = new T.Group(); g.position.set(0.01, 1.78, 0.04); pn.add(g);
+      const qm = window.QM3D.criar({ T, v3, at, canvasTex, mat, mesh, cylX, cylZ });
+      qm.controles[0].aplicar(1);
+      qm.objeto.scale.setScalar(1.7); qm.objeto.position.set(0, -0.069, 0.063); g.add(qm.objeto);
+      const tg = canvasTex(160, 48, c => { c.fillStyle = "#F0CF18"; c.fillRect(0, 0, 160, 48); c.fillStyle = "#111"; c.font = "bold 28px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("QM1", 80, 25); });
+      g.add(at(mesh(new T.PlaneGeometry(0.06, 0.016), new T.MeshBasicMaterial({ map: tg, toneMapped: false }), false), v3(0, -0.083, 0.13)));
+    }
     switchgear("KA1 · BOMBA", -0.30, 1.38, "rele");
     switchgear("KA2 · RES", -0.18, 1.38, "rele");
     switchgear("K2 · RES", 0.08, 1.38, "contator");
@@ -1325,27 +1306,35 @@
     const hop = (xi, xo, yc, from, to) => { const a = slx(xi), b = slx(xo), A = SLE + 0.035; return [[a, yc + from * A, ZS + 0.012], [a, yc + from * SLE, ZS], [a, yc + from * 0.014, ZD], [b, yc + to * 0.014, ZD], [b, yc + to * SLE, ZS], [b, yc + to * A, ZS + 0.012]]; };
     const dip = (xi, yc, from) => { const a = slx(xi), A = SLE + 0.035; return [[a, yc + from * A, ZS + 0.012], [a, yc + from * SLE, ZS], [a, yc + from * 0.014, ZD]]; };   // só entra na canaleta (o fio segue para fora do quadro)
     const land = (x, y, z, dir) => [[x, y + dir * 0.035, z + 0.01], [x, y, z]];        // chegada perpendicular ao terminal (dir +1 = vindo de cima)
-    const D1 = 1.97, D2 = 1.58, D3 = 1.16, faceZ = 0.160, relayFaceZ = 0.113, controlZ = relayFaceZ;
+    const D1 = 1.97, D2 = 1.58, D3 = 1.16, relayFaceZ = 0.113, controlZ = relayFaceZ, kmZ = 0.172, coilZ = 0.196;
+    // bobina do contator: A1 em cima e A2 embaixo, os dois do lado direito
+    const bobina = (cx, cy, j) => j ? [[cx + 0.046, cy + 0.05, coilZ], [cx + 0.045, cy - 0.055, coilZ + 0.006], [cx + 0.032, cy - 0.082, coilZ + 0.008], ...land(cx + 0.027, cy - 0.042, coilZ, -1)] : land(cx + 0.026, cy + 0.021, coilZ, 1);
     const phaseMat = [wireM[0], wireM[1], wireM[2]];
     // --- potência: alimentação -> K1 -> motor; derivação -> K2 -> resistência
     [-0.024, 0, 0.024].forEach((dx, i) => {
       const x = 0.22 + dx, k2x = 0.08 + dx, rT = 0.0032;
       const fx = 0.29 + i * 0.016;                       // entrada de K1 vem do alto, pela canaleta de cima
-      wire([[fx, 2.10, 0.12], ...hop(fx, x, D1, 1, -1), ...land(x, 1.78 + 0.022, faceZ, 1)], phaseMat[i], rT);
+      wire([[fx, 2.10, 0.12], ...hop(fx, x, D1, 1, -1), ...land(x, 1.78 + 0.045, kmZ, 1)], phaseMat[i], rT);
       const xa = 0.32 + i * 0.016, outX = 0.15 + i * 0.02;   // saída de K1: canaleta do meio, desce ao lado da fonte, canaleta de baixo, motor
-      wire([...land(x, 1.78 - 0.050, faceZ, -1).reverse(), ...hop(x, xa, D2, 1, -1), ...hop(xa, outX, D3, 1, -1), [outX, 0.89, 0.14], [outX, 0.84, 0.14]], phaseMat[i], rT);
+      wire([...land(x, 1.78 - 0.058, kmZ, -1).reverse(), ...hop(x, xa, D2, 1, -1), ...hop(xa, outX, D3, 1, -1), [outX, 0.89, 0.14], [outX, 0.84, 0.14]], phaseMat[i], rT);
       const fy = 0.20 + i * 0.016, xf = 0.096 + i * 0.016;   // entrada de K2: sai da canaleta de cima, passa pela do meio
-      wire([[fy, 2.10, 0.12], ...hop(fy, xf, D1, 1, -1), ...hop(xf, k2x, D2, 1, -1), ...land(k2x, 1.38 + 0.022, faceZ, 1)], phaseMat[i], 0.0028);
+      wire([[fy, 2.10, 0.12], ...hop(fy, xf, D1, 1, -1), ...hop(xf, k2x, D2, 1, -1), ...land(k2x, 1.38 + 0.045, kmZ, 1)], phaseMat[i], 0.0028);
       const k2out = 0.21 + i * 0.02;                     // saída de K2: canaleta de baixo, resistência
-      wire([...land(k2x, 1.38 - 0.050, faceZ, -1).reverse(), ...hop(k2x, k2out, D3, 1, -1), [k2out, 0.89, 0.14], [k2out, 0.84, 0.14]], phaseMat[i], 0.0028);
+      wire([...land(k2x, 1.38 - 0.058, kmZ, -1).reverse(), ...hop(k2x, k2out, D3, 1, -1), [k2out, 0.89, 0.14], [k2out, 0.84, 0.14]], phaseMat[i], 0.0028);
+    });
+    // --- disjuntor QM1: entradas 1-3-5 vêm da canaleta de cima e saídas 2-4-6 descem para a do meio
+    [-0.03, 0, 0.03].forEach((dx, i) => {
+      const x = 0.01 + dx;
+      wire([...dip(x, D1, -1).reverse(), ...land(x, 1.78 + 0.07, 0.096, 1)], phaseMat[i], 0.0032);
+      wire([...land(x, 1.78 - 0.067, 0.096, -1).reverse(), ...dip(x, D2, 1)], phaseMat[i], 0.0032);
     });
     // --- contatos de KA1/KA2 -> bobinas de K1/K2 (sobem pelas canaletas do meio e de cima, sem cruzar a frente dos contatores)
-    [[-0.30, 0, [0.208, 0.256]], [-0.18, 1, [0.066, 0.094]]].forEach(([rx, n, coils]) => {
+    [[-0.30, 0, [0.246, 0.256]], [-0.18, 1, [0.106, 0.116]]].forEach(([rx, n, coils]) => {
       [-0.012, 0.012].forEach((d, j) => {
         const xr = rx + d, xrun = -0.096 + n * 0.032 + j * 0.016, col = j ? wireM[4] : wireM[3];
         const start = land(xr, 1.38 - 0.047, controlZ, -1).reverse();
-        if (!n) wire([...start, ...hop(xr, xrun, D3, 1, 1), ...hop(xrun, 0.064 + j * 0.016, D2, -1, 1), ...hop(0.064 + j * 0.016, coils[j], D1, -1, -1), ...land(0.22 + (j ? 0.014 : -0.014), 1.78 + 0.055, faceZ, 1)], col, 0.0012);
-        else wire([...start, ...hop(xr, xrun, D3, 1, 1), ...hop(xrun, coils[j], D2, -1, -1), ...land(0.08 + (j ? 0.014 : -0.014), 1.38 + 0.055, faceZ, 1)], col, 0.0012);
+        if (!n) wire([...start, ...hop(xr, xrun, D3, 1, 1), ...hop(xrun, 0.064 + j * 0.016, D2, -1, 1), ...hop(0.064 + j * 0.016, coils[j], D1, -1, -1), ...bobina(0.22, 1.78, j)], col, 0.0012);
+        else wire([...start, ...hop(xr, xrun, D3, 1, 1), ...hop(xrun, coils[j], D2, -1, -1), ...bobina(0.08, 1.38, j)], col, 0.0012);
       });
     });
     // painel do inversor de frequência, ao lado do painel do CLP
