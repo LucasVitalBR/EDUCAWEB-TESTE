@@ -909,6 +909,14 @@
     }), transparent: true }), false), v3(-0.278, (RY0 + RY1) / 2, 0.281)));
     const wallHolder = (y, x = 0.14) => { const h = new T.Group(); h.position.set(x, y, 0.28); ac.add(h); h.add(at(mesh(cylZ(0.028, 0.012, 20), M.dark), v3(0, 0, 0.006))); return { holder: h, kind: "side", mount: v3(0, 0, 0.012) }; };
     slots.lsh = wallHolder(1.38); slots.lsl = wallHolder(0.8); slots.tsh = wallHolder(1.2, -0.1);
+    // bordas da tampa à vista e travessa de inox apoiada nela, parafusada nas pontas: é onde o bocal do PT100 fica fixado
+    for (const sz of [-1, 1]) eb(0.7, 0.022, 0.012, 0, 1.55, sz * 0.294);
+    for (const sx of [-1, 1]) eb(0.012, 0.022, 0.576, sx * 0.344, 1.55, 0);
+    ac.add(at(mesh(new T.BoxGeometry(0.09, 0.012, 0.6), M.steel), v3(-0.12, 1.566, 0)));
+    for (const sz of [-1, 1]) {
+      ac.add(at(mesh(new T.BoxGeometry(0.09, 0.04, 0.008), M.steel), v3(-0.12, 1.552, sz * 0.304)));   // aba dobrada sobre a borda
+      for (const dx of [-0.026, 0.026]) ac.add(at(mesh(new T.CylinderGeometry(0.009, 0.009, 0.008, 6), M.dark), v3(-0.12 + dx, 1.576, sz * 0.272)));
+    }
     // PT100 (TE-104 + TT-104) pela tampa
     { const h = new T.Group(); h.position.set(-0.12, 1.56, 0.05); ac.add(h); h.add(at(mesh(new T.CylinderGeometry(0.03, 0.03, 0.04, 20), M.steel), v3(0, 0.02, 0))); flange(v3(0, 0.04, 0), v3(0, 1, 0), 0.022, h, 4);
       slots.te = { holder: h, kind: "top", mount: v3(0, 0.045, 0) };
@@ -1074,23 +1082,17 @@
     const doorM = at(mesh(doorGeo, cab), v3(-0.45, 0, 0)); hinge.add(doorM);
     const DZ = 0.011, DXc = -0.45, dp = (x, y, z = DZ) => v3(DXc + x, y, z);
     S.clickables.push({ obj: doorM, tag: "PORTA", fn: () => { S.door.open = !S.door.open; tip(S.door.open ? "Porta do painel <b>aberta</b>: o CLP e o inversor aparecem. Clique na porta de novo para fechar." : "Porta <b>fechada</b>: use a seletora da resistência, LIGA, DESLIGA e EMERGÊNCIA. Clique na porta (fora dos botões) para abrir.", ""); } });
-    // IHM (tela sensível ao toque simulada): moldura preta + tela 480x288 redesenhada por drawHmi() com o estado do processo; clique alterna Processo × Tendência
-    { const hc = document.createElement("canvas"); hc.width = 480; hc.height = 288;
-      const ht = new T.CanvasTexture(hc); ht.colorSpace = T.SRGBColorSpace; ht.anisotropy = 4;
-      S.hmi = { c: hc, tex: ht, page: 0, t: [], l: [], last: 0, ts: 0 };
+    // IHM KTP700 (modelo 3D de ihm.js): a tela é redesenhada por drawHmi(); toque nas abas da tela ou nas teclas F1 a F5
+    { const hc = document.createElement("canvas"); hc.width = 1044; hc.height = 576;
+      const ht = new T.CanvasTexture(hc); ht.colorSpace = T.SRGBColorSpace; ht.anisotropy = 8;
+      S.hmi = { c: hc, tex: ht, page: 0, win: 60, ts: 0 };
       S.panelScreen = { tex: ht, canvas: hc, draw() { drawHmi(); } };
-      const hg = new T.Group(); hg.position.copy(dp(0, 0.5)); hinge.add(hg);
-      hg.add(at(mesh(new T.BoxGeometry(0.35, 0.23, 0.012), mat(0x1B1F24, 0.3, 0.5)), v3(0, 0, 0.006)));
-      hg.add(at(mesh(new T.BoxGeometry(0.316, 0.196, 0.002), mat(0x0A0C0F, 0.2, 0.5)), v3(0, 0, 0.0125)));
-      hg.add(at(mesh(new T.PlaneGeometry(0.30, 0.18), new T.MeshBasicMaterial({ map: ht, toneMapped: false }), false), v3(0, 0, 0.0136)));
-      hg.add(at(mesh(cylZ(0.003, 0.002, 12), new T.MeshBasicMaterial({ color: 0x2EE07A, toneMapped: false })), v3(0.158, -0.108, 0.0125)));   // LED de energia
-      S.clickables.push({ obj: hg, tag: "HMI", fn: () => { S.hmi.page = (S.hmi.page + 1) % 2; drawHmi(true); tip("IHM: toque na tela para alternar entre <b>Processo</b> (tanque, temperatura, estado das saídas) e <b>Tendência</b> (gráfico dos últimos 2 min).", ""); } });
-      // parte de trás da IHM (dentro do quadro, presa na porta): carcaça com aletas, grampos de fixação e conector na face de baixo
-      const rh = mat(0x2D3238, 0.3, 0.6), rd = mat(0x1A1D21, 0.3, 0.6);
-      hg.add(at(mesh(new T.BoxGeometry(0.31, 0.19, 0.05), rh), v3(0, 0, -0.032)));
-      for (let i = -3; i <= 3; i++) hg.add(at(mesh(new T.BoxGeometry(0.004, 0.17, 0.012), rd), v3(i * 0.04, 0, -0.062)));
-      for (const sx of [-1, 1]) for (const sy of [-1, 1]) { hg.add(at(mesh(new T.BoxGeometry(0.03, 0.012, 0.012), mat(0xB4BCC4, 0.7, 0.4)), v3(sx * 0.1, sy * 0.1, -0.003))); hg.add(at(mesh(cylZ(0.0035, 0.01, 10), mat(0x8A9097, 0.7, 0.4)), v3(sx * 0.1, sy * 0.1, -0.012))); }   // grampos de fixação
-      hg.add(at(mesh(new T.BoxGeometry(0.034, 0.014, 0.026), rd), v3(0.08, -0.1, -0.04)));                   // conector de comunicação
+      const hg = new T.Group(); hg.position.copy(dp(0, 0.5)); hinge.add(hg); S.hmiG = hg;
+      const K = 1.65, ihm = window.IHM3D.criar({ T, v3, at, canvasTex, mat, mesh, cylZ });
+      ihm.objeto.scale.setScalar(K); ihm.objeto.position.set(0, -0.079 * K, -0.0135 * K); hg.add(ihm.objeto);
+      ihm.usarTela(ht); S.hmiModel = ihm;
+      S.clickables.push({ obj: hg, tag: "HMI", fn: (hit) => hmiToque(hit) });
+      const rd = mat(0x1A1D21, 0.3, 0.6);
       const port = new T.Object3D(); port.position.set(0.08, -0.11, -0.04); hg.add(port);
       // cabo de comunicação IHM → CLP (RS-485): o caminho fica escondido na canaleta, sem trecho solto na frente dos componentes
       const cabM = new T.MeshStandardMaterial({ color: 0x1B2025, roughness: 0.6 });
@@ -2190,30 +2192,58 @@
       if (S.tzLight) S.tzLight.intensity = 3.6 * g; }
     if (S.tshLamp) { S.tshLamp.emissive.setHex(P.trip === "tsh" ? 0xE0503C : 0x1a6b3a); S.tshLamp.emissiveIntensity = P.trip === "tsh" ? 5 : 0.6; }
   }
-  // IHM da porta do quadro (480x288): mostra o estado do processo como numa IHM de CLP. Página 0 = processo, página 1 = tendência (2 min).
+  // IHM da porta do quadro: páginas Processo (F1), Nível (F2), Temperatura (F3), Controle (F4) e Alarmes (F5). Desenho em 480x288 sobre o canvas em dobro.
+  const HMI_PG = ["PROCESSO", "NÍVEL", "TEMPER.", "CONTROLE", "ALARMES"];
+  function hmiToque(hit) {
+    const h = S.hmi; if (!h) return;
+    const ir = p => { h.page = p; if (S.hmiModel) S.hmiModel.marcarTecla(p); drawHmi(true); };
+    if (!hit || !hit.point || !S.hmiModel) return ir((h.page + 1) % HMI_PG.length);
+    const q = S.hmiModel.objeto.worldToLocal(hit.point.clone());   // metros do modelo: tela de 157,6 × 87 mm
+    const x = (q.x - 0.00103 + 0.0788) / 0.1576 * 480, y = (0.084 + 0.0435 - q.y) / 0.087 * 288;
+    if (Math.abs(q.y - 0.019) < 0.01) { const f = Math.round((q.x / 0.0005132 + 233.5 - 101) / 38.75); if (f >= 0 && f < HMI_PG.length) return ir(f); }   // teclas F1 a F5
+    const b = (h.botoes || []).find(b => x >= b.x && x <= b.x + b.w && y >= b.y - 4 && y <= b.y + b.h + 4);
+    if (b) { b.fn(); drawHmi(true); return; }
+    if (x < 0 || x > 480 || y < 0 || y > 288) tip("IHM: toque nas abas da tela ou nas teclas <b>F1 a F5</b> para trocar de página. A vista <b>IHM</b> aproxima a câmera.", "");
+  }
   function drawHmi(force) {
     const h = S.hmi; if (!h) return; const now = performance.now(); if (!force && now - h.ts < 250) return;
     const L = S.lvl, P = S.proc, o = S.outs || {}, emerg = !!(S.ui && S.ui.emerg);
     const lvl = L ? clamp(L.L, 0, 100) : 0, T0 = P ? P.T : 25, sp = P ? P.sp : 60, wired = !!window.__ttWired, pv = P ? (wired ? Tm(P) : null) : null, blink = Math.floor(now / 500) % 2 === 0;
-    if (now - h.last > 1000) { h.last = now; h.t.push(T0); h.l.push(lvl); if (h.t.length > 120) { h.t.shift(); h.l.shift(); } }
-    const sec = Math.floor(Date.now() / 1000);
     const alarms = [];
     if (emerg) alarms.push("EMERGÊNCIA ACIONADA"); if (P && P.trip === "tsh") alarms.push("TSH-104 ATUOU (" + P.lim + " °C)"); if (S.burnt) alarms.push("RESISTÊNCIA QUEIMADA"); if (S.pumpBurnt) alarms.push("BOMBA QUEIMADA"); if (S.thermalTrip) alarms.push("RELÉ TÉRMICO ATUOU"); if (L && L.trip) alarms.push("LSH-101 ATUOU"); if (P && !wired) alarms.push("FALHA TT-104");
-    const hKey = [h.page, Math.round(lvl), pv == null ? "x" : pv.toFixed(1), sp, o.pump ? 1 : 0, o.vy ? 1 : 0, o.res ? 1 : 0, L && L.drain ? 1 : 0, emerg ? 1 : 0, window.PLC && PLC.run ? 1 : 0, alarms.length ? (blink ? 1 : 2) + alarms[0] : "", h.page === 1 ? h.t.length : 0, sec].join("|");
-    if (!force && h.lastKey === hKey) return;
-    h.lastKey = hKey; h.ts = now;
+    h.ts = now;
+    h.log = h.log || []; h.ativos = h.ativos || [];
+    for (const al of alarms) if (!h.ativos.includes(al)) { h.log.unshift({ hora: new Date().toLocaleTimeString("pt-BR"), txt: al }); h.log.length = Math.min(h.log.length, 20); }
+    h.ativos = alarms.slice();
     const g = h.c.getContext("2d"), W = 480, H = 288;
+    g.setTransform(h.c.width / W, 0, 0, h.c.height / H, 0, 0);
     const rr = (x, y, w, hh, r, fill, stroke) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hh, r); g.arcTo(x + w, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1.5; g.stroke(); } };
     const txt = (s, x, y, size, col, al = "left", bold = true) => { g.font = (bold ? "bold " : "") + size + "px Arial"; g.fillStyle = col; g.textAlign = al; g.textBaseline = "middle"; g.fillText(s, x, y); };
+    h.botoes = [];
+    const botao = (x, y, w, hh, rot, on, fn, size = 12) => { rr(x, y, w, hh, 4, on ? "#E87722" : "#26384A", on ? "#FFB070" : "#3D5670"); txt(rot, x + w / 2, y + hh / 2 + 1, size, on ? "#fff" : "#CFE3F5", "center"); h.botoes.push({ x, y, w, h: hh, fn }); };
     const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#14202C"); bg.addColorStop(1, "#0B121A"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    // cabeçalho
     g.fillStyle = "#1E3A5F"; g.fillRect(0, 0, W, 30); g.fillStyle = "#E87722"; g.fillRect(0, 30, W, 2);
-    txt("BANCADA · NÍVEL E TEMPERATURA", 10, 15, 14, "#FFFFFF");
+    txt(["VISÃO GERAL DO PROCESSO", "TENDÊNCIA DO NÍVEL", "TENDÊNCIA DA TEMPERATURA", "CONTROLE DE NÍVEL", "ALARMES"][h.page], 10, 15, 14, "#FFFFFF");
     txt(new Date().toLocaleTimeString("pt-BR"), W - 10, 15, 14, "#CFE3F5", "right");
     if (alarms.length) { rr(W - 150, 5, 62, 20, 4, blink ? "#D62718" : "#7A1A12"); txt("ALARME", W - 119, 15, 12, "#fff", "center"); }
-    // rodapé com as duas "teclas de função"
-    for (let i = 0; i < 2; i++) { const act = h.page === i; rr(10 + i * 120, 258, 112, 22, 4, act ? "#E87722" : "#26384A", act ? "#FFB070" : "#3D5670"); txt(i ? "TENDÊNCIA" : "PROCESSO", 66 + i * 120, 269, 13, act ? "#fff" : "#9FB4C8", "center"); }
-    txt(emerg ? "EMERGÊNCIA" : (window.PLC && PLC.run ? "CLP EM RUN" : "SEM PROGRAMA"), W - 10, 269, 13, emerg ? "#FF6A5A" : "#7FE3A0", "right");
+    HMI_PG.forEach((nm, i) => botao(6 + i * 71, 256, 68, 26, nm, h.page === i, () => { h.page = i; if (S.hmiModel) S.hmiModel.marcarTecla(i); }, 11));
+    txt(emerg ? "EMERGÊNCIA" : (window.PLC && PLC.run ? "CLP EM RUN" : "SEM PROGRAMA"), W - 8, 269, 11, emerg ? "#FF6A5A" : "#7FE3A0", "right");
+    const trava = travado();
+    // gráfico com o mesmo histórico dos gráficos do painel (até 15 min)
+    const grafico = (px, py, pw, ph, max, linhas) => {
+      rr(px, py, pw, ph, 4, "#0A0F15", "#2D4358");
+      for (let i = 0; i <= 4; i++) { const y = py + ph * (1 - i / 4); g.strokeStyle = "#1E2C3A"; g.lineWidth = 1; g.beginPath(); g.moveTo(px, y); g.lineTo(px + pw, y); g.stroke(); txt(String(Math.round(max * i / 4)), px - 5, y, 10, "#9FB4C8", "right"); }
+      const t = TR.t, fim = t.length ? t[t.length - 1] : 0;
+      for (const [chave, cor, traco] of linhas) {
+        const s = TR.s[chave]; if (!s) continue;
+        g.save(); g.beginPath(); g.rect(px, py, pw, ph); g.clip(); g.strokeStyle = cor; g.lineWidth = 2; g.setLineDash(traco ? [6, 4] : []); g.beginPath();
+        let aberto = false;
+        for (let i = 0; i < t.length; i++) { const v = s[i]; if (v == null || fim - t[i] > h.win) { aberto = false; continue; } const x = px + pw * (1 - (fim - t[i]) / h.win), y = py + ph * (1 - clamp(v / max, 0, 1)); aberto ? g.lineTo(x, y) : g.moveTo(x, y); aberto = true; }
+        g.stroke(); g.restore();
+      }
+    };
+    const janelas = () => [[60, "1 min"], [300, "5 min"], [900, "15 min"]].forEach(([s, r], i) => botao(300 + i * 58, 229, 54, 21, r, h.win === s, () => { h.win = s; }, 11));
+    const passo = (x, y, rot, fn) => botao(x, y, 46, 28, rot, false, () => { if (trava) return tip("🔒 <b>Modo teste</b>: o setpoint é do professor, no telão.", ""); fn(); renderHud(); }, 14);
     if (h.page === 0) {
       // tanque
       const tx = 22, ty = 50, tw = 120, th = 168;
@@ -2247,16 +2277,37 @@
       [["BOMBA", o.pump], ["VY-01", o.vy], ["RESIST.", o.res]].forEach(([nm, on], i) => { const x = cx + i * 68; rr(x, 190, 64, 22, 11, "#101A25", "#2D4358"); g.beginPath(); g.arc(x + 12, 201, 5, 0, 7); g.fillStyle = on ? "#4CF08A" : "#46515C"; g.fill(); txt(nm, x + 21, 201, 11, on ? "#fff" : "#7F8E9C"); });
       // alarme
       const a0 = alarms[0]; rr(cx, 220, cw, 28, 6, a0 ? (blink ? "#B3281A" : "#6E1A12") : "#10301E", a0 ? "#FF6A5A" : "#2D7A4A"); txt(a0 || "SEM ALARMES", cx + cw / 2, 234, 13, "#fff", "center");
+    } else if (h.page === 1) {
+      grafico(36, 62, 432, 160, 100, [["rot", "#5FD08A"], ["spN", "#F2F5F8", true], ["pvN", "#4FA8E8"]]);
+      txt("— NÍVEL " + Math.round(lvl) + " %", 36, 47, 12, "#4FA8E8"); txt("- - SP " + (L ? L.spN : 0) + " %", 160, 47, 12, "#F2F5F8"); txt("— BOMBA " + pumpPct() + " %", 272, 47, 12, "#5FD08A");
+      txt("SETPOINT", 36, 240, 11, "#9FB4C8");
+      passo(100, 226, "− 5", () => { if (L) L.spN = clamp(L.spN - 5, 0, 100); }); passo(150, 226, "+ 5", () => { if (L) L.spN = clamp(L.spN + 5, 0, 100); });
+      janelas();
+    } else if (h.page === 2) {
+      grafico(36, 62, 432, 160, 200, [["spT", "#F2F5F8", true], ["pvT", "#F59A3C"]]);
+      txt("— TEMPERATURA " + (pv == null ? "---" : fmt(pv) + " °C"), 36, 47, 12, "#F59A3C"); txt("- - SP " + fmt(sp, 0) + " °C", 236, 47, 12, "#F2F5F8"); txt(o.res ? "RESISTÊNCIA LIGADA" : "resistência desligada", 468, 47, 11, o.res ? "#FF9A3C" : "#9FB4C8", "right");
+      txt("SETPOINT", 36, 240, 11, "#9FB4C8");
+      passo(100, 226, "− 5", () => { if (P) P.sp = clamp(P.sp - 5, 30, 200); }); passo(150, 226, "+ 5", () => { if (P) P.sp = clamp(P.sp + 5, 30, 200); });
+      janelas();
+    } else if (h.page === 3) {
+      const E = endClp(), spN = L ? L.spN : 0, erro = spN - lvl, rot = pumpPct();
+      const barra = (x, nome, v, cor, txtV, reg) => { rr(x, 58, 46, 130, 5, "#0A0F15", "#2D4358"); const hh = 126 * clamp(v / 100, 0, 1); g.fillStyle = cor; g.fillRect(x + 2, 186 - hh, 42, hh); txt(nome, x + 23, 47, 12, "#9FB4C8", "center"); txt(txtV, x + 23, 202, 14, "#fff", "center"); txt(reg || "—", x + 23, 217, 10, "#7F95AA", "center"); };
+      barra(18, "SP", spN, "#C9D3DE", spN + " %", E.spN);
+      barra(78, "PV", lvl, "#4FA8E8", Math.round(lvl) + " %", E.nivel);
+      barra(138, "SAÍDA", rot, "#5FD08A", rot + " %", E.ref);
+      rr(204, 40, 264, 180, 8, "#101A25", "#2D4358");
+      const gz = window.ISP && ISP.ganhos;
+      [["CLP", E.nome], ["Comando", window.ISP && ISP.active ? "programa no software do CLP" : window.PLC && PLC.run ? "CLP em RUN" : "sem programa"], ["Erro (SP − PV)", (erro > 0 ? "+" : "") + fmt(erro) + " %"], ["Bomba", (o.pump ? "ligada" : "desligada") + " · " + fmt(L && L.Q || 0) + " L/min"], ["Válvula VY-01", o.vy ? "aberta" : "fechada"], ["Ganho Kp", gz ? fmt(gz.kp, 2) : "no programa"], ["Ti / Td", gz ? fmt(gz.ti) + " s / " + fmt(gz.td) + " s" : "no programa"]]
+        .forEach(([k, v], i) => { txt(k, 214, 56 + i * 24, 11, "#9FB4C8", "left", false); txt(v, 458, 56 + i * 24, 12, "#fff", "right"); });
+      txt("SETPOINT", 18, 240, 11, "#9FB4C8");
+      passo(82, 226, "− 5", () => { if (L) L.spN = clamp(L.spN - 5, 0, 100); }); passo(132, 226, "+ 5", () => { if (L) L.spN = clamp(L.spN + 5, 0, 100); });
     } else {
-      // tendência
-      const px = 44, py = 56, pw = 394, ph = 176, n = h.t.length; let tmax = 100; for (const v of h.t) tmax = Math.max(tmax, Math.ceil((v + 5) / 20) * 20);
-      rr(px, py, pw, ph, 4, "#0A0F15", "#2D4358");
-      g.strokeStyle = "#1E2C3A"; g.lineWidth = 1; for (let i = 1; i < 4; i++) { const y = py + ph * i / 4; g.beginPath(); g.moveTo(px, y); g.lineTo(px + pw, y); g.stroke(); }
-      for (let i = 0; i <= 4; i++) { const y = py + ph * (1 - i / 4); txt(String(i * 25), px - 6, y, 10, "#6FB4F0", "right"); txt(String(Math.round(tmax * i / 4)), px + pw + 6, y, 10, "#FFA860", "left"); }
-      const plot = (arr, mx, col) => { if (arr.length < 2) return; g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); arr.forEach((v, i) => { const x = px + pw * (120 - arr.length + i) / 119, y = py + ph * (1 - clamp(v / mx, 0, 1)); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); };
-      plot(h.l, 100, "#4FB0FF"); plot(h.t, tmax, "#FF9A3C");
-      const ys = py + ph * (1 - clamp(sp / tmax, 0, 1)); g.strokeStyle = "#FFD27A"; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(px, ys); g.lineTo(px + pw, ys); g.stroke(); g.setLineDash([]);
-      txt("— NÍVEL (%)", px, 44, 12, "#4FB0FF"); txt("— TEMPERATURA (°C)", px + 110, 44, 12, "#FF9A3C"); txt("- - SP", px + 270, 44, 12, "#FFD27A"); txt("últimos 2 min", px + pw, 44, 11, "#9FB4C8", "right");
+      txt("ATIVOS", 14, 45, 12, "#9FB4C8");
+      if (!alarms.length) { rr(12, 54, 456, 28, 6, "#10301E", "#2D7A4A"); txt("SEM ALARMES ATIVOS", 240, 68, 13, "#fff", "center"); }
+      alarms.slice(0, 3).forEach((al, i) => { rr(12, 54 + i * 32, 456, 28, 6, blink ? "#B3281A" : "#6E1A12", "#FF6A5A"); txt(al, 240, 68 + i * 32, 13, "#fff", "center"); });
+      txt("HISTÓRICO (mais recente primeiro)", 14, 158, 12, "#9FB4C8");
+      if (!h.log.length) txt("nenhuma ocorrência", 14, 178, 12, "#7F95AA", "left", false);
+      h.log.slice(0, 5).forEach((r, i) => { txt(r.hora, 14, 176 + i * 15, 11, "#FFC070"); txt(r.txt, 90, 176 + i * 15, 11, "#fff", "left", false); });
     }
     h.tex.needsUpdate = true;
   }
@@ -2681,7 +2732,13 @@
     }
     p.x = clamp(p.x, ROOM.x0, ROOM.x1); p.z = clamp(p.z, ROOM.z0, ROOM.z1);
   }
-  function goView(k) { const v = VIEWS[k]; if (S.door) { if (k === "clp" || k === "inversor") S.door.open = true; else if (k === "painel") S.door.open = false; } S.tw = { p0: S.cam.position.clone(), t0: S.ctl.target.clone(), p1: v.p.clone(), t1: v.t.clone(), k: 0 }; }
+  // vista de perto da IHM, calculada com a porta fechada
+  function vistaIhm() {
+    const d = S.door.hinge, r = d.rotation.y; d.rotation.y = 0; d.updateWorldMatrix(true, true);
+    const t = S.hmiG.localToWorld(v3(0, 0, 0)), p = S.hmiG.localToWorld(v3(0, 0, 0.62));
+    d.rotation.y = r; d.updateWorldMatrix(true, true); return { p, t };
+  }
+  function goView(k) { const v = k === "ihm" && S.hmiG ? vistaIhm() : VIEWS[k]; if (k === "ihm") S.door.open = false; if (S.door) { if (k === "clp" || k === "inversor") S.door.open = true; else if (k === "painel") S.door.open = false; } S.tw = { p0: S.cam.position.clone(), t0: S.ctl.target.clone(), p1: v.p.clone(), t1: v.t.clone(), k: 0 }; }
 
   /* ---------- inicialização ---------- */
   function init(wrap) {
