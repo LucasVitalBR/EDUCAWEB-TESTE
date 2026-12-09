@@ -67,14 +67,15 @@
     const k = W / cv.clientWidth, ml = 46 * k, mb = 24 * k, mt = 10 * k, mr = 10 * k;
     g.clearRect(0, 0, W, H); g.font = (11 * k) + "px system-ui,sans-serif";
     let xs = [], ys = []; series.forEach(s => { xs = xs.concat(s.x); ys = ys.concat(s.y); });
-    const x0 = 0, x1 = Math.max.apply(null, xs), y0 = opt.ymin != null ? opt.ymin : Math.min.apply(null, ys), y1 = opt.ymax != null ? opt.ymax : Math.max.apply(null, ys);
+    const x0 = 0, x1 = opt.xmax != null ? opt.xmax : Math.max.apply(null, xs), y0 = opt.ymin != null ? opt.ymin : Math.min.apply(null, ys), y1 = opt.ymax != null ? opt.ymax : Math.max.apply(null, ys);
     const X = v => ml + (v - x0) / (x1 - x0 || 1) * (W - ml - mr), Y = v => H - mb - (v - y0) / (y1 - y0 || 1) * (H - mb - mt);
     g.strokeStyle = "rgba(255,255,255,.12)"; g.fillStyle = "rgba(255,255,255,.6)"; g.lineWidth = 1;
     for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4, yy = Y(v); g.beginPath(); g.moveTo(ml, yy); g.lineTo(W - mr, yy); g.stroke(); g.fillText(fmt(v, 0) + " %", 4 * k, yy + 4 * k); }
     for (let i = 0; i <= 5; i++) { const v = x0 + (x1 - x0) * i / 5; g.fillText(fmt(v, 0) + " s", X(v) - 10 * k, H - 6 * k); }
+    g.save(); g.beginPath(); g.rect(ml, mt, W - ml - mr, H - mb - mt); g.clip();   // a curva nunca sai da área do gráfico
     series.forEach(s => { g.beginPath(); g.strokeStyle = s.cor; g.lineWidth = (s.larg || 2) * k; g.setLineDash(s.trac ? [6 * k, 5 * k] : []);
       s.x.forEach((v, i) => { const px = X(v), py = Y(s.y[i]); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); });
-    g.setLineDash([]);
+    g.setLineDash([]); g.restore();
     const leg = series.filter(q => q.nome); if (leg.length) {   // legenda: traço com a cor da série + nome
       g.font = (11.5 * k) + "px system-ui,sans-serif"; const larg = leg.map(q => 30 * k + g.measureText(q.nome).width + 14 * k), tot = larg.reduce((a, b) => a + b, 0);
       let lx = W - mr - tot - 4 * k; const ly = mt + 4 * k; g.fillStyle = "rgba(11,22,36,.82)"; g.fillRect(lx - 6 * k, ly - 2 * k, tot + 8 * k, 20 * k);
@@ -259,7 +260,7 @@
       fino = { timer: setInterval(() => {
         const t = (performance.now() - t0) / 1000, y = B().plant().L; T.push(t); Y.push(y);
         $("afFase").textContent = `Medindo a resposta ao degrau de ${fmt(L0, 0)} % para ${alvo} %… ${fmt(Math.max(0, 75 - t), 0)} s · nível ${fmt(y, 1)} %`;
-        desenhar($("afGraf"), [{ x: T, y: Y, cor: "#4FA8F0", nome: "Nível (%)" }, { x: [0, Math.max(30, t)], y: [alvo, alvo], cor: "#FFFFFF", trac: true, larg: 1.5, nome: "Setpoint" }], { ymin: Math.min(L0, alvo) - 4, ymax: Math.max(L0, alvo) + 6 });
+        desenhar($("afGraf"), [{ x: T, y: Y, cor: "#4FA8F0", nome: "Nível (%)" }, { x: [0, Math.max(30, t)], y: [alvo, alvo], cor: "#FFFFFF", trac: true, larg: 1.5, nome: "Setpoint" }], { xmax: 75, ymin: Math.max(0, Math.min(L0, alvo, Math.min.apply(null, Y)) - 4), ymax: Math.min(100, Math.max(L0, alvo, Math.max.apply(null, Y)) + 6) });   // escala acompanha as oscilações; eixo do tempo fixo nos 75 s da medição
         if (t >= 75) { rodada++; const m = analisarFechada(T, Y, L0, alvo), av = avaliar(m, kp, ti); fimFino("Medição concluída.");
           const tb = $("afHist").querySelector("tbody"); $("afHist").style.display = "";
           const tr = document.createElement("tr"); tr.innerHTML = `<td>${rodada}</td><td>${fmt(kp, 2)}</td><td>${fmt(ti, 1)}</td><td>${fmt(m.over, 1)} pontos</td><td>±${fmt(m.dev, 1)} pontos</td><td>${m.tr == null ? "—" : fmt(m.tr, 0) + " s"}</td><td><b>${av.txt}</b></td>`; tb.appendChild(tr); $("afCont").textContent = `Rodadas: ${rodada} de 3`; $("afZerar").style.display = "";
