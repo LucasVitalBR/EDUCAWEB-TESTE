@@ -864,8 +864,8 @@
     // recalque com trecho para a solenoide (VY)
     const Y = 0.45, Z = -0.35, R = 0.024;
     pipeRun([v3(1.02, 0.12, -1.175), v3(1.02, 0.12, -1.25), v3(1.02, Y, -1.25), v3(1.02, Y, Z), v3(1.24, Y, Z)], R, M.water, root, { flangeEnd: true, joelho: true });
-    pipe(v3(1.24, Y, Z), v3(2.26, Y, Z), R, M.water, root); flange(v3(2.26, Y, Z), v3(1, 0, 0), R, root, 4);
-    pipeRun([v3(2.46, Y, Z), v3(2.75, Y, Z), v3(2.75, Y, -1.0), v3(2.75, 0.62, -1.0)], R, M.water, root, { flangeStart: true, flangeEnd: true });
+    pipe(v3(1.24, Y, Z), v3(2.26, Y, Z), R, M.water, root); openEnd(v3(2.26, Y, Z), v3(1, 0, 0), R, root);
+    pipeRun([v3(2.46, Y, Z), v3(2.75, Y, Z), v3(2.75, Y, -1.0), v3(2.75, 0.62, -1.0)], R, M.water, root, { flangeEnd: true }); openEnd(v3(2.46, Y, Z), v3(-1, 0, 0), R, root);
     support(1.6, Z, Y, R, root, "x"); support(2.75, -0.7, Y, R, root, "z");
     pipe(v3(2.75, 0.62, -1.0), v3(2.75, 1.175, -1.0), R, M.water, root);
     handValve(root, v3(2.75, 0.45, -0.85), v3(0, 0, -1), 0.024);
@@ -1522,7 +1522,7 @@
       makeCable("BOMBA", [...riseTo(zi), v(xd - 0.6, YT, zi), ...dropAt(xd, zi), v(1.3, 2.4, -1.16), v(1.28, 1.8, -1.3), v(1.3, 0.6, -1.3), v(1.14, 0.55, -1.2), v(1.12, 0.52, -0.9), v(1.12, 0.19, -0.845), v(1.18, 0.19, -0.845)], { always: true }); }
     { const zi = ZIN["VY-01"], lane = XL.VY;
       const bend = []; for (let i = 0; i <= 4; i++) { const a = (Math.PI / 2) * i / 4; bend.push(v(lane, YT - 0.1 + 0.1 * Math.cos(a), ZB - 0.1 + 0.1 * Math.sin(a))); }
-      makeCable("VY-01", [...riseTo(zi), v(lane - 0.6, YT, zi), ...turnZ(lane, zi, +1), v(lane, YT, ZB - 0.14), ...bend, v(lane, TY - 0.45, ZB), v(lane, 1.2, ZB), v(lane, 0.96, ZB), v(lane + 0.002, 0.86, ZB + 0.05), v(2.36, 0.76, -0.385), v(2.36, 0.7, -0.35), v(2.36, 0.657, -0.35)], { lane, yPeel: 0.9 }); }
+      makeCable("VY-01", [...riseTo(zi), v(lane - 0.6, YT, zi), ...turnZ(lane, zi, +1), v(lane, YT, ZB - 0.14), ...bend, v(lane, TY - 0.45, ZB), v(lane, 1.2, ZB), v(lane, 0.96, ZB), v(lane + 0.002, 0.86, ZB + 0.05), v(2.34, 0.72, -0.36), v(2.305, 0.6, -0.29), v(2.285, 0.515, -0.28), v(2.281, 0.482, -0.31), v(2.281, 0.484, -0.345), v(2.281, 0.506, -0.35)], { lane, yPeel: 0.9 }); }
     // transmissor LT-101: desce no mesmo feixe dos instrumentos da frente, separa-se na altura dele e entra de lado no prensa-cabo
     { const zi = ZIN["LT-101"], lane = 2.374;
       const bend = []; for (let i = 0; i <= 4; i++) { const a = (Math.PI / 2) * i / 4; bend.push(v(lane, YT - 0.1 + 0.1 * Math.cos(a), ZB - 0.1 + 0.1 * Math.sin(a))); }
@@ -1614,16 +1614,16 @@
       add(new T.SphereGeometry(0.005, 12, 8), lamp, v3(0, 0.0145, 0.036));
       S[tag === "LSH-101" ? "lshLamp" : "lslLamp"] = lamp;
     } else if (tag === "VY-01") {
-      add(new T.BoxGeometry(0.1, 0.07, 0.07), M.brass, v3(0, 0, 0));
-      add(cylX(0.03, 0.18, 20), M.brass, v3(0, 0, 0));
-      for (const x of [-0.095, 0.095]) flange(v3(x, 0, 0), v3(1, 0, 0), 0.024, g, 4);
-      add(new T.CylinderGeometry(0.014, 0.014, 0.03, 16), M.steel, v3(0, 0.05, 0));
-      add(new T.BoxGeometry(0.07, 0.085, 0.07), mat(0x1F2A37, 0.3, 0.6), v3(0, 0.105, 0));
-      add(new T.BoxGeometry(0.05, 0.05, 0.03), mat(0x2B2F36, 0.2, 0.6), v3(0, 0.105, 0.05));
-      add(new T.CylinderGeometry(0.004, 0.004, 0.01, 8), M.bolt, v3(0, 0.12, 0.068));
-      gland(g, v3(0, 0.1475, 0), v3(0, 1, 0), 0.007);
+      // modelo 3D de valvula-solenoide.js, com o eixo do corpo no eixo do tubo (entrada à esquerda)
+      const vs = window.VY3D.criar({ T, v3, at, canvasTex, mat, mesh, cylX });
+      vs.controles[0].aplicar(0);   // sem as gotas ilustrativas: a bancada já tem as setas de fluxo
+      vs.objeto.scale.setScalar(1.9); vs.objeto.position.set(0, -0.0264, 0); g.add(vs.objeto);
+      for (const s of [-1, 1]) {      // niple e porca de união até a ponta de cada tubo
+        add(cylX(0.024, 0.036, 20), M.brass, v3(s * 0.083, 0, 0));
+        add(cylX(0.031, 0.016, 6), M.brass, v3(s * 0.098, 0, 0));
+      }
       S.vyLamp = new T.MeshStandardMaterial({ color: 0x333333, emissive: 0x000000 });
-      add(new T.SphereGeometry(0.007, 12, 8), S.vyLamp, v3(0.015, 0.09, 0.066));
+      add(new T.SphereGeometry(0.007, 12, 8), S.vyLamp, v3(-0.081, 0.148, 0));
     }
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.tag = tag; } });
     return g;
