@@ -176,7 +176,7 @@
   const diaHoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Campo_Grande" }).format(new Date());
   function iniciarVisitas() {
     if (!online) return;
-    const tx = txSupabase("site", "v" + rid(), { mudo: true, status() { }, msg() { }, presence(l) { VIS.online = l.length; renderSoon(); } });
+    const tx = txSupabase("site", "v" + rid(), { mudo: true, status() { }, msg() { }, presence(l) { VIS.online = l.length; caixaVis(); } });
     tx.track({ t: Date.now(), role: "visita" });
     const dia = diaHoje(); let ja = ""; try { ja = localStorage.getItem("nivel-visita"); } catch (e) { }
     if (ja !== dia) fetch(CFG.url.replace(/\/$/, "") + "/rest/v1/rpc/registrar_acesso", { method: "POST", headers: { apikey: CFG.key, "Content-Type": "application/json" }, body: "{}" })
@@ -186,18 +186,30 @@
     const a = SALA.auth; if (!online || !a || !a.access_token) return;
     try {
       const r = await fetch(CFG.url.replace(/\/$/, "") + "/rest/v1/acessos_dia?select=dia,n", { headers: { apikey: CFG.key, Authorization: "Bearer " + a.access_token } });
-      if (!r.ok) { VIS.erro = r.status === 404 ? "Contador de acessos não configurado no servidor (rodar contador-acessos.sql no Supabase)." : "Não foi possível ler os acessos (erro " + r.status + ")."; renderSoon(); return; }
+      if (!r.ok) { VIS.erro = r.status === 404 ? "Contador de acessos não configurado no servidor (rodar contador-acessos.sql no Supabase)." : "Não foi possível ler os acessos (erro " + r.status + ")."; caixaVis(); return; }
       const rows = await r.json(), dia = diaHoje();
-      VIS.total = rows.reduce((t, x) => t + (x.n || 0), 0); VIS.hoje = rows.reduce((t, x) => t + (x.dia === dia ? x.n : 0), 0); VIS.erro = ""; renderSoon();
+      VIS.total = rows.reduce((t, x) => t + (x.n || 0), 0); VIS.hoje = rows.reduce((t, x) => t + (x.dia === dia ? x.n : 0), 0); VIS.erro = ""; caixaVis();
     } catch (e) { }
   }
   SALA.lerVisitas = lerVisitas;
-  setTimeout(iniciarVisitas, 0); setTimeout(lerVisitas, 1500); setInterval(lerVisitas, 30000);
-  function visitasBox() {
-    if (!online || !SALA.auth) return "";
+  setTimeout(iniciarVisitas, 0); setTimeout(caixaVis, 300); setTimeout(lerVisitas, 1500); setInterval(lerVisitas, 30000);
+  // caixa no canto inferior direito (só com o professor logado): fechada mostra quem está online; aberta, os acessos
+  function caixaVis() {
+    let c = document.getElementById("visBox");
+    if (!online || !SALA.auth) { if (c) c.hidden = true; return; }
+    if (!c) {
+      c = document.createElement("div"); c.id = "visBox"; c.className = "vis-box"; document.body.appendChild(c);
+      c.onclick = () => { VIS.aberto = !VIS.aberto; caixaVis(); if (VIS.aberto) lerVisitas(); };
+    }
+    c.hidden = false;
     const f = n => n == null ? "–" : n.toLocaleString("pt-BR");
-    return `<div class="sala-vis"><div><b>${f(VIS.online)}</b><span>online agora</span></div><div><b>${f(VIS.hoje)}</b><span>acessos hoje</span></div><div><b>${f(VIS.total)}</b><span>acessos totais</span></div>${VIS.erro ? `<p class="sala-sub">${esc(VIS.erro)}</p>` : ""}</div>`;
+    const h = `<div class="vis-lin">${icon("users")}<span><b>${f(VIS.online)}</b> online agora</span></div>`
+      + (VIS.aberto ? `<div class="vis-det"><div><b>${f(VIS.hoje)}</b><span>acessos hoje</span></div><div><b>${f(VIS.total)}</b><span>acessos totais</span></div>${VIS.erro ? `<p>${esc(VIS.erro)}</p>` : ""}</div>` : "");
+    c.title = VIS.aberto ? "Clique para recolher" : "Clique para ver os acessos do site";
+    c.classList.toggle("on", !!VIS.aberto);
+    if (c._h !== h) { c._h = h; c.innerHTML = h; }
   }
+  SALA.caixaVis = caixaVis;
 
   /* ---------- sessão ----------
      Professor: turma = lista de grupos {nome, pc}; pc = id do computador que está naquele grupo.
@@ -218,7 +230,7 @@
   // redesenho da aba limitado a ~3 por segundo (as leituras ao vivo chegam várias vezes por segundo)
   let tRender = 0, rPend = 0;
   function renderSoon() { const d = Date.now() - tRender; if (d >= 300) { tRender = Date.now(); render(); } else if (!rPend) rPend = setTimeout(() => { rPend = 0; tRender = Date.now(); render(); }, 300 - d); }
-  function mudou() { salvar(); renderSoon(); chip(); SALA.onChange.forEach(f => { try { f(SALA); } catch (e) { } }); }
+  function mudou() { salvar(); renderSoon(); chip(); caixaVis(); SALA.onChange.forEach(f => { try { f(SALA); } catch (e) { } }); }
   // O servidor aceita só ~10 atualizações de presença a cada 30 s por computador; passou disso, ele fecha o canal
   // (o computador some da sala). Por isso a presença diz só "estou na sala" (enviada uma vez, ao entrar) e todo o
   // estado que muda (CLP ao vivo, pronto, turma, ligações) vai por mensagem "est", repetida a cada 2 s e a cada mudança.
@@ -630,7 +642,6 @@
     if (!form.nomes) form.nomes = nomesPadrao();
     return `<div class="clpcard main sala-card"><div class="sala-topo"><div class="hh">${icon("screen")}Criar sala</div>
         <span class="sala-sub">${esc(SALA.auth.email)} · <button class="sala-link" id="salaLogout">sair do login</button></span></div>
-      ${visitasBox()}
       <form id="salaCriar" class="sala-form" autocomplete="off">
         <label>Código da sala <span class="sala-sub">de 4 a 8 letras ou números · vazio = aleatório</span>
           <span class="sala-linha"><input id="salaNovoCod" class="sala-cod-in" maxlength="8" value="${esc(form.code)}" placeholder="aleatório" autocapitalize="characters" spellcheck="false"><button type="button" class="b3" id="salaGerar">${icon("undo")}Gerar</button></span></label>
@@ -658,7 +669,6 @@
           <span class="sala-st ${SALA.status}">${icon("signal")}${statusTxt()}</span></div>
         <div class="sala-cod"><span>Código da sala</span><b id="salaCodTxt">${fmtCode(SALA.code)}</b><button class="b3" id="salaCopiar" title="Copiar o código">${icon("copy")}Copiar</button></div>
         ${SALA.erro ? `<div class="sala-err">${esc(SALA.erro)}</div>` : ""}
-        ${visitasBox()}
         ${malhasBox()}
         <div class="sala-res">${icon("users")}<b>${nc}</b> de ${gs.length} ${gs.length === 1 ? "grupo conectado" : "grupos conectados"} · <b>${np}</b> ${np === 1 ? "pronto" : "prontos"}</div>
         <table class="sala-tab"><thead><tr><th>Grupo</th><th>Computador</th><th>Situação</th><th>CLP e bancada do grupo (ao vivo)</th><th>Testar na bancada do telão</th><th></th></tr></thead><tbody>${gs.map(linha).join("")}</tbody></table>

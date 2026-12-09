@@ -511,7 +511,7 @@ body:not([data-view="bancada3d"]) .help-pop-wrap{display:none!important}
 .sala-cod{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:14px 0 10px;padding:12px 16px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12);border-radius:12px}
 .sala-cod span{font-size:12px;text-transform:uppercase;letter-spacing:.08em;opacity:.7}
 .sala-cod b{font:700 clamp(34px,5vw,56px)/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.08em;color:#FFD3AE}
-.sala-vis{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.sala-vis div{flex:1 1 120px;padding:8px 14px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12);border-radius:12px}.sala-vis b{display:block;font:700 26px/1.1 "IBM Plex Mono",ui-monospace,monospace;color:#FFD3AE}.sala-vis span{font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.7}.sala-vis .sala-sub{flex-basis:100%;padding:0;background:none;border:0}
+.vis-box{position:fixed;right:16px;bottom:16px;z-index:1500;min-width:150px;background:rgba(20,30,42,.92);color:#FFD3AE;border:1px solid rgba(242,160,90,.5);border-radius:14px;padding:7px 14px 7px 11px;font-size:12.5px;cursor:pointer;user-select:none;box-shadow:0 6px 20px rgba(0,0,0,.3)}.vis-box[hidden]{display:none}.vis-box:hover{background:rgba(32,46,62,.96)}.vis-box .ic{width:15px;height:15px;flex:none}.vis-lin{display:flex;align-items:center;gap:7px;white-space:nowrap}.vis-lin b{color:#fff;font:700 14px "IBM Plex Mono",ui-monospace,monospace}.vis-det{display:flex;gap:16px;margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.15)}.vis-det b{display:block;color:#fff;font:700 20px/1.1 "IBM Plex Mono",ui-monospace,monospace}.vis-det span{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;opacity:.7}.vis-det p{margin:0;max-width:220px;font-size:11px;opacity:.8}
 .sala-res{display:flex;align-items:center;gap:6px;font-size:14px;margin:6px 0}
 .sala-tab{width:100%;border-collapse:collapse;margin-top:6px;font-size:14px}
 .sala-tab th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.6;font-weight:600;padding:4px 8px}
@@ -533,7 +533,7 @@ body:not([data-view="bancada3d"]) .help-pop-wrap{display:none!important}
 .sala-chip:hover{background:rgba(242,160,90,.28);color:#fff}
 .sala-chip.pronto{background:rgba(46,139,122,.3);border-color:rgba(127,224,194,.55);color:#BDF5E2}
 .sala-chip.erro,.sala-chip.conectando{border-style:dashed}
-.sala-toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:2000;pointer-events:none}
+.sala-toasts{position:fixed;right:16px;bottom:64px;display:grid;gap:8px;z-index:2000;pointer-events:none}
 .sala-toast{display:flex;align-items:center;gap:8px;background:var(--navy);color:#fff;border-left:4px solid var(--teal);border-radius:10px;padding:10px 14px;font-size:14px;box-shadow:0 8px 24px rgba(15,34,54,.35);animation:popFade .2s ease-out;transition:opacity .4s,transform .4s}
 .sala-toast .ic{width:16px;height:16px;color:#7FE0C2}
 .sala-toast.sai{opacity:0;transform:translateY(6px)}
@@ -958,7 +958,7 @@ const pt = (() => {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("max")) { box.classList.remove("max"); document.body.style.overflow = ""; label(); if (typeof closeWiring === "function") closeWiring(); } });
 })();
 let load3dP = null;
-const BUILD = "20261209-233"; // muda a cada versão para o navegador não usar arquivos antigos do cache
+const BUILD = "20261209-234"; // muda a cada versão para o navegador não usar arquivos antigos do cache
 // Reportar erro: mesmo formulário dos outros simuladores, já com o programa e a versão preenchidos
 (() => { const a = document.getElementById("btnReport"); if (a) a.href = "https://docs.google.com/forms/d/e/1FAIpQLScvwhxR_dPJLsjz-sLVfchfGrIAKXNVmgeXWEyI-qpZTwqw0g/viewform?usp=pp_url&entry.1089698257=" + encodeURIComponent("NívelWEB (bancada de nível)") + "&entry.1902876557=" + encodeURIComponent("Beta " + BUILD); })();
 function load3dAll() { if (!load3dP) load3dP = loadScript("vendor/three-bundle.js").then(() => loadScript("app-clp.js?v=" + BUILD)).then(() => loadScript("inversor-cfw500.js?v=" + BUILD)).then(() => loadScript("clp-delta-dvp20sx2.js?v=" + BUILD)).then(() => loadScript("bomba-weg-azul.js?v=" + BUILD)).then(() => loadScript("sensor-de-pressao.js?v=" + BUILD)).then(() => loadScript("valvula-solenoide.js?v=" + BUILD)).then(() => loadScript("contator.js?v=" + BUILD)).then(() => loadScript("disjuntor.js?v=" + BUILD)).then(() => loadScript("rele-de-interface-finder.js?v=" + BUILD)).then(() => loadScript("fonte-24v.js?v=" + BUILD)).then(() => loadScript("clp-s7-1200.js?v=" + BUILD)).then(() => loadScript("ihm.js?v=" + BUILD)).then(() => loadScript("modo-direto.js?v=" + BUILD)).then(() => loadScript("modo-ispsoft.js?v=" + BUILD)).then(() => loadScript("vendor/cfw500-img.js?v=" + BUILD)).then(() => loadScript("app-drives.js?v=" + BUILD)).then(() => loadScript("app-3d.js?v=" + BUILD)).then(() => loadScript("painel-clp.js?v=" + BUILD)); return load3dP; }
