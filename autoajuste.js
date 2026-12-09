@@ -119,14 +119,12 @@
   function montar() {
     const page = document.querySelector("#v-clpcfg .clppage"); if (!page || document.getElementById("cardAuto")) return;
     const card = document.createElement("div"); card.className = "clpcard"; card.id = "cardAuto";
+    const ENSAIO_PADRAO = { nivel: 50, dreno: 60, degrau: 15 };   // nível de operação (%), abertura do dreno (%) e degrau na bomba (%) do ensaio
     const inp = "width:64px;color:#000;background:#fff;padding:3px 4px";
     card.innerHTML = `<div class="hh">Auto ajuste do PID</div>
       <p class="small" id="aaTipo" style="margin:4px 0 8px"></p>
       <p class="small">Como o pré-ajuste do TIA Portal: a bancada <b>assume a bomba por alguns segundos</b> (o seu CLP fica sem comando), leva o nível ao ponto de operação, aplica um <b>degrau na velocidade</b> e mede o atraso e a rapidez com que o nível sobe. Daí calcula <b>Kp, Ti e Td</b> sugeridos. Digite os valores no PID do seu CLP (qualquer marca) e compare a curva na aba Bancada 3D. Precisa de um <b>inversor selecionado</b> na bancada.</p>
       <div class="row3" style="gap:10px;flex-wrap:wrap;margin:8px 0">
-        <label class="small">Nível de operação <input id="aaNivel" type="number" min="20" max="70" step="5" value="50" style="${inp}"> %</label>
-        <label class="small">Abertura do dreno <input id="aaDreno" type="number" min="10" max="100" step="5" value="60" style="${inp}"> %</label>
-        <label class="small">Degrau na bomba <input id="aaDegrau" type="number" min="5" max="30" step="5" value="15" style="${inp}"> %</label>
         <button class="b3" id="aaRodar" type="button">Executar auto ajuste</button>
         <button class="b3" id="aaCancelar" type="button" style="display:none">Cancelar</button>
       </div>
@@ -177,7 +175,7 @@
 
     $("aaRodar").onclick = () => {
       if (exec || !B()) return;
-      const nivel = clamp(+$("aaNivel").value || 50, 20, 70), dreno = clamp(+$("aaDreno").value || 60, 10, 100), degrau = clamp(+$("aaDegrau").value || 10, 5, 30);
+      const nivel = ENSAIO_PADRAO.nivel, dreno = ENSAIO_PADRAO.dreno, degrau = ENSAIO_PADRAO.degrau;   // valores fixos do portal (o aluno só clica em Executar)
       const pr = B().ensaioPronto(); if (!pr.ok) {
         $("aaFase").innerHTML = `<span style="color:#FF8A7A">${pr.motivo}</span>`;
         return; }
@@ -211,7 +209,7 @@
     function concluir(E) {
       fim(""); window.AutoAjuste.ultimo = { t: E.t.slice(), y: E.y.slice(), u: E.u.slice(), tStep: E.tStep, W: E.W, deg: E.degReal, nivel: E.nivel, dreno: E.dreno };   // dados do ensaio (para depuração)
       const id = identificar(E.t, E.y, E.tStep, E.W, E.degReal);
-      if (!id) return void ($("aaFase").innerHTML = `<span style="color:#FF8A7A">O nível quase não reagiu ao degrau. Aumente o degrau ou confira o inversor e a bomba.</span>`);
+      if (!id) return void ($("aaFase").innerHTML = `<span style="color:#FF8A7A">O nível quase não reagiu ao degrau da bomba. Confira se o inversor está ligado e sem falha, se a bomba está girando e se o dreno e os registros da bancada estão abertos, e execute de novo.</span>`);
       $("aaFase").innerHTML = `Ensaio concluído. A bomba voltou ao comando do CLP. `;
       desenhar($("aaTeste"), [{ x: E.t, y: E.y, cor: "#4FA8F0", nome: "Nível (%)" }, { x: E.t, y: E.u, cor: "#E0A458", nome: "Bomba (%)" }], { ymin: 0, ymax: 100 });
       const ms = metodos(id.taxa, id.atraso); $("aaSaida").style.display = "block";
@@ -266,9 +264,9 @@
       if (!I || !I.active || !I.ok) { $("afFase").innerHTML = `<span style="color:#FF8A7A">Conecte ao CLP (aba CLP) e deixe o programa em RUN.</span>`; return; }
       if (tc.tipo !== "analogico") { const mt = { sem: "A bancada ainda está lendo a referência do CLP (leva alguns segundos). Espere um pouco e clique de novo.", parada: "A bomba está parada. Aperte LIGA no painel para o PID assumir e clique de novo.", onoff: "A referência de velocidade (D1116) está fixa no máximo, como liga/desliga: o PID ainda não está controlando a bomba. Confira se o programa escreve o resultado do PID no D1116." }; $("afFase").innerHTML = `<span style="color:#FF8A7A">${mt[tc.tipo] || mt.onoff}</span>`; return; }
       // 1ª fase: leva o nível ao ponto de operação e espera ele estabilizar (o integral do PID do aluno não pode estar acumulado de antes, senão o degrau mede o acúmulo e não a resposta)
-      const nivelOp = clamp(+$("aaNivel").value || 50, 20, 70), tIni = performance.now(), T = [], Y = [];
+      const nivelOp = ENSAIO_PADRAO.nivel, tIni = performance.now(), T = [], Y = [];
       let fase = "prep", estavel = 0, ys = [], L0 = 0, alvo = 0, t0 = 0;
-      B().setLvlSp(nivelOp); $("afMedir").style.display = "none"; $("afCancelar").style.display = "";
+      B().setLvlSp(nivelOp); $("afGraf").style.display = "none"; $("afMedir").style.display = "none"; $("afCancelar").style.display = "";
       fino = { timer: setInterval(() => {
         const y = B().plant().L;
         if (fase === "prep") {
