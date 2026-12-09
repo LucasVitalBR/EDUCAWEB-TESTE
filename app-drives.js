@@ -13,10 +13,10 @@
   const subs = [];
   const DRV = {
     get sel() { return sel; }, names: NAMES, list: {},
-    setSel(v) {
+    setSel(v, temp) {   // temp = troca automática (Simular sem programa, sala): não grava, para a escolha do usuário não ficar presa em "direta"
       if (!NAMES[v] || v === sel) return;
       sel = v; for (const k in DRV.list) if (k !== v && DRV.list[k].state) DRV.list[k].state.run = false;
-      try { localStorage.setItem(KSEL, v); } catch (e) { }
+      if (!temp) try { localStorage.setItem(KSEL, v); } catch (e) { }
       subs.forEach(f => { try { f(); } catch (e) { } });
     },
     onChange(f) { subs.push(f); },
