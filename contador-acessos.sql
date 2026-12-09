@@ -8,6 +8,7 @@ alter table public.acessos_dia enable row level security;
 -- só o professor logado (authenticated) lê; ninguém escreve direto na tabela
 drop policy if exists "professor le acessos" on public.acessos_dia;
 create policy "professor le acessos" on public.acessos_dia for select to authenticated using (true);
+grant select on public.acessos_dia to authenticated;   -- sem isto a leitura dá erro 403
 
 -- o visitante só chama esta função: soma 1 no dia de hoje (fuso de Campo Grande)
 create or replace function public.registrar_acesso()
