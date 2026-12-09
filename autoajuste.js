@@ -71,8 +71,12 @@
     const x0 = 0, x1 = opt.xmax != null ? opt.xmax : Math.max.apply(null, xs), y0 = opt.ymin != null ? opt.ymin : Math.min.apply(null, ys), y1 = opt.ymax != null ? opt.ymax : Math.max.apply(null, ys);
     const X = v => ml + (v - x0) / (x1 - x0 || 1) * (W - ml - mr), Y = v => H - mb - (v - y0) / (y1 - y0 || 1) * (H - mb - mt);
     g.strokeStyle = "rgba(255,255,255,.12)"; g.fillStyle = "rgba(255,255,255,.6)"; g.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4, yy = Y(v); g.beginPath(); g.moveTo(ml, yy); g.lineTo(W - mr, yy); g.stroke(); g.fillText(fmt(v, 0) + " %", 4 * k, yy + 4 * k); }
-    for (let i = 0; i <= 5; i++) { const v = x0 + (x1 - x0) * i / 5; g.fillText(fmt(v, 0) + " s", X(v) - 10 * k, H - 6 * k); }
+    if (opt.faixa) { g.fillStyle = opt.faixa[2] || "rgba(46,224,122,.10)"; g.fillRect(ml, Y(opt.faixa[1]), W - ml - mr, Y(opt.faixa[0]) - Y(opt.faixa[1])); g.fillStyle = "rgba(255,255,255,.6)"; }
+    const bruto = (y1 - y0) / 4, pot = Math.pow(10, Math.floor(Math.log10(bruto || 1))), passo = [1, 2, 5, 10].map(m => m * pot).find(v => v >= bruto) || bruto;   // passos redondos (2, 5, 10…)
+    for (let v = Math.ceil(y0 / passo - 1e-9) * passo; v <= y1 + 1e-9; v += passo) { const yy = Y(v); g.beginPath(); g.moveTo(ml, yy); g.lineTo(W - mr, yy); g.stroke(); g.textAlign = "right"; g.fillText(fmt(v, 0) + " %", ml - 6 * k, yy + 4 * k); }
+    g.textAlign = "center";
+    for (let i = 0; i <= 5; i++) { const v = x0 + (x1 - x0) * i / 5; g.textAlign = i === 0 ? "left" : i === 5 ? "right" : "center"; g.fillText(fmt(v, 0) + " s", X(v), H - 6 * k); }
+    g.textAlign = "left";
     g.save(); g.beginPath(); g.rect(ml, mt, W - ml - mr, H - mb - mt); g.clip();   // a curva nunca sai da área do gráfico
     series.forEach(s => { g.beginPath(); g.strokeStyle = s.cor; g.lineWidth = (s.larg || 2) * k; g.setLineDash(s.trac ? [6 * k, 5 * k] : []);
       s.x.forEach((v, i) => { const px = X(v), py = Y(s.y[i]); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); });
@@ -236,10 +240,12 @@
       const pico = Math.max.apply(null, z), over = Math.max(0, pico - passo);
       const fim = t[t.length - 1], jan = y.filter((v, i) => t[i] >= fim - 20), dev = Math.max.apply(null, jan.map(v => Math.abs(v - alvo)));
       let tr = null; for (let i = 0; i < z.length; i++) if (z[i] >= 0.9 * passo) { tr = t[i]; break; }
-      return { over, dev, tr, passo };
+      const fin = y.filter((v, i) => t[i] >= fim - 20), err = fin.reduce((a, b) => a + b, 0) / (fin.length || 1) - alvo;   // erro médio nos últimos 20 s (+ acima do setpoint, − abaixo)
+      return { over, dev, tr, passo, err };
     }
     function avaliar(m, kp, ti) {
       if (rodada >= 3 && m.dev <= 1.5) return { txt: "Boa resposta (limite de rodadas)", kp: kp, ti: ti, ok: true };   // 3ª rodada: variação já pequena, é o melhor que a medição entrega
+      if (Math.abs(m.err) > 3) return { txt: "Não chega ao setpoint: fica " + fmt(Math.abs(m.err), 1) + " pontos " + (m.err < 0 ? "abaixo" : "acima") + " na média", kp: kp, ti: ti * 0.75, ok: false };   // integral mais rápido para zerar o erro
       if (m.over > 6 || m.dev > 2.5) return { txt: "Muito agressivo: passa do setpoint e varia", kp: kp * 0.65, ti: ti * 1.4, ok: false };
       if (m.over > 3 || m.dev > 1.5) return { txt: "Ainda varia um pouco", kp: kp * 0.85, ti: ti * 1.15, ok: false };
       if (m.over < 1 && (m.tr == null || m.tr > 50)) return { txt: "Muito lento", kp: kp * 1.35, ti: ti * 0.8, ok: false };
@@ -261,12 +267,12 @@
       fino = { timer: setInterval(() => {
         const t = (performance.now() - t0) / 1000, y = B().plant().L; T.push(t); Y.push(y);
         $("afFase").textContent = `Medindo a resposta ao degrau de ${fmt(L0, 0)} % para ${alvo} %… ${fmt(Math.max(0, 75 - t), 0)} s · nível ${fmt(y, 1)} %`;
-        desenhar($("afGraf"), [{ x: T, y: Y, cor: "#4FA8F0", nome: "Nível (%)" }, { x: [0, Math.max(30, t)], y: [alvo, alvo], cor: "#FFFFFF", trac: true, larg: 1.5, nome: "Setpoint" }], { xmax: 75, ymin: Math.max(0, Math.min(L0, alvo, Math.min.apply(null, Y)) - 4), ymax: Math.min(100, Math.max(L0, alvo, Math.max.apply(null, Y)) + 6) });   // escala acompanha as oscilações; eixo do tempo fixo nos 75 s da medição
+        desenhar($("afGraf"), [{ x: T, y: Y, cor: "#4FA8F0", nome: "Nível (%)" }, { x: [0, 75], y: [alvo, alvo], cor: "#FFFFFF", trac: true, larg: 1.5, nome: "Setpoint" }], { xmax: 75, faixa: [alvo - 2, alvo + 2], ymin: Math.max(0, Math.floor((Math.min(L0, alvo, Math.min.apply(null, Y)) - 3) / 5) * 5), ymax: Math.min(100, Math.ceil((Math.max(L0, alvo, Math.max.apply(null, Y)) + 3) / 5) * 5) });   // escala acompanha as oscilações; eixo do tempo fixo nos 75 s da medição
         if (t >= 75) { rodada++; const m = analisarFechada(T, Y, L0, alvo), av = avaliar(m, kp, ti); fimFino("Medição concluída.");
           const tb = $("afHist").querySelector("tbody"); $("afHist").style.display = "";
           const tr = document.createElement("tr"); tr.innerHTML = `<td>${rodada}</td><td>${fmt(kp, 2)}</td><td>${fmt(ti, 1)}</td><td>${fmt(m.over, 1)} pontos</td><td>±${fmt(m.dev, 1)} pontos</td><td>${m.tr == null ? "—" : fmt(m.tr, 0) + " s"}</td><td><b>${av.txt}</b></td>`; tb.appendChild(tr); $("afCont").textContent = `Rodadas: ${rodada} de 3`; $("afZerar").style.display = "";
           sug = av.ok ? null : { kp: av.kp, ti: av.ti, td: td };
-          $("afRes").innerHTML = av.ok ? `<b>Boa resposta.</b> Overshoot de ${fmt(m.over, 1)} pontos e variação final de ±${fmt(m.dev, 1)} pontos: não precisa mudar. Para ajuste fino extra, mexa um pouco no Ti.` : `<b>${av.txt}.</b> Sugestão para a próxima rodada: <b>Kp ${fmt(av.kp, 2)}</b> · <b>Ti ${fmt(av.ti, 1)} s</b> · Td ${fmt(td, 1)} s.`;
+          $("afRes").innerHTML = av.ok ? `<b>Boa resposta.</b> Erro médio no fim de ${m.err >= 0 ? "+" : "−"}${fmt(Math.abs(m.err), 1)} pontos, overshoot de ${fmt(m.over, 1)} pontos e variação final de ±${fmt(m.dev, 1)} pontos: não precisa mudar. Para ajuste fino extra, mexa um pouco no Ti.` : `<b>${av.txt}.</b> Erro médio no fim: ${m.err >= 0 ? "+" : "−"}${fmt(Math.abs(m.err), 1)} pontos. Sugestão para a próxima rodada: <b>Kp ${fmt(av.kp, 2)}</b> · <b>Ti ${fmt(av.ti, 1)} s</b> · Td ${fmt(td, 1)} s.`;
           $("afAplicar").style.display = sug ? "" : "none"; $("afMsg").textContent = ""; if (rodada >= 3) $("afRes").innerHTML += " <b>Limite de 3 rodadas atingido:</b> aplique a sugestão e use esse ajuste (novas medições não melhoram mais)."; } }, 500) };
     };
     $("afAplicar").onclick = () => { if (!sug) return; const r = window.ISP && ISP.aplicarGanhos ? ISP.aplicarGanhos(sug.kp, sug.ti, sug.td) : { ok: false, msg: "Conexão com o CLP indisponível." }; $("afMsg").innerHTML = `<span style="color:${r.ok ? "#2EE07A" : "#FF8A7A"}">${r.msg}</span>`; if (r.ok) preencherEmUso(sug.kp, sug.ti, sug.td); };
