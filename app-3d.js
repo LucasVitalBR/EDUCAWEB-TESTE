@@ -1867,9 +1867,11 @@
       const itens = [...lg.querySelectorAll("label.ck")].filter(l => l.querySelector("input").checked).map(l => { const i = l.querySelector("i"); return { txt: l.textContent.trim(), col: i.classList.contains("bd") ? "rgba(255,90,60,.7)" : getComputedStyle(i).borderTopColor, dash: i.classList.contains("sp"), band: i.classList.contains("bd") }; });
       const j = TR.i1 - 1, pv = (TR.s[g.pv] || [])[j], sp = g.sp ? (TR.s[g.sp] || [])[j] : null;
       const val = (sp != null ? "Setpoint " + fmt(sp, 0) + " · " : "") + (pv != null ? "Atual " + fmt(pv, g.d) + " " + g.un : "");
-      return { c, g, itens, val, ih: Math.min(520, Math.round(IW * c.height / c.width)) };
+      let i0 = 0; while (i0 < TR.t.length && TR.t[i0] < TR.fim - TR.win) i0++;
+      const mm = trMinMax(c.dataset.g, i0, null).map(m => m.nome + ": máx " + m.max + " · mín " + m.min).join("     ");
+      return { c, g, itens, val, mm, ih: Math.min(520, Math.round(IW * c.height / c.width)) };
     });
-    const H = 118 + secs.reduce((t, q) => t + 34 + 28 + q.ih + 26, 0) + 20;
+    const H = 118 + secs.reduce((t, q) => t + 34 + 28 + q.ih + 50, 0) + 20;
     const o = document.createElement("canvas"); o.width = W; o.height = H; const x = o.getContext("2d");
     x.fillStyle = "#101822"; x.fillRect(0, 0, W, H);
     x.textBaseline = "alphabetic"; x.textAlign = "left"; x.fillStyle = "#FFD3AE"; x.font = "700 28px " + F; x.fillText("NívelWEB · Tendências do processo", M, 46);
@@ -1889,7 +1891,8 @@
       y += 14;
       x.fillStyle = "rgba(0,0,0,.28)"; x.fillRect(M, y, IW, q.ih); x.drawImage(q.c, M, y, IW, q.ih);
       x.strokeStyle = "rgba(255,255,255,.12)"; x.lineWidth = 1; x.strokeRect(M + .5, y + .5, IW - 1, q.ih - 1);
-      y += q.ih + 26;
+      x.fillStyle = "rgba(255,255,255,.9)"; x.font = "14px 'IBM Plex Mono', monospace"; x.fillText(q.mm, M, y + q.ih + 22, IW);
+      y += q.ih + 50;
     }
     return o;
   }
@@ -1942,13 +1945,13 @@
       const ks = Object.keys(TRG).filter(q => ready(TRG[q].need));
       box.innerHTML = `<div class="trhd"><b>${icon("chart")}Tendências do processo</b><span class="trwin">${winBtns()}</span>${navBar()}${repBar()}<button class="b3" id="trClose">${icon("x")}Fechar</button></div>
         <div class="trgrid n${ks.length}">${ks.map(q => `<div class="trc"><div class="trt"><b>${icon(TRG[q].ic)}${TRG[q].tit}</b> <span>(${TRG[q].un})</span></div><div class="trlg">${legend(q)}</div>
-          <div class="kvcw big"><canvas class="trcv" data-g="${q}"></canvas><div class="trtip"></div></div>
+          <div class="kvcw big"><canvas class="trcv" data-g="${q}"></canvas><div class="trtip"></div></div><div class="trmm" data-g="${q}"></div>
           <div class="trft"><button class="b3" data-big="${q}" title="Ver só este gráfico">${icon("max")}Expandir</button></div></div>`).join("") || `<div class="small">Monte a bancada para ver as tendências.</div>`}</div>`;
     } else {
       const g = TRG[k];
       box.innerHTML = `<div class="trhd"><b>${icon(g.ic)}${g.tit} <span>(${g.un})</span></b><span class="trwin">${winBtns()}</span>${navBar()}${repBar()}<button class="b3" id="trClose">${icon("x")}Fechar</button></div>
         <div class="trlg">${legend(k)}<span class="trv"></span></div>
-        <div class="kvcw big"><canvas class="trcv" data-g="${k}"></canvas><div class="trtip"></div></div>
+        <div class="kvcw big"><canvas class="trcv" data-g="${k}"></canvas><div class="trtip"></div></div><div class="trmm" data-g="${k}"></div>
         <div class="trft"><button class="b3" data-big="all" title="Voltar a ver todos os gráficos juntos">${icon("rows")}Ver todos os gráficos</button></div>`;
     }
     $("#trClose").onclick = () => { TR.pausado = false; TR.drag = null; trendBig(null); };
@@ -1964,9 +1967,24 @@
     TR.i1 = i1;
     const live = TR.pausado ? null : trendVals();   // valor de agora: a linha vai até o "agora" sem esperar a próxima amostra
     cs.forEach(c => drawChart(c, TRG[c.dataset.g], now, t0, i0, live));
+    cs.forEach(c => {
+      const box = c.parentNode.parentNode.querySelector('.trmm[data-g="' + c.dataset.g + '"]'); if (!box) return;
+      const h = trMinMax(c.dataset.g, i0, live).map(m => `<span class="mm"><b><i style="background:${m.col}"></i>${m.nome}</b>máx <em>${m.max}</em> · mín <em>${m.min}</em></span>`).join("");
+      if (box._h !== h) box.innerHTML = box._h = h;
+    });
     const bv = document.querySelector("#trend3d .trv");
     if (bv && TRG[TR.big]) { const g = TRG[TR.big], pv = TR.s[g.pv] || [], sp = g.sp ? TR.s[g.sp] || [] : null, last = pv[i1 - 1];
       bv.textContent = last == null ? "" : (TR.pausado ? "Pausado · " : "") + (sp && sp[i1 - 1] != null ? "Setpoint " + fmt(sp[i1 - 1], 0) + " · " : "") + "Atual " + fmt(last, g.d) + " " + g.un; }
+  }
+  // mínimo e máximo, na janela que está na tela, de cada curva marcada (valor real, na unidade de cada grandeza)
+  function trMinMax(k, i0, live) {
+    const sel = trSel(k);
+    return Object.keys(TRQ).filter(q => (q === k ? sel.pv : sel[q]) && ready(TRQ[q].need)).map(q => {
+      const Q = TRQ[q], raw = TR.s[Q.pv] || []; let mn = Infinity, mx = -Infinity;
+      const ver = v => { if (v == null) return; if (v < mn) mn = v; if (v > mx) mx = v; };
+      for (let i = i0; i < TR.i1; i++) ver(raw[i]); if (live) ver(live[Q.pv]);
+      return mx < mn ? null : { nome: q === k ? TRG[k].tit : Q.nome, col: Q.col, min: fmt(mn, Q.d) + " " + Q.un, max: fmt(mx, Q.d) + " " + Q.un };
+    }).filter(Boolean);
   }
   function drawChart(c, g, now, t0, i0, live) {
     const W = c.clientWidth, H = c.clientHeight; if (!W || !H || !g) return;
