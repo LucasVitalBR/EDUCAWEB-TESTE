@@ -3078,11 +3078,16 @@
     // ---- barra de desempenho (sempre visível): FPS + botão ⓘ (detalhes: quadro, pior e melhor) + qualidade Alta / Média / Baixa
     const perf = { n: 0, t0: performance.now(), worst: 0, best: 1e9, low: 0, lastTip: -1e9, det: false };
     perf.el = document.createElement("div"); perf.el.id = "perf3d";
-    perf.el.innerHTML = '<b id="pfFps">-- FPS</b><span class="pfq" title="Qualidade gráfica. Média: menos resolução e menos partículas. Baixa: água simplificada (sem ondas, bolhas e espuma), monitor do fundo parado e resolução mínima — mais FPS"><button data-q="alta">Alta</button><button data-q="media">Média</button><button data-q="baixa">Baixa</button></span>';
+    perf.el.innerHTML = '<b id="pfFps">-- FPS</b><span class="pfq" title="Qualidade gráfica. Média: menos resolução e menos partículas. Baixa: água simplificada (sem ondas, bolhas e espuma), monitor do fundo parado e resolução mínima — mais FPS"><button data-q="alta">Alta</button><button data-q="media">Média</button><button data-q="baixa">Baixa</button></span><button id="pfHide" title="Ocultar a barra de desempenho (FPS e qualidade), para ela não cobrir os gráficos">Ocultar ▴</button>';
     const lkb = document.createElement("div"); lkb.id = "lookBanner";
     lkb.textContent = "Câmera livre · mova o mouse e use WASD · clique do scroll ou ESC para sair";
     perf.el.appendChild(lkb);
     wrap.appendChild(perf.el);
+    // ocultar a barra (fica só uma aba pequena no alto; clique nela para voltar); a escolha fica salva
+    const perfOcultar = off => { perf.el.classList.toggle("off", off); perf.el.title = off ? "Mostrar a barra de desempenho (FPS)" : ""; try { localStorage.setItem("nivel-perf-off", off ? "1" : "0"); } catch (e) { } };
+    perf.el.querySelector("#pfHide").onclick = e => { e.stopPropagation(); perfOcultar(true); };
+    perf.el.addEventListener("click", () => { if (perf.el.classList.contains("off")) perfOcultar(false); });
+    try { if (localStorage.getItem("nivel-perf-off") === "1") perfOcultar(true); } catch (e) { }
     perf.apply = () => { perf.el.querySelectorAll("[data-q]").forEach(b => b.classList.toggle("on", b.dataset.q === qName)); };
     function applyQuality(q, savePref = true) {
       if (!QUAL[q]) return; qName = q;
