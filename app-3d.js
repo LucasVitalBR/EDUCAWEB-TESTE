@@ -915,12 +915,14 @@
       slots.tt = { holder: h, kind: "top", mount: v3(0, 0.045 + 0.215, 0), small: true }; }
     // transmissor de pressão de nível LT-101: fundo do tanque, parede direita (4–20 mA, 0–10 kPa → D1110)
     { const lg = new T.Group(); lg.position.set(0.335, 0.74, 0.02); ac.add(lg);
+      // tomada na parede (flange e niple), cotovelo para cima e o transmissor de sensor-de-pressao.js em pé
       lg.add(at(mesh(cylX(0.034, 0.012, 24), M.steel), v3(0.006, 0, 0)));
-      lg.add(at(mesh(cylX(0.026, 0.07, 24), mat(0x2F6DB5, 0.4, 0.45)), v3(0.047, 0, 0)));
-      lg.add(at(mesh(new T.BoxGeometry(0.06, 0.07, 0.07), mat(0x2A2F36, 0.4, 0.5)), v3(0.115, 0, 0)));
-      S.ltScreen = screen(200, 100); S.ltScreen.draw(["--", "LT-101 cm"]);
-      const lp = at(mesh(new T.PlaneGeometry(0.055, 0.03), new T.MeshBasicMaterial({ map: S.ltScreen.tex }), false), v3(0.1455, 0, 0)); lp.rotation.y = Math.PI / 2; lg.add(lp);
-      gland(lg, v3(0.115, 0.035, 0), v3(0, 1, 0), 0.008); S.ltG = lg;
+      lg.add(at(mesh(cylX(0.015, 0.032, 20), M.steel), v3(0.027, 0, 0)));
+      lg.add(at(mesh(cylX(0.023, 0.016, 6), M.steel), v3(0.045, 0, 0)));
+      lg.add(at(mesh(new T.SphereGeometry(0.022, 20, 14), M.steel), v3(0.062, 0, 0)));
+      lg.add(at(mesh(new T.CylinderGeometry(0.023, 0.023, 0.026, 6), M.steel), v3(0.062, 0.017, 0)));
+      const lt = window.LT3D.criar({ T, v3, at, mat, mesh, cylX }); lt.objeto.position.set(0.062, 0.016, 0); lg.add(lt.objeto);
+      S.ltG = lg;
       S.clickables = S.clickables || []; S.clickables.push({ obj: lg, tag: "LT-101", fn: () => tip("<b>LT-101</b>, transmissor de pressão de nível no fundo do tanque: 0–10 kPa = 4–20 mA = 0–2000 contagens no <b>D1110</b> (1 contagem ≈ 0,051 cm).", "") }); }
     // resistência de aquecimento TZ-104: aquecedor tubular flangeado de 3 grampos (hairpins) com aleta helicoidal; ao ligar, o brilho incandescente corre pelo elemento
     { const tz = new T.Group(); tz.position.set(0, 0.74, -0.28); tz.rotation.y = Math.PI; ac.add(tz);
@@ -1422,7 +1424,7 @@
     trayBr(BR.te, -1.1, -0.9, 0.12);            // tampa (TE/TT)
     trayBr(BR.tz, -1.3, -1.5, 0.12);            // atrás do tanque (resistência)
     S.conduits = []; S.cab = {};
-    const ZIN = { "VY-01": -1.262, "LSL-101": -1.246, "TSH-104": -1.23, "LSH-101": -1.214, "TZ-104": -1.28, "TE-104": -1.17, "BOMBA": -1.14 };   // faixas dentro da calha (sem cruzamentos)
+    const ZIN = { "VY-01": -1.262, "LSL-101": -1.246, "TSH-104": -1.23, "LSH-101": -1.214, "TZ-104": -1.28, "TE-104": -1.17, "BOMBA": -1.14, "LT-101": -1.2925 };   // faixas dentro da calha (sem cruzamentos)
     // glândulas no topo do quadro (um por cabo)
     for (const t in ZIN) root.add(at(mesh(new T.CylinderGeometry(0.0095, 0.0095, 0.022, 14), bush), v3(RX + 0.0165, 2.117, ZIN[t])));
     const v = (x, y, z) => v3(x, y, z);
@@ -1454,16 +1456,16 @@
       return g;
     };
     // enforca-gatos só onde há 2 ou mais cabos juntos: na descida, na calha principal e no feixe do tanque; refeitos a cada peça instalada
-    const BUNDLE = ["LSH-101", "TSH-104", "LSL-101", "VY-01"];
+    const BUNDLE = ["LSH-101", "TSH-104", "LSL-101", "VY-01", "LT-101"];
     const buildBundleTies = () => {
       if (S.bundleTies) { root.remove(S.bundleTies); dispose(S.bundleTies); S.conduits = S.conduits.filter(c => c.g !== S.bundleTies); }
       const g = new T.Group(); root.add(g); S.bundleTies = g; S.conduits.push({ tag: "__ties", g, always: true });
-      const vis = Object.keys(ZIN).filter(t => S.cab[t] && (t === "TZ-104" || t === "BOMBA" || S.installed[t])); if (vis.length < 2) return;
+      const vis = Object.keys(ZIN).filter(t => S.cab[t] && (t === "TZ-104" || t === "BOMBA" || t === "LT-101" || S.installed[t])); if (vis.length < 2) return;
       const zs = vis.map(t => ZIN[t]), zlo = Math.min(...zs), zhi = Math.max(...zs), zc = (zlo + zhi) / 2, zw = (zhi - zlo) / 2 + CR + 0.0018;
       for (const y of [2.22, 2.4, 2.58]) tie(g, v(RX + 0.003 + CR, y, zc), v(0, 1, 0), CR + 0.0018, zw);                       // descida
       const xs = vis.map(t => (S.cab[t].lane != null ? S.cab[t].lane : 1.3) + DX);                                                     // fim da faixa comum na calha principal
       for (let x = -4.4; x < 1.2 + DX + 3.65 - 3.65; x += 0.55) { const run = vis.filter(t => (S.cab[t].lane != null ? S.cab[t].lane : (t === "BOMBA" ? 1.3 : t === "TE-104" ? 2.03 : 1.9)) + DX > x + 0.1); if (run.length < 2) continue; const zz = run.map(t => ZIN[t]), a = Math.min(...zz), b = Math.max(...zz); tie(g, v(x, YT, (a + b) / 2), v(1, 0, 0), CR + 0.0018, (b - a) / 2 + CR + 0.0018); }   // calha principal
-      const act = BUNDLE.filter(t => S.cab[t] && S.installed[t]); if (act.length < 2) return;
+      const act = BUNDLE.filter(t => S.cab[t] && (t === "LT-101" || S.installed[t])); if (act.length < 2) return;
       for (let yT = 2.5; yT > 0.85; yT -= 0.19) {                                                                                      // feixe vertical da frente
         const run = act.filter(t => S.cab[t].yPeel < yT - 0.06); if (run.length < 2) continue;
         const lanes = run.map(t => S.cab[t].lane), lo = Math.min(...lanes), hi = Math.max(...lanes);
@@ -1521,6 +1523,10 @@
     { const zi = ZIN["VY-01"], lane = XL.VY;
       const bend = []; for (let i = 0; i <= 4; i++) { const a = (Math.PI / 2) * i / 4; bend.push(v(lane, YT - 0.1 + 0.1 * Math.cos(a), ZB - 0.1 + 0.1 * Math.sin(a))); }
       makeCable("VY-01", [...riseTo(zi), v(lane - 0.6, YT, zi), ...turnZ(lane, zi, +1), v(lane, YT, ZB - 0.14), ...bend, v(lane, TY - 0.45, ZB), v(lane, 1.2, ZB), v(lane, 0.96, ZB), v(lane + 0.002, 0.86, ZB + 0.05), v(2.36, 0.76, -0.385), v(2.36, 0.7, -0.35), v(2.36, 0.657, -0.35)], { lane, yPeel: 0.9 }); }
+    // transmissor LT-101: desce no mesmo feixe dos instrumentos da frente, separa-se na altura dele e entra de lado no prensa-cabo
+    { const zi = ZIN["LT-101"], lane = 2.374;
+      const bend = []; for (let i = 0; i <= 4; i++) { const a = (Math.PI / 2) * i / 4; bend.push(v(lane, YT - 0.1 + 0.1 * Math.cos(a), ZB - 0.1 + 0.1 * Math.sin(a))); }
+      makeCable("LT-101", [...riseTo(zi), v(lane - 0.6, YT, zi), ...turnZ(lane, zi, +1), v(lane, YT, ZB - 0.14), ...bend, v(lane, TY - 0.45, ZB), v(lane, 1.3, ZB), v(lane + 0.005, 1.1, ZB), v(2.42, 0.97, -0.62), v(2.45, 0.925, -0.8), v(2.44, 0.907, -0.95), v(2.41, 0.907, -0.98), v(2.384, 0.907, -0.98)], { lane, yPeel: 1.05, always: true }); }
     buildBundleTies();
   }
   function drawPlc() {
@@ -2770,7 +2776,7 @@
     buildPanel(root);
     for (const id in SLOTDEF) makeGhost(id, S.slots[id]);
     initAnims(root);
-    addLabel("LT-101", S.ltG, v3(0.1, 0.09, 0), "<b>LT-101</b><i></i>", "pre");
+    addLabel("LT-101", S.ltG, v3(0.07, 0.25, 0), "<b>LT-101</b><i></i>", "pre");
     addLabel("TZ-104", S.tz, v3(0, 0.15, 0.1), "<b>TZ-104</b><i>resistência</i>", "pre");
     addLabel("CLP", S.plc3d, v3(0, 0.2, 0.1), "<b>CLP DVP-SX2</b><i>TIC-104 e malha de nível</i>", "pre");
     addLabel("TQAC", S.ac, v3(0.42, 1.25, 0.1), "<b>Tanque</b><i>nível e temperatura</i>", "tank");
