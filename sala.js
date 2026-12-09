@@ -74,6 +74,7 @@
     const topic = "realtime:nivelweb-sala-" + code, curto = code.length > 8 ? "canal do grupo" : "sala";
     const url = CFG.url.replace(/^http/, "ws").replace(/\/$/, "") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(CFG.key) + "&vsn=1.0.0";
     let ws = null, ref = 0, joinRef = null, joined = false, st = null, hb = null, retry = 0, closed = false, tRetry = null, tRejoin = null;
+    const log = (...a) => { if (!h.mudo) diag(...a); };
     const pres = {};            // chave → metas
     // o servidor pode ter mais de um estado do mesmo computador (conexão refeita): vale sempre o mais recente (t)
     const emitPres = () => { const list = []; for (const k in pres) { let m = null; for (const x of pres[k]) if (!m || (x.t || 0) >= (m.t || 0)) m = x; if (m) list.push(m); } h.presence(list); };
@@ -86,7 +87,7 @@
         payload: { config: { broadcast: { self: false, ack: false }, presence: { key: me }, postgres_changes: [] }, access_token: tok() } }));
     }
     // o canal caiu mas a conexão continua: entra de novo (antes ficava parado para sempre)
-    const rejoin = motivo => { joined = false; if (closed || tRejoin) return; h.status("conectando"); diag(`${curto}: ${motivo}, entrando de novo`); tRejoin = setTimeout(() => { tRejoin = null; join(); }, 1000); };
+    const rejoin = motivo => { joined = false; if (closed || tRejoin) return; h.status("conectando"); log(`${curto}: ${motivo}, entrando de novo`); tRejoin = setTimeout(() => { tRejoin = null; join(); }, 1000); };
     function open() {
       h.status("conectando");
       ws = new WebSocket(url);
@@ -95,8 +96,8 @@
         let m; try { m = JSON.parse(e.data); } catch (er) { return; }
         if (m.topic !== topic) return;
         if (m.event === "phx_reply" && m.ref === joinRef) {
-          if (m.payload && m.payload.status === "ok") { const era = joined; joined = true; h.status("on"); if (!era) diag(`${curto}: conectado ao servidor`); if (st) put("presence", { type: "presence", event: "track", payload: st }); }
-          else { const r = m.payload && m.payload.response; diag(`${curto}: servidor recusou a entrada (${esc(JSON.stringify(r || m.payload)).slice(0, 120)})`); h.status("erro", "O servidor recusou a entrada na sala."); rejoin("recusado"); }
+          if (m.payload && m.payload.status === "ok") { const era = joined; joined = true; h.status("on"); if (!era) log(`${curto}: conectado ao servidor`); if (st) put("presence", { type: "presence", event: "track", payload: st }); }
+          else { const r = m.payload && m.payload.response; log(`${curto}: servidor recusou a entrada (${esc(JSON.stringify(r || m.payload)).slice(0, 120)})`); h.status("erro", "O servidor recusou a entrada na sala."); rejoin("recusado"); }
         } else if (m.event === "presence_state") {
           for (const k in pres) delete pres[k];
           for (const k in m.payload) pres[k] = m.payload[k].metas || [];
@@ -107,13 +108,13 @@
           for (const k in j) pres[k] = (pres[k] || []).concat(j[k].metas || []);
           emitPres();
         } else if (m.event === "broadcast" && m.payload) h.msg(m.payload.event, m.payload.payload);
-        else if (m.event === "system" && m.payload && m.payload.status && m.payload.status !== "ok") diag(`${curto}: aviso do servidor: ${esc(String(m.payload.message || m.payload.status)).slice(0, 120)}`);
+        else if (m.event === "system" && m.payload && m.payload.status && m.payload.status !== "ok") log(`${curto}: aviso do servidor: ${esc(String(m.payload.message || m.payload.status)).slice(0, 120)}`);
         else if (m.event === "phx_error" || m.event === "phx_close") rejoin(m.event === "phx_error" ? "erro no canal" : "canal fechado pelo servidor");
       };
       ws.onclose = e => {
         clearInterval(hb); joined = false;
         if (closed) return;
-        diag(`${curto}: conexão caiu (código ${e.code}${e.reason ? ", " + esc(e.reason).slice(0, 80) : ""}), reconectando`);
+        log(`${curto}: conexão caiu (código ${e.code}${e.reason ? ", " + esc(e.reason).slice(0, 80) : ""}), reconectando`);
         h.status("conectando");
         retry++; tRetry = setTimeout(open, Math.min(10000, 1000 * retry));
       };
@@ -151,7 +152,7 @@
     try {
       // projeto do Supabase exclusivo da bancada, com cadastro público desligado: toda conta criada no painel é de professor
       const j = await authPost("token?grant_type=password", { email: String(email).trim(), password: senha });
-      guardar(j); SALA.tela = "criar"; mudou(); return "";
+      guardar(j); SALA.tela = "criar"; mudou(); lerVisitas(); return "";
     }
     catch (e) { return /invalid/i.test(e.message) ? "E-mail ou senha incorretos." : "Não foi possível entrar: " + e.message; }
   };
@@ -167,6 +168,36 @@
   }
   setInterval(renovar, 60000); setTimeout(renovar, 0);
   SALA.token = () => (SALA.role === "prof" && SALA.auth && SALA.auth.access_token) || CFG.key;
+
+  /* ---------- contador de acessos (só o professor logado vê) ----------
+     Online agora: presença do Realtime num canal próprio do site (cada aba aberta entra uma vez).
+     Acessos: tabela acessos_dia no Supabase (ver contador-acessos.sql); cada navegador soma 1 por dia e só o professor logado lê. */
+  const VIS = SALA.visitas = { online: null, hoje: null, total: null, erro: "" };
+  const diaHoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Campo_Grande" }).format(new Date());
+  function iniciarVisitas() {
+    if (!online) return;
+    const tx = txSupabase("site", "v" + rid(), { mudo: true, status() { }, msg() { }, presence(l) { VIS.online = l.length; renderSoon(); } });
+    tx.track({ t: Date.now(), role: "visita" });
+    const dia = diaHoje(); let ja = ""; try { ja = localStorage.getItem("nivel-visita"); } catch (e) { }
+    if (ja !== dia) fetch(CFG.url.replace(/\/$/, "") + "/rest/v1/rpc/registrar_acesso", { method: "POST", headers: { apikey: CFG.key, "Content-Type": "application/json" }, body: "{}" })
+      .then(r => { if (r.ok) try { localStorage.setItem("nivel-visita", dia); } catch (e) { } }).catch(() => { });
+  }
+  async function lerVisitas() {
+    const a = SALA.auth; if (!online || !a || !a.access_token) return;
+    try {
+      const r = await fetch(CFG.url.replace(/\/$/, "") + "/rest/v1/acessos_dia?select=dia,n", { headers: { apikey: CFG.key, Authorization: "Bearer " + a.access_token } });
+      if (!r.ok) { VIS.erro = r.status === 404 ? "Contador de acessos não configurado no servidor (rodar contador-acessos.sql no Supabase)." : "Não foi possível ler os acessos (erro " + r.status + ")."; renderSoon(); return; }
+      const rows = await r.json(), dia = diaHoje();
+      VIS.total = rows.reduce((t, x) => t + (x.n || 0), 0); VIS.hoje = rows.reduce((t, x) => t + (x.dia === dia ? x.n : 0), 0); VIS.erro = ""; renderSoon();
+    } catch (e) { }
+  }
+  SALA.lerVisitas = lerVisitas;
+  setTimeout(iniciarVisitas, 0); setTimeout(lerVisitas, 1500); setInterval(lerVisitas, 30000);
+  function visitasBox() {
+    if (!online || !SALA.auth) return "";
+    const f = n => n == null ? "–" : n.toLocaleString("pt-BR");
+    return `<div class="sala-vis"><div><b>${f(VIS.online)}</b><span>online agora</span></div><div><b>${f(VIS.hoje)}</b><span>acessos hoje</span></div><div><b>${f(VIS.total)}</b><span>acessos totais</span></div>${VIS.erro ? `<p class="sala-sub">${esc(VIS.erro)}</p>` : ""}</div>`;
+  }
 
   /* ---------- sessão ----------
      Professor: turma = lista de grupos {nome, pc}; pc = id do computador que está naquele grupo.
@@ -599,6 +630,7 @@
     if (!form.nomes) form.nomes = nomesPadrao();
     return `<div class="clpcard main sala-card"><div class="sala-topo"><div class="hh">${icon("screen")}Criar sala</div>
         <span class="sala-sub">${esc(SALA.auth.email)} · <button class="sala-link" id="salaLogout">sair do login</button></span></div>
+      ${visitasBox()}
       <form id="salaCriar" class="sala-form" autocomplete="off">
         <label>Código da sala <span class="sala-sub">de 4 a 8 letras ou números · vazio = aleatório</span>
           <span class="sala-linha"><input id="salaNovoCod" class="sala-cod-in" maxlength="8" value="${esc(form.code)}" placeholder="aleatório" autocapitalize="characters" spellcheck="false"><button type="button" class="b3" id="salaGerar">${icon("undo")}Gerar</button></span></label>
@@ -626,6 +658,7 @@
           <span class="sala-st ${SALA.status}">${icon("signal")}${statusTxt()}</span></div>
         <div class="sala-cod"><span>Código da sala</span><b id="salaCodTxt">${fmtCode(SALA.code)}</b><button class="b3" id="salaCopiar" title="Copiar o código">${icon("copy")}Copiar</button></div>
         ${SALA.erro ? `<div class="sala-err">${esc(SALA.erro)}</div>` : ""}
+        ${visitasBox()}
         ${malhasBox()}
         <div class="sala-res">${icon("users")}<b>${nc}</b> de ${gs.length} ${gs.length === 1 ? "grupo conectado" : "grupos conectados"} · <b>${np}</b> ${np === 1 ? "pronto" : "prontos"}</div>
         <table class="sala-tab"><thead><tr><th>Grupo</th><th>Computador</th><th>Situação</th><th>CLP e bancada do grupo (ao vivo)</th><th>Testar na bancada do telão</th><th></th></tr></thead><tbody>${gs.map(linha).join("")}</tbody></table>

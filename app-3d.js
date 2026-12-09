@@ -1762,6 +1762,7 @@
 
   /* ---------- ícones de traço (mesmo estilo do botão Eletrodutos) ---------- */
   const ICP = {
+    pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 4.5v15l12-7.5z"/>', left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>',
     chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
@@ -1784,7 +1785,7 @@
 
   /* ---------- tendências do supervisório: um gráfico por grandeza (setpoint × valor atual) ----------
      Cada grandeza do painel abre (clique) e mostra o seu gráfico logo abaixo; "Ampliar" abre o mesmo gráfico grande. */
-  const TR = { acc: 0, max: 1800, win: 300, t: [], s: {}, big: null, hx: null, drawAcc: 0 };   // amostra a cada 0,5 s · guarda 15 min
+  const TR = { acc: 0, max: 1800, win: 300, t: [], s: {}, big: null, hx: null, drawAcc: 0, pausado: false, fim: 0, real: 0, i1: 0, drag: null };   // amostra a cada 0,5 s · guarda 15 min
   const TRC = { sp: "#9FB3C8", pv: "#F59A3C" };   // setpoint (tracejado) · valor atual (contínuo)
   const TRG = {
     N: { ic: "level", tit: "Nível", un: "%", y: [0, 100], sp: "spN", pv: "pvN", need: "ln", d: 0 },
@@ -1818,7 +1819,27 @@
     const v = trendVals();
     TR.t.push(performance.now() / 1000);
     for (const k in v) (TR.s[k] || (TR.s[k] = [])).push(v[k]);
-    if (TR.t.length > TR.max) { TR.t.shift(); for (const k in TR.s) TR.s[k].shift(); }
+    while (!TR.pausado && TR.t.length > TR.max) { TR.t.shift(); for (const k in TR.s) TR.s[k].shift(); }   // pausado: guarda tudo para navegar
+  }
+  // pausar e navegar na linha do tempo (as amostras continuam sendo gravadas; só a janela do gráfico para)
+  const trLo = () => TR.t.length ? Math.min(TR.t[0] + TR.win * 0.25, TR.real) : TR.real;
+  function trIr(fim) { TR.real = performance.now() / 1000; if (!TR.pausado) { TR.pausado = true; TR.fim = TR.real; } TR.fim = Math.max(trLo(), Math.min(TR.real, fim)); trNavUpd(); drawTrends(); }
+  function trPausar(p) { TR.real = performance.now() / 1000; TR.pausado = p; if (p) TR.fim = TR.real; trNavUpd(); drawTrends(); }
+  function trNavUpd() {
+    const b = document.getElementById("trPause"); if (b) { b.innerHTML = icon(TR.pausado ? "play" : "pause") + (TR.pausado ? "Continuar" : "Pausar"); b.classList.toggle("on", TR.pausado); }
+    const l = document.getElementById("trLive"); if (l) l.disabled = !TR.pausado;
+    const sl = document.getElementById("trSl"); if (sl && !TR.drag) { const lo = trLo(), sp = TR.real - lo; sl.value = TR.pausado && sp > 0 ? Math.round((TR.fim - lo) / sp * 1000) : 1000; }
+    document.querySelectorAll("#trend3d [data-nav]").forEach(x => { x.disabled = false; });
+  }
+  const navBar = () => `<span class="trnav"><button class="b3" id="trPause" title="Pausar os gráficos para analisar (a gravação continua)">${icon("pause")}Pausar</button><button class="b3 ico" data-nav="-1" title="Voltar no tempo (meia janela)" aria-label="Voltar no tempo">${icon("left")}</button><input type="range" id="trSl" min="0" max="1000" value="1000" title="Linha do tempo: arraste para navegar"><button class="b3 ico" data-nav="1" title="Avançar no tempo (meia janela)" aria-label="Avançar no tempo">${icon("right")}</button><button class="b3" id="trLive" disabled title="Voltar ao tempo real">Ao vivo</button></span>`;
+  function wireNav(root) {
+    const g = id => root.querySelector(id);
+    g("#trPause").onclick = () => trPausar(!TR.pausado);
+    g("#trLive").onclick = () => trPausar(false);
+    root.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => { TR.real = performance.now() / 1000; trIr((TR.pausado ? TR.fim : TR.real) + (+b.dataset.nav) * TR.win / 2); });
+    const sl = g("#trSl"); sl.oninput = () => { TR.drag = "sl"; TR.real = performance.now() / 1000; const lo = trLo(); trIr(lo + (+sl.value) / 1000 * (TR.real - lo)); };
+    sl.onchange = () => { TR.drag = null; trNavUpd(); };
+    trNavUpd();
   }
   const winBtns = () => [[60, "1 min"], [300, "5 min"], [900, "15 min"]].map(([s, t]) => `<button class="b3 ${TR.win === s ? "on" : ""}" data-win="${s}">${t}</button>`).join("");
   // legenda com caixas de marcar: setpoint/atual da própria grandeza + outras grandezas para cruzar no mesmo gráfico
@@ -1840,8 +1861,13 @@
   }
   function wireCharts(root) {
     root.querySelectorAll("canvas.trcv").forEach(c => {
-      c.onpointermove = e => { const r = c.getBoundingClientRect(); TR.hx = { c, x: e.clientX - r.left }; drawTrends(); };
+      c.onpointermove = e => { const r = c.getBoundingClientRect(); TR.hx = { c, x: e.clientX - r.left }; if (TR.drag && TR.drag.c === c && Math.abs(e.clientX - TR.drag.x) > 2) trIr(TR.drag.fim - (e.clientX - TR.drag.x) / TR.drag.w * TR.win); else drawTrends(); };
       c.onpointerleave = () => { TR.hx = null; drawTrends(); };
+      // arrastar para os lados navega no tempo (pausa sozinho); roda do mouse muda a largura da janela
+      c.onpointerdown = e => { if (e.button) return; TR.real = performance.now() / 1000; c.setPointerCapture(e.pointerId); TR.drag = { c, x: e.clientX, fim: TR.pausado ? TR.fim : TR.real, w: Math.max(50, c.clientWidth - 34) }; c.classList.add("arr"); };
+      const solta = () => { if (TR.drag && TR.drag.c === c) { TR.drag = null; c.classList.remove("arr"); trNavUpd(); } };
+      c.onpointerup = solta; c.onpointercancel = solta;
+      c.addEventListener("wheel", e => { e.preventDefault(); TR.win = Math.max(20, Math.min(900, Math.round(TR.win * (e.deltaY > 0 ? 1.25 : 0.8)))); document.querySelectorAll("#trend3d [data-win]").forEach(b => b.classList.toggle("on", +b.dataset.win === TR.win)); drawTrends(); }, { passive: false });
     });
     root.querySelectorAll("[data-ck]").forEach(b => b.onchange = () => { const [k, id] = b.dataset.ck.split(":"); trSel(k)[id] = b.checked; document.querySelectorAll(`[data-ck="${b.dataset.ck}"]`).forEach(o => { o.checked = b.checked; }); drawTrends(); });
     root.querySelectorAll("[data-big]").forEach(b => b.onclick = e => { e.stopPropagation(); trendBig(b.dataset.big); });
@@ -1850,43 +1876,46 @@
   function trendBig(k) {
     const box = $("#trend3d"); if (!box) return;
     TR.big = k || null; box.classList.toggle("on", !!k);
-    if (!k) { box.innerHTML = ""; return; }
+    if (!k) { TR.pausado = false; box.innerHTML = ""; return; }
     if (k === "all") {   // todas as grandezas juntas (uma ao lado da outra), cada uma no seu gráfico
       const ks = Object.keys(TRG).filter(q => ready(TRG[q].need));
-      box.innerHTML = `<div class="trhd"><b>${icon("chart")}Tendências do processo</b><span class="trwin">${winBtns()}</span><button class="b3" id="trClose">${icon("x")}Fechar</button></div>
+      box.innerHTML = `<div class="trhd"><b>${icon("chart")}Tendências do processo</b><span class="trwin">${winBtns()}</span>${navBar()}<button class="b3" id="trClose">${icon("x")}Fechar</button></div>
         <div class="trgrid n${ks.length}">${ks.map(q => `<div class="trc"><div class="trt"><b>${icon(TRG[q].ic)}${TRG[q].tit}</b> <span>(${TRG[q].un})</span></div><div class="trlg">${legend(q)}</div>
           <div class="kvcw big"><canvas class="trcv" data-g="${q}"></canvas><div class="trtip"></div></div>
           <div class="trft"><button class="b3" data-big="${q}" title="Ver só este gráfico">${icon("max")}Expandir</button></div></div>`).join("") || `<div class="small">Monte a bancada para ver as tendências.</div>`}</div>`;
     } else {
       const g = TRG[k];
-      box.innerHTML = `<div class="trhd"><b>${icon(g.ic)}${g.tit} <span>(${g.un})</span></b><span class="trwin">${winBtns()}</span><button class="b3" id="trClose">${icon("x")}Fechar</button></div>
+      box.innerHTML = `<div class="trhd"><b>${icon(g.ic)}${g.tit} <span>(${g.un})</span></b><span class="trwin">${winBtns()}</span>${navBar()}<button class="b3" id="trClose">${icon("x")}Fechar</button></div>
         <div class="trlg">${legend(k)}<span class="trv"></span></div>
         <div class="kvcw big"><canvas class="trcv" data-g="${k}"></canvas><div class="trtip"></div></div>
         <div class="trft"><button class="b3" data-big="all" title="Voltar a ver todos os gráficos juntos">${icon("rows")}Ver todos os gráficos</button></div>`;
     }
-    $("#trClose").onclick = () => trendBig(null);
-    wireCharts(box);
+    $("#trClose").onclick = () => { TR.pausado = false; TR.drag = null; trendBig(null); };
+    wireCharts(box); wireNav(box);
     drawTrends();
   }
   function drawTrends() {
     const cs = document.querySelectorAll("canvas.trcv"); if (!cs.length) return;
-    const now = performance.now() / 1000, t0 = now - TR.win;
+    TR.real = performance.now() / 1000; if (!TR.pausado) TR.fim = TR.real; else TR.fim = Math.max(trLo(), Math.min(TR.real, TR.fim));
+    const now = TR.fim, t0 = now - TR.win;
     let i0 = 0; while (i0 < TR.t.length && TR.t[i0] < t0) i0++;
-    const live = trendVals();   // valor de agora: a linha vai até o "agora" sem esperar a próxima amostra
+    let i1 = TR.t.length; while (i1 > i0 && TR.t[i1 - 1] > now) i1--;
+    TR.i1 = i1;
+    const live = TR.pausado ? null : trendVals();   // valor de agora: a linha vai até o "agora" sem esperar a próxima amostra
     cs.forEach(c => drawChart(c, TRG[c.dataset.g], now, t0, i0, live));
     const bv = document.querySelector("#trend3d .trv");
-    if (bv && TRG[TR.big]) { const g = TRG[TR.big], pv = TR.s[g.pv] || [], sp = g.sp ? TR.s[g.sp] || [] : null, last = pv[pv.length - 1];
-      bv.textContent = last == null ? "" : (sp && sp[sp.length - 1] != null ? "Setpoint " + fmt(sp[sp.length - 1], 0) + " · " : "") + "Atual " + fmt(last, g.d) + " " + g.un; }
+    if (bv && TRG[TR.big]) { const g = TRG[TR.big], pv = TR.s[g.pv] || [], sp = g.sp ? TR.s[g.sp] || [] : null, last = pv[i1 - 1];
+      bv.textContent = last == null ? "" : (TR.pausado ? "Pausado · " : "") + (sp && sp[i1 - 1] != null ? "Setpoint " + fmt(sp[i1 - 1], 0) + " · " : "") + "Atual " + fmt(last, g.d) + " " + g.un; }
   }
   function drawChart(c, g, now, t0, i0, live) {
     const W = c.clientWidth, H = c.clientHeight; if (!W || !H || !g) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1), big = !!c.closest(".big");
     if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     const x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
-    const ok = ready(g.need) && (g.need !== "tq" || !!window.__ttWired);
+    const ok = ready(g.need) && (g.need !== "tq" || !!window.__ttWired), n1 = TR.i1;
     const sp = g.sp ? TR.s[g.sp] || [] : null, pv = TR.s[g.pv] || [];
     // escala Y fixa, mas cresce se o valor passar (temperatura até 200 °C)
-    let y1 = g.y[1]; for (let i = i0; i < TR.t.length; i++) { const a = pv[i], b = sp ? sp[i] : null; if (a != null && a > y1) y1 = a; if (b != null && b > y1) y1 = b; }
+    let y1 = g.y[1]; for (let i = i0; i < n1; i++) { const a = pv[i], b = sp ? sp[i] : null; if (a != null && a > y1) y1 = a; if (b != null && b > y1) y1 = b; }
     if (y1 > g.y[1]) y1 = Math.ceil(y1 / 20) * 20;
     const fs = big ? 12 : 10, pl = big ? 36 : 28, pr = 6, pt = 6, pb = big ? 18 : 15, w = W - pl - pr, h = H - pt - pb;
     const X = t => pl + (t - t0) / TR.win * w, Y = v => pt + h - (v - g.y[0]) / (y1 - g.y[0]) * h;
@@ -1895,7 +1924,7 @@
     for (let k = 0; k <= ny; k++) { const v = g.y[0] + (y1 - g.y[0]) * k / ny, yy = Y(v); x.strokeStyle = "rgba(255,255,255,.13)"; x.lineWidth = 1; x.beginPath(); x.moveTo(pl, yy); x.lineTo(pl + w, yy); x.stroke(); x.fillStyle = "rgba(255,255,255,.78)"; x.fillText(fmt(v, 0), pl - 4, yy); }
     x.textAlign = "center"; x.textBaseline = "top";
     const step = big ? (TR.win <= 60 ? 15 : TR.win <= 300 ? 60 : 180) : TR.win / 2;
-    for (let s = 0; s <= TR.win; s += step) { const xx = pl + w - s / TR.win * w; x.textAlign = s === 0 ? "right" : s === TR.win ? "left" : "center"; x.fillStyle = "rgba(255,255,255,.78)"; x.fillText(s === 0 ? "agora" : "-" + (s >= 60 ? fmt(s / 60, s % 60 ? 1 : 0) + " min" : s + " s"), xx, pt + h + 3); }
+    for (let s = 0; s <= TR.win; s += step) { const xx = pl + w - s / TR.win * w; x.textAlign = s === 0 ? "right" : s === TR.win ? "left" : "center"; x.fillStyle = "rgba(255,255,255,.78)"; const sa = s + (TR.real - now); x.fillText(sa < 0.5 ? "agora" : "-" + (TR.pausado ? Math.floor(sa / 60) + ":" + String(Math.round(sa % 60) % 60).padStart(2, "0") : s >= 60 ? fmt(s / 60, s % 60 ? 1 : 0) + " min" : s + " s"), xx, pt + h + 3); }
     if (!ok) { x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "rgba(255,255,255,.6)"; x.fillText(g.need === "tq" ? "Ligue o TT-104 ao CLP para medir" : "Monte o tanque e a tubulação", pl + w / 2, pt + h / 2); return; }
     const k = c.dataset.g, sel = trSel(k), col = TRQ[k].col;
     // outras grandezas marcadas: mesma unidade = valor direto; unidade diferente = posição dentro da faixa do instrumento
@@ -1904,21 +1933,23 @@
       const map = v => v == null ? null : same ? v : g.y[0] + (v - Q.r[0]) / (Q.r[1] - Q.r[0]) * (y1 - g.y[0]);
       return { q, Q, raw, val: raw.map(map), now: live ? map(live[Q.pv]) : null };
     });
-    if (g.band && sel.band) { const bd = TR.s[g.band] || []; x.fillStyle = "rgba(255,90,60,.22)"; for (let i = Math.max(i0, 1); i < TR.t.length; i++) if (bd[i]) { const a = X(TR.t[i - 1]), b = X(TR.t[i]); x.fillRect(a, pt, b - a + 0.5, h); } }
-    const line = (arr, col, dash, vNow) => { x.strokeStyle = col; x.lineWidth = big ? 2.6 : 2; x.setLineDash(dash || []); x.lineJoin = "round"; x.beginPath(); let pen = false; for (let i = i0; i < TR.t.length; i++) { const v = arr[i]; if (v == null) { pen = false; continue; } const px = X(TR.t[i]), py = Y(v); if (pen) x.lineTo(px, py); else { x.moveTo(px, py); pen = true; } } if (pen && vNow != null) x.lineTo(X(now), Y(vNow)); x.stroke(); x.setLineDash([]); };
+    x.save(); x.beginPath(); x.rect(pl, pt - 2, w, h + 4); x.clip();
+    if (g.band && sel.band) { const bd = TR.s[g.band] || []; x.fillStyle = "rgba(255,90,60,.22)"; for (let i = Math.max(i0, 1); i < n1; i++) if (bd[i]) { const a = X(TR.t[i - 1]), b = X(TR.t[i]); x.fillRect(a, pt, b - a + 0.5, h); } }
+    const line = (arr, col, dash, vNow) => { x.strokeStyle = col; x.lineWidth = big ? 2.6 : 2; x.setLineDash(dash || []); x.lineJoin = "round"; x.beginPath(); let pen = false; for (let i = i0; i < n1; i++) { const v = arr[i]; if (v == null) { pen = false; continue; } const px = X(TR.t[i]), py = Y(v); if (pen) x.lineTo(px, py); else { x.moveTo(px, py); pen = true; } } if (pen && vNow != null) x.lineTo(X(now), Y(vNow)); x.stroke(); x.setLineDash([]); };
     for (const e of extra) { x.globalAlpha = 0.9; line(e.val, e.Q.col, null, e.now); x.globalAlpha = 1; }
     if (sp && sel.sp) line(sp, SPCOL, [7, 5], live ? live[g.sp] : null);
     if (sel.pv) line(pv, col, null, live ? live[g.pv] : null);
+    x.restore();
     // cursor do mouse: linha vertical e valores daquele instante
     const tip = c.parentNode.querySelector(".trtip");
-    if (TR.hx && TR.hx.c === c && TR.hx.x >= pl && TR.hx.x <= pl + w && TR.t.length) {
-      const tt = t0 + (TR.hx.x - pl) / w * TR.win; let j = i0, best = 1e9; for (let i = i0; i < TR.t.length; i++) { const d = Math.abs(TR.t[i] - tt); if (d < best) { best = d; j = i; } }
+    if (TR.hx && TR.hx.c === c && TR.hx.x >= pl && TR.hx.x <= pl + w && n1) {
+      const tt = t0 + (TR.hx.x - pl) / w * TR.win; let j = i0, best = 1e9; for (let i = i0; i < n1; i++) { const d = Math.abs(TR.t[i] - tt); if (d < best) { best = d; j = i; } }
       if (best < 2) {
         const px = X(TR.t[j]); x.strokeStyle = "rgba(255,255,255,.6)"; x.lineWidth = 1; x.beginPath(); x.moveTo(px, pt); x.lineTo(px, pt + h); x.stroke();
         const dot = (v, cc) => { if (v == null) return; x.fillStyle = cc; x.strokeStyle = "#141E2A"; x.lineWidth = 2; x.beginPath(); x.arc(px, Y(v), 4.5, 0, 7); x.fill(); x.stroke(); };
         for (const e of extra) dot(e.val[j], e.Q.col);
         if (sel.pv) dot(pv[j], col);
-        const ago = Math.round(now - TR.t[j]), sw = cc => `<i style="background:${cc}"></i>`;
+        const ago = Math.round(TR.real - TR.t[j]), sw = cc => `<i style="background:${cc}"></i>`;
         tip.innerHTML = `<b>${ago < 1 ? "agora" : "há " + ago + " s"}</b>${sp && sel.sp && sp[j] != null ? `<span>${sw(SPCOL)}Setpoint ${fmt(sp[j], 0)} ${g.un}</span>` : ""}${sel.pv ? `<span>${sw(col)}${TRQ[k].nome} ${pv[j] == null ? "–" : fmt(pv[j], g.d) + " " + g.un}</span>` : ""}`
           + extra.map(e => `<span>${sw(e.Q.col)}${e.Q.nome} ${e.raw[j] == null ? "–" : fmt(e.raw[j], e.Q.d) + " " + e.Q.un}</span>`).join("");
         tip.style.display = "block"; tip.style.left = Math.max(0, Math.min(px + 10, W - 150)) + "px";
