@@ -1812,18 +1812,41 @@
       rot: ln ? pumpPct() : null, q: ln ? (L.Q || 0) : null
     };
   }
-  // o histórico fica na sessão da aba: voltar de outra página (ou recarregar) não zera o gráfico; o período fora aparece como falha na linha
-  (function trRestaurar() {
+  // F5 não perde o trabalho: a bancada, o gráfico e a conexão com o CLP ficam guardados na sessão da aba. "Reiniciar bancada" apaga e carrega limpa.
+  const KEST = "nivel-estado";
+  let estadoPronto = false;   // só grava depois de ter lido o estado anterior (senão o carregamento sobrescreveria com a bancada vazia)
+  function salvarEstado() {
+    if (!estadoPronto || window.__semSalvar || !S.lvl || !S.proc) return;
+    const L = S.lvl, P = S.proc, I = window.ISP;
     try {
-      const j = JSON.parse(sessionStorage.getItem("nivel-trend") || "null"); if (!j || !j.t || !j.t.length) return;
-      const fora = (Date.now() - j.em) / 1000; if (fora > 900) return;
-      TR.t = j.t.map(v => v - j.agora - fora + performance.now() / 1000); TR.s = j.s;
-      TR.t.push(performance.now() / 1000); for (const k in TR.s) TR.s[k].push(null);
+      sessionStorage.setItem(KEST, JSON.stringify({
+        em: Date.now(), agora: performance.now() / 1000,
+        lvl: { L: L.L, drain: L.drain, drainPct: L.drainPct, spN: L.spN, av: L.av }, proc: { T: P.T, Th: P.Th, sp: P.sp },
+        ui: { emerg: !!S.ui.emerg, selRes: !!S.ui.selRes }, valvulas: (S.valves || []).map(v => !!v.open),
+        clp: !!(I && I.active), ganhos: (I && I.ganhos) || null,
+        t: TR.t, s: TR.s
+      }));
     } catch (e) { }
-  })();
-  function trSalvar() { try { sessionStorage.setItem("nivel-trend", JSON.stringify({ em: Date.now(), agora: performance.now() / 1000, t: TR.t.slice(-TR.max), s: Object.fromEntries(Object.entries(TR.s).map(([k, v]) => [k, v.slice(-TR.max)])) })); } catch (e) { } }
-  window.addEventListener("pagehide", trSalvar);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) trSalvar(); });
+  }
+  function restaurarEstado() {
+    let j = null; try { j = JSON.parse(sessionStorage.getItem(KEST) || "null"); } catch (e) { }
+    estadoPronto = true;
+    if (!j) return;
+    try {
+      const fora = (Date.now() - j.em) / 1000;
+      Object.assign(S.lvl, j.lvl); Object.assign(S.proc, j.proc); Object.assign(S.ui, j.ui);
+      if (window.PLC && PLC.io && PLC.io.btn) PLC.io.btn.X6 = !!j.ui.selRes;
+      (j.valvulas || []).forEach((o, i) => { if (S.valves && S.valves[i]) S.valves[i].open = o; });
+      if (j.t && j.t.length && fora < 900) {
+        TR.t = j.t.map(v => v - j.agora - fora + performance.now() / 1000); TR.s = j.s;
+        if (fora > 3) { TR.t.push(performance.now() / 1000); for (const k in TR.s) TR.s[k].push(null); }   // muito tempo fora: falha na linha
+      }
+      renderHud();
+      if (window.ISP) { if (j.ganhos) ISP.ganhos = j.ganhos; if (j.clp && !ISP.active) ISP.connect(); }
+    } catch (e) { }
+  }
+  window.addEventListener("pagehide", salvarEstado);
+  setInterval(salvarEstado, 2000);
   function trendSample(dt) {
     // desenho ~20 quadros/s só enquanto algum gráfico está aberto: o eixo do tempo anda suave (antes redesenhava 1 vez/s e só ficava fluido com o mouse em cima)
     TR.drawAcc += dt; if (TR.drawAcc >= 0.05) { TR.drawAcc = 0; if (document.querySelector("canvas.trcv")) drawTrends(); }
@@ -3274,6 +3297,7 @@
     setValveReq(v) { S.lvl.av = clamp(Math.round(+v || 0), 0, 100); updateReadings(); },
   };
   window.App3D = {
+    restaurarEstado,
     releaseForce, force: S.force, _S: S, get outs() { return S.outs; },
     setTtZero, ttZero: () => ttZero, setLtZero, ltZero: () => ltZero, _lt: () => ltInfo(S.lvl.L), replaceHeater, burnt: () => S.burnt, _bub: () => (A.bub ? A.bub.count : 0), _smoke: () => A.smoke.filter(p => p.life < 1).length, _setProc: (o) => Object.assign(S.proc, o),
     _click(tag) { const c = (S.clickables || []).find(x => x.tag === tag); if (c) c.fn({}, {}); return !!c; },

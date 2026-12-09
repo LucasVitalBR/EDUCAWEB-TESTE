@@ -64,6 +64,9 @@
   }
 
   function desenhar(cv, series, opt) {
+    cv._args = [series, opt];
+    if (!cv._obs && window.ResizeObserver) { cv._obs = new ResizeObserver(() => { if (cv.clientWidth && cv._args) desenhar(cv, cv._args[0], cv._args[1]); }); cv._obs.observe(cv); }
+    if (!cv.clientWidth) return;
     const g = cv.getContext("2d"), W = cv.width = cv.clientWidth * (window.devicePixelRatio || 1), H = cv.height = cv.clientHeight * (window.devicePixelRatio || 1);
     const k = W / cv.clientWidth, ml = 46 * k, mb = 24 * k, mt = (opt.legTopo ? 30 : 10) * k, mr = 10 * k;   // legTopo: legenda na margem de cima (não cobre as linhas)
     g.clearRect(0, 0, W, H); g.font = (11 * k) + "px system-ui,sans-serif";
@@ -223,6 +226,34 @@
         tr.onclick = () => mostrar(m, E.nivel); tb.appendChild(tr); });
       mostrar(ms[2], E.nivel);   // padrão: o moderado (os de Ziegler-Nichols oscilam num PID simples)
     }
+
+    // F5 não perde os testes: o último ensaio e o ajuste fino ficam guardados na sessão da aba
+    const KAA = "nivel-estado-aa";
+    const IDS = ["afHist", "afAplicar", "afZerar", "afGraf"];
+    function salvarTestes() {
+      if (window.__semSalvar || exec || fino) return;
+      const U = window.AutoAjuste.ultimo; if (!U) return;
+      try {
+        sessionStorage.setItem(KAA, JSON.stringify({ ensaio: U, rodada, sug, kp: $("afKp").value, ti: $("afTi").value, td: $("afTd").value,
+          linhas: $("afHist").querySelector("tbody").innerHTML, res: $("afRes").innerHTML, cont: $("afCont").textContent, fase: $("afFase").textContent,
+          ver: IDS.map(i => $(i).style.display), graf: $("afGraf")._args || null }));
+      } catch (e) { }
+    }
+    function restaurarTestes() {
+      let j = null; try { j = JSON.parse(sessionStorage.getItem(KAA) || "null"); } catch (e) { }
+      if (!j || !j.ensaio) return;
+      try {
+        const U = j.ensaio; $("aaTeste").style.display = "block";
+        concluir({ t: U.t, y: U.y, u: U.u, tStep: U.tStep, W: U.W, degReal: U.deg, nivel: U.nivel, dreno: U.dreno });
+        rodada = j.rodada; sug = j.sug; $("afKp").value = j.kp; $("afTi").value = j.ti; $("afTd").value = j.td;
+        $("afHist").querySelector("tbody").innerHTML = j.linhas; $("afRes").innerHTML = j.res; $("afCont").textContent = j.cont; $("afFase").textContent = j.fase;
+        IDS.forEach((i, n) => { $(i).style.display = j.ver[n]; });
+        if (j.graf) desenhar($("afGraf"), j.graf[0], j.graf[1]);
+      } catch (e) { }
+    }
+    window.addEventListener("pagehide", salvarTestes);
+    setInterval(salvarTestes, 2000);
+    setTimeout(restaurarTestes, 0);
 
     $("aaAplicar").onclick = () => { if (!sel) return; const r = window.ISP && ISP.aplicarGanhos ? ISP.aplicarGanhos(sel.kp, sel.ti, sel.td || 0) : { ok: false, msg: "Conexão com o CLP indisponível." }; $("aaAplMsg").innerHTML = `<span style="color:${r.ok ? "#2EE07A" : "#FF8A7A"}">${r.msg}</span>`; };
     function mostrar(m, nivel) {
