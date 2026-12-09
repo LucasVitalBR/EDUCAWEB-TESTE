@@ -40,9 +40,9 @@
   function metodos(R, L) {
     const RL = R * L;
     return [
-      { id: "zn-pid", nome: "Ziegler-Nichols PID", obs: "Rápido, mas costuma passar bastante do setpoint (overshoot alto).", kp: 1.2 / RL, ti: 2 * L, td: 0.5 * L },
-      { id: "zn-pi", nome: "Ziegler-Nichols PI", obs: "Um pouco mais calmo, ainda com overshoot visível.", kp: 0.9 / RL, ti: 3.33 * L, td: 0 },
-      { id: "lambda", nome: "Moderado (SIMC)", obs: "Mais lento, porém suave: pouco ou nenhum overshoot.", kp: 1 / (2 * RL), ti: 8 * L, td: 0 } ];
+      { id: "zn-pid", nome: "Ziegler-Nichols PID (agressivo)", obs: "Muito rápido, mas passa bastante do setpoint e, num PID simples, tende a oscilar sem parar.", kp: 1.2 / RL, ti: 2 * L, td: 0.5 * L },
+      { id: "zn-pi", nome: "Ziegler-Nichols PI (agressivo)", obs: "Um pouco mais calmo, mas ainda no limite da estabilidade: num PID simples (sem proteção de integral) costuma oscilar.", kp: 0.9 / RL, ti: 3.33 * L, td: 0 },
+      { id: "lambda", nome: "Moderado (SIMC) · recomendado", obs: "Mais lento, porém suave: pouco overshoot e assenta no setpoint mesmo num PID simples.", kp: 1 / (2 * RL), ti: 8 * L, td: 0 } ];
   }
 
   // Previsão: PID ideal (ISA) em malha fechada na mesma planta, degrau de +10 pontos no setpoint.
@@ -53,13 +53,14 @@
       const e = sp - P.L, d = td > 0 ? (e - ePrev) / DT : 0; ePrev = e;
       let u = kp * (e + (ti > 0 ? integ / ti : 0) + td * d);
       const uSat = clamp(u, 0, 100);
-      if (uSat === u || (u > 100 && e < 0) || (u < 0 && e > 0)) integ += e * DT;   // anti-windup: só integra fora da saturação ou se o erro desfaz a saturação
+      integ += e * DT;   // PID simples do aluno: o integral soma sempre, mesmo com a saída saturada (sem anti-windup)
       uF = uSat; t.push(i * DT); y.push(P.L); P.passo(uF);
     }
     const pico = Math.max.apply(null, y), over = Math.max(0, (pico - sp) / dSp * 100);
     let tSub = null; for (let i = 0; i < y.length; i++) if (y[i] >= nivel + 0.9 * dSp) { tSub = t[i]; break; }
     let tAcom = null; for (let i = y.length - 1; i >= 0; i--) if (Math.abs(y[i] - sp) > 0.5) { tAcom = t[Math.min(i + 1, t.length - 1)]; break; }
-    return { t, y, sp, over, tSub, tAcom };
+    const fimJ = y.slice(-Math.round(60 / DT)), osc = Math.max.apply(null, fimJ) - Math.min.apply(null, fimJ);   // faixa do nível nos últimos 60 s
+    return { t, y, sp, over, tSub, tAcom, osc };
   }
 
   function desenhar(cv, series, opt) {
@@ -128,7 +129,7 @@
         <div id="aaModelo" style="margin:6px 0"></div>
         <div class="small" style="margin:10px 0;padding:8px 10px;border-radius:8px;background:rgba(238,122,16,.15);border-left:4px solid #EE7A10"><b>Próximo passo:</b> o auto ajuste só calcula. <b>Nada mudou no seu CLP</b> até você aplicar: use <b>Aplicar no CLP</b> (o programa do CLP precisa ler os registradores de Kp, Ti e Td; o exemplo do Siemens já lê) ou digite Kp, Ti e Td da linha escolhida no PID do seu CLP. Depois mude o setpoint para ver a diferença na curva.</div>
         <div class="small" style="margin:10px 0 4px"><b>Valores sugeridos</b> (clique em uma linha para ver a curva prevista com aquele ajuste):</div>
-        <table class="t3" id="aaTab" style="width:100%"><thead><tr><th>Método</th><th>Kp</th><th>Ti (s)</th><th>Td (s)</th><th>Overshoot previsto</th><th>Tempo de subida</th></tr></thead><tbody></tbody></table>
+        <table class="t3" id="aaTab" style="width:100%"><thead><tr><th>Método</th><th>Kp</th><th>Ti (s)</th><th>Td (s)</th><th>Overshoot previsto</th><th>Tempo de subida</th><th>No final</th></tr></thead><tbody></tbody></table>
         <div id="aaObs" style="margin:6px 0"></div>
         <div style="margin:6px 0"><button class="b3 pri" id="aaAplicar" type="button">Aplicar no CLP</button> <span class="small" id="aaAplMsg" style="margin-left:8px"></span></div>
         <canvas id="aaPrev" style="width:100%;height:220px;display:block;background:rgba(0,0,0,.25);border-radius:8px"></canvas>
@@ -211,9 +212,9 @@
       const tb = $("aaTab").querySelector("tbody"); tb.innerHTML = "";
       ms.forEach(m => { m.sim = malhaFechada(E.nivel, E.dreno, m.kp, m.ti, m.td, 260);
         const tr = document.createElement("tr"); tr.style.cursor = "pointer";
-        tr.innerHTML = `<td><b>${m.nome}</b></td><td>${fmt(m.kp, 2)}</td><td>${fmt(m.ti, 1)}</td><td>${m.td ? fmt(m.td, 1) : "0"}</td><td>${fmt(m.sim.over, 0)} %</td><td>${m.sim.tSub == null ? "—" : fmt(m.sim.tSub, 0) + " s"}</td>`;
+        tr.innerHTML = `<td><b>${m.nome}</b></td><td>${fmt(m.kp, 2)}</td><td>${fmt(m.ti, 1)}</td><td>${m.td ? fmt(m.td, 1) : "0"}</td><td>${fmt(m.sim.over, 0)} %</td><td>${m.sim.tSub == null ? "—" : fmt(m.sim.tSub, 0) + " s"}</td><td>${m.sim.osc < 1 ? "assenta" : "<b style='color:#FF8A7A'>oscila " + fmt(m.sim.osc, 0) + " pontos</b>"}</td>`;
         tr.onclick = () => mostrar(m, E.nivel); tb.appendChild(tr); });
-      mostrar(ms[1], E.nivel);
+      mostrar(ms[2], E.nivel);   // padrão: o moderado (os de Ziegler-Nichols oscilam num PID simples)
     }
 
     $("aaAplicar").onclick = () => { if (!sel) return; const r = window.ISP && ISP.aplicarGanhos ? ISP.aplicarGanhos(sel.kp, sel.ti, sel.td || 0) : { ok: false, msg: "Conexão com o CLP indisponível." }; $("aaAplMsg").innerHTML = `<span style="color:${r.ok ? "#2EE07A" : "#FF8A7A"}">${r.msg}</span>`; };
