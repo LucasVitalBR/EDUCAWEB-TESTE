@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de Inversor de Frequência — CFW500</title>
+<style>
+:root{--bg:#06142a;--panel:#0b2142;--panel2:#0e2a52;--line:#1f4a85;--txt:#e8f0ff;--mut:#8fa9d1;--ac:#2fb8ff;--ok:#39e05b;--warn:#ffc21a;--bad:#ff4040}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
+#app{display:grid;height:100vh;min-height:720px;gap:8px;padding:8px;
+ grid-template-columns:370px 300px minmax(0,1fr);grid-template-rows:54px minmax(0,1fr) auto 220px 40px;
+ grid-template-areas:"hdr hdr hdr" "inv cmd scene" "inv cmd mon" "inv cmd tabs" "st st st"}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:0}
+h2{margin:0 0 8px;font-size:15px;font-weight:600;color:#fff;display:flex;gap:8px;align-items:center}
+h3{margin:10px 0 6px;font-size:13px;font-weight:600;color:#cfe0ff}
+/* header */
+#hdr{grid-area:hdr;display:flex;align-items:center;gap:14px;padding:0 12px}
+#hdr .logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:20px;color:#fff;padding-right:14px;border-right:1px solid rgba(255,255,255,.2);white-space:nowrap}#hdr .logo svg{width:34px;height:34px;flex:none}#hdr .logo em{font-style:normal;color:#ee7a10}
+#hdr .title{font-size:21px;font-weight:700;flex:1;white-space:nowrap}
+.nav{display:flex;gap:6px}
+.nav button{background:var(--panel2);color:#fff;border:1px solid var(--line);border-radius:7px;padding:7px 12px;font-size:13px;cursor:pointer}
+.nav button.on{background:var(--warn);color:#1a1200;border-color:#ffe08a;font-weight:700}
+/* inversor */
+#inv{grid-area:inv;display:flex;flex-direction:column;align-items:center;padding:8px}
+#cvInv{flex:1;min-height:0;width:100%;display:block;touch-action:none}
+.nota{font-size:10.5px;color:var(--mut);margin-top:10px;text-align:center;line-height:1.35}
+/* comandos */
+#cmd{grid-area:cmd;overflow:auto}
+.btnrow{display:flex;gap:8px}
+.big{flex:1;padding:10px 0;font-size:15px;font-weight:700;color:#fff;border-radius:7px;border:1px solid #ffffff55;cursor:pointer}
+.big.g{background:linear-gradient(#27c84a,#13792b)}.big.r{background:linear-gradient(#f14848,#a81616)}.big.n{background:linear-gradient(#59627a,#353c4f)}
+.big:disabled{opacity:.45;cursor:not-allowed}
+.sl{display:flex;align-items:center;gap:8px}
+.sl input[type=range]{flex:1;accent-color:var(--ac)}
+.sl .rb2{width:28px;height:28px;border-radius:50%;background:#18325e;border:1px solid var(--line);color:#fff;font-size:16px;cursor:pointer}
+.val{background:#07162e;border:1px solid var(--line);border-radius:6px;color:#fff;padding:5px 6px;width:78px;text-align:center;font-size:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.box{background:#0a1d3b;border:1px solid var(--line);border-radius:7px;padding:6px 8px;text-align:center;font-size:12px}
+.box input{margin-top:4px}
+.radios{display:flex;gap:8px}
+.radios label{flex:1;background:#0a1d3b;border:1px solid var(--line);border-radius:7px;padding:7px;font-size:13px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.sel{width:100%;background:#07162e;color:#fff;border:1px solid var(--line);border-radius:6px;padding:6px}
+/* cena */
+#scene{grid-area:scene;padding:0;position:relative;overflow:hidden}
+#cv{width:100%;height:100%;display:block}
+.tag{position:absolute;background:#0a1b36ee;border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:12px;text-align:center;pointer-events:none}
+.tag b{display:block;font-size:13px}
+#tagMotor{left:3%;top:6%}#tagCarga{right:2%;bottom:3%;min-width:140px}
+.bar{height:10px;background:#1a2a44;border-radius:5px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3be05b,#ffd21a,#ff4040)}
+#hint{position:absolute;left:10px;bottom:8px;font-size:11px;color:#9bb4dd;background:#0a1b36cc;padding:3px 8px;border-radius:5px}
+/* monitor */
+#mon{grid-area:mon}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.tile{background:#0a1d3b;border:1px solid var(--line);border-radius:7px;padding:6px 2px;text-align:center}
+.tile .n{font-size:11px;color:#cfe0ff;height:30px;display:flex;align-items:center;justify-content:center;line-height:1.1}
+.tile .v{font-size:23px;font-weight:700;color:#4dff6e;background:#06101f;border-radius:5px;margin:2px 4px 0;padding:6px 0;font-variant-numeric:tabular-nums}
+.tile.warn .v{color:var(--warn)}.tile.bad .v{color:var(--bad)}
+/* tabs */
+#tabs{grid-area:tabs;display:flex;flex-direction:column}
+.tb{display:flex;gap:4px;margin:-2px 0 6px}
+.tb button{background:#12315f;color:#cfe0ff;border:1px solid var(--line);border-bottom:0;border-radius:7px 7px 0 0;padding:6px 16px;cursor:pointer;font-size:13px}
+.tb button.on{background:#0a1d3b;color:#fff;font-weight:700}
+.tabc{flex:1;min-height:0;position:relative;background:#0a1d3b;border:1px solid var(--line);border-radius:0 7px 7px 7px;padding:6px}
+.tabc>div{display:none;height:100%}.tabc>div.on{display:block}
+#gr{width:100%;height:100%;display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:4px 8px;border-bottom:1px solid #1c3d70}td:last-child{text-align:right;font-weight:700;color:#4dff6e;font-variant-numeric:tabular-nums}
+#log{overflow:auto;font-size:12.5px;font-family:Consolas,monospace;line-height:1.5}
+#log div{border-bottom:1px solid #16315c;padding:1px 4px}
+/* status */
+#st{grid-area:st;display:flex;align-items:center;gap:26px;padding:0 16px;font-size:14px}
+#st .led{width:18px;height:18px;border-radius:50%;background:#555;box-shadow:0 0 8px #0008}
+#st b{font-size:16px}
+#st .sep{width:1px;height:22px;background:var(--line)}
+#st .al{margin-left:auto;display:flex;gap:8px;align-items:center}
+.aviso{position:fixed;right:12px;bottom:52px;font-size:11px;color:#9bb4dd;max-width:420px;text-align:right}
+@media (max-width:1100px){html,body{overflow:auto}#app{height:auto;grid-template-columns:1fr;grid-template-rows:auto;grid-template-areas:"hdr" "scene" "mon" "cmd" "tabs" "inv" "st"}#scene{height:360px}#inv{height:620px}#tabs{height:280px}}
+#comp{position:fixed;inset:62px 8px 8px;z-index:10;display:none;flex-direction:column;gap:8px;overflow:auto;box-shadow:0 10px 40px #000a}
+#comp.on{display:flex}
+.cab{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:13px}.cab h2{margin:0;flex:1}
+.cab button{padding:7px 14px;border-radius:7px;border:1px solid var(--line);background:#18325e;color:#fff;cursor:pointer}
+.leg{display:flex;gap:18px;font-size:13px}.leg i{display:inline-block;width:18px;height:4px;vertical-align:middle;margin-right:6px}
+.grs{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1;min-height:260px}.grs>div{background:#0a1d3b;border:1px solid var(--line);border-radius:7px;padding:6px;display:flex;flex-direction:column;min-height:0}.grs canvas{flex:1;width:100%;min-height:220px}
+#comp th{font-size:12px;color:var(--mut);text-align:right;padding:3px 8px}#comp td{text-align:right;color:var(--txt)}#comp td:first-child,#comp th:first-child{text-align:left}
+#cResumo{font-size:13.5px;color:#cfe0ff}
+#lig{position:fixed;inset:62px 8px 8px;z-index:9;display:none;grid-template-columns:minmax(0,1fr) 310px;grid-template-rows:minmax(0,1fr);gap:8px;box-shadow:0 10px 40px #000a}
+#lig.on{display:grid}
+#lig svg{width:100%;height:100%;min-height:0;background:#0a4a9e;border-radius:8px;user-select:none;touch-action:none}
+#lig svg .previa{fill:none;stroke-width:8;stroke-dasharray:20 12;pointer-events:none}#lig svg .borne.mira{stroke:#39e05b!important;stroke-width:12!important}
+#lig svg text{fill:#fff;font-size:24px;pointer-events:none}#lig svg .forte{font-weight:700;font-size:32px}#lig svg .rot,#lig svg .num{fill:#cfe0ff;font-size:24px}
+#lig svg .sim{fill:none;stroke:#fff;stroke-width:5}#lig svg .sim.on{stroke:#4dff6e;stroke-width:7}#lig svg .tracej{fill:none;stroke:#fff;stroke-width:3;stroke-dasharray:9 7}#lig svg .cheio{fill:#fff}
+#lig svg .tipo{cursor:pointer}#lig svg .tipo rect{fill:#fff;stroke:#ffc21a;stroke-width:3}#lig svg .tipo text{fill:#0a2a5e;font-weight:700}
+#lig svg .cx{fill:#0a4a9e;stroke:#fff;stroke-width:5}
+#lig svg .lamp{fill:#0a4a9e;stroke:#fff;stroke-width:5}#lig svg .lamp.on{fill:#4dff6e}
+#lig svg .cabo{fill:none;stroke-width:6;stroke-linecap:round;filter:drop-shadow(0 3px 2px #0008)}#lig svg .pega{fill:none;stroke:transparent;stroke-width:22;pointer-events:stroke}#lig svg .fio{cursor:pointer}#lig svg .fio:hover .cabo{stroke-width:15}
+#lig svg .borne{fill:#fff;stroke:#111;stroke-width:4;cursor:pointer}#lig svg .borne.parafuso{fill:transparent;stroke:transparent}#lig svg .borne:hover,#lig svg .borne.parafuso:hover{stroke:#0a9cff;stroke-width:8}#lig svg .borne.sel{stroke:#ffc21a;stroke-width:9}#lig svg .borne.parafuso.usado{stroke:#fff;stroke-width:4}#lig svg .borne.vivo{stroke:#39e05b;stroke-width:9}
+#lig svg .canaleta{fill:#073a80;stroke:#ffffff30;stroke-width:3;stroke-dasharray:16 10}
+#lig svg .tipo.apaga rect{stroke:#ff6b6b}
+#lig svg:has(.fio:hover) .fio:not(:hover){opacity:.18}
+#lig svg .alvo{fill:transparent;cursor:pointer}
+.lgp{overflow:auto;font-size:13px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.lgp button{padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:#18325e;color:#fff;cursor:pointer}
+.lgb{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lgp ol{margin:0;padding-left:18px;line-height:1.45}.lgp ul{padding-left:16px;margin:4px 0}.lgp .ok{color:var(--ok)}
+#lgEst i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#44536e;margin-right:6px}#lgEst i.on{background:var(--ok)}
+#lgAlerta{color:var(--bad);font-weight:700}
+@media (max-width:900px){#lig{grid-template-columns:1fr;grid-template-rows:60vh auto;overflow:auto}}
+#origem{font-size:12px;padding:5px 8px;border-radius:6px;background:#0a1d3b;border:1px solid var(--line);margin-bottom:8px}
+#origem.bornes{border-color:var(--warn);color:var(--warn)}
+.grupo{margin:14px 0 0;padding-top:10px;border-top:1px solid var(--line)}
+#cmd h3{margin:8px 0 5px}
+#mon{padding:6px 8px}#mon .tile .n{height:auto}#mon .tile .n br{display:none}#mon .tile .v{padding:3px 0}
+.big:disabled,.sl input:disabled,.rb2:disabled,.radios input:disabled{opacity:.45;cursor:not-allowed}
+.lgp .lgb button.on{background:var(--warn);color:#1a1200;font-weight:700}
+/* Tela de ligações: prancha de desenho clara + painel lateral grafite */
+#lig{--panel:#262a30;--panel2:#2d323a;--line:#454c57;--txt:#eef0f2;--mut:#a4abb5;background:#262a30;border-color:#454c57;color:var(--txt)}
+#lig svg{background:#f6f6f2 radial-gradient(#c9cbc4 1px,transparent 1.5px) 0 0/18px 18px;border:1px solid #d5d6cf}
+#lig svg text{fill:#1d232b}#lig svg .rot,#lig svg .num{fill:#4a535f}
+#lig svg .sim{stroke:#1d232b}#lig svg .sim.on{stroke:#148a35}#lig svg .tracej{stroke:#1d232b}#lig svg .cheio{fill:#1d232b}
+#lig svg .cx,#lig svg .lamp{fill:#fff;stroke:#1d232b;stroke-width:4}#lig svg .lamp.on{fill:#ffd84a}
+#lig svg .canaleta{fill:#e7e8e2;stroke:#a9aca2}
+#lig svg .tipo rect{stroke:#6b7280}#lig svg .tipo text{fill:#1d232b}#lig svg .tipo.apaga rect{stroke:#c62828}#lig svg .tipo.apaga text{fill:#c62828}
+#lig svg .cabo{filter:drop-shadow(0 2px 1px #0004)}
+#lig .sel{background:#1c1f24}#lig .lgp button{background:#3a404a}#lig .lgp .lgb button.on{background:var(--warn);color:#1a1200}#lig .cab button{background:#3a404a}
+#parAjuda{display:none}
+#inv.zoom{position:fixed;inset:62px 8px 8px;z-index:8;display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr);gap:12px}
+#inv.zoom .nota{display:none}#inv.zoom #cvInv{height:100%}
+#inv.zoom #parAjuda{display:flex;flex-direction:column;gap:12px;overflow:auto;align-self:stretch;min-height:0;font-size:15px;line-height:1.45}
+#inv.zoom #parAjuda>*{flex-shrink:0}
+#parInfo b{display:block;font-size:30px;color:var(--warn)}#parInfo .et{color:var(--mut);text-transform:uppercase;font-size:12px;letter-spacing:.08em}#parInfo .dica{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:7px}#parInfo .av{color:var(--warn);margin-top:8px;min-height:22px}
+.teclas{font-size:12px;color:var(--mut)}
+@media (max-width:900px){#inv.zoom{grid-template-columns:1fr;grid-template-rows:60vh auto;overflow:auto;height:auto}}
+.parTopo{display:flex;gap:10px;align-items:center;font-size:12px;position:sticky;top:0;background:#0a1d3b;padding-bottom:4px}.parTopo input.sel{flex:1}
+#tblPar summary{display:grid;grid-template-columns:52px 1fr auto;gap:8px;font-size:12.5px;padding:3px 4px;cursor:pointer;border-bottom:1px solid #1f4a8555}
+#tblPar em{font-style:normal;color:var(--mut)}#tblPar em.sim{color:var(--ok)}
+#parForm label{display:block;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}#parForm div{display:flex;gap:8px}
+#parIr{flex:1;min-width:0;padding:8px 10px;font:600 18px Consolas,monospace;background:#07162e;color:#fff;border:1px solid var(--line);border-radius:7px}#parIr:focus{outline:2px solid #ff9a2e}#parIrBtn{padding:0 18px;background:#ff9a2e;color:#1a1200;border:0;border-radius:7px;font-weight:700;cursor:pointer}
+#parErro{color:#ff9a2e;font-size:13px}
+#parInfo .funcao{margin:6px 0;padding:10px 12px;border-left:4px solid #ff9a2e;border-radius:6px;background:#ff9a2e22;color:#ffb35c}#parInfo .funcao strong{font-size:17px}#parInfo .funcao p{margin:6px 0 0;font-size:14px}
+#qPedras{min-width:0}#qPedrasV{width:44px}
+@media (max-height:820px) and (min-width:1101px){#cmd .big{padding:6px 0}#cmd h2{margin-bottom:5px}#cmd h3{margin:5px 0 3px}#cmd .grupo{margin-top:7px;padding-top:6px}#cmd .val{padding:3px 6px}#cmd select{padding-top:4px;padding-bottom:4px}}
+pre.ficha{margin:4px 0 8px;padding:8px;background:#07162e;border-radius:6px;font:11px/1.35 Consolas,monospace;overflow:auto;max-height:260px}
+#inv{padding:4px}#inv .nota{margin-top:4px;font-size:10px}#inv #aviso{min-height:14px!important}
+</style>
+</head>
+<body>
+<div id="app">
+ <header id="hdr" class="panel">
+  <div class="logo"><svg viewBox="0 0 64 64" role="img" aria-hidden="true"><defs><mask id="mhx" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/><g fill="#000"><rect x="13.5" y="0.5" width="12" height="37"/><rect x="13.5" y="0.5" width="31" height="12"/><rect x="13.5" y="13" width="25" height="12"/><rect x="13.5" y="25.5" width="31" height="12"/></g></mask></defs><polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#F5F6F8" stroke="#F5F6F8" stroke-width="5" stroke-linejoin="round"/><g transform="translate(14 14) scale(0.75)"><g mask="url(#mhx)" fill="#EE7A10"><rect x="6" y="9" width="7" height="37" rx="1.5"/><rect x="6" y="39" width="30" height="7" rx="1.5"/></g><g fill="#0F2236"><rect x="16" y="3" width="7" height="32" rx="1.5"/><rect x="16" y="3" width="26" height="7" rx="1.5"/><rect x="16" y="15.5" width="20" height="7" rx="1.5"/><rect x="16" y="28" width="26" height="7" rx="1.5"/></g></g></svg><span>Educa<em>WEB</em></span></div>
+  <div class="title">Simulador de Inversor de Frequência – CFW500</div>
+  <nav class="nav" aria-label="Telas"><button class="on" id="bOper">▶ Operação</button><button id="bLig">🔌 Ligações</button><button id="bComp" style="display:none">⇄ Comparativo</button></nav>
+ </header>
+
+ <aside id="inv" class="panel">
+  <canvas id="cvInv"></canvas>
+  <div class="nota">MENU/ENTER entra e salva · BACK/ESC volta e cancela · ▲▼ navegam ou ajustam · I liga · O para · ⟳ inverte.<br>JOG: segure a tecla. Clique no display para aproximar. Clique na tampa de baixo para abrir e nos bornes para ligar.<div id="aviso" role="status" style="color:#ffc21a;margin-top:4px;min-height:28px"></div></div>
+ <div id="parAjuda">
+   <div class="cab"><h2>Parametrização</h2><button id="parFechar">✕ Fechar</button></div>
+   <form id="parForm" autocomplete="off"><label for="parIr">Digite o parâmetro</label><div><input id="parIr" placeholder="Ex.: 100 ou P0100" maxlength="6"><button id="parIrBtn">Ir</button></div><div id="parErro" role="alert"></div></form>
+   <div id="parInfo" role="status"></div>
+   <div class="teclas">Teclas no inversor: I liga · O para · ⟳ inverte · LOC/REM.<br>No computador: Enter = MENU · Backspace = BACK · setas ▲▼ · Esc fecha.</div>
+  </div>
+ </aside>
+
+ <section id="cmd" class="panel">
+  <h2>🎛 Comando do Inversor</h2>
+  <div id="origem" role="status"></div>
+  <div class="btnrow">
+   <button class="big g" id="bLigar">▶ Ligar</button>
+   <button class="big r" id="bParar">■ Parar</button>
+   <button class="big n" id="bReset">⟲ Reset</button>
+  </div>
+  <h3>Referência de Frequência</h3>
+  <div class="sl"><button class="rb2" id="fMenos">−</button><input type="range" id="fRef" min="3" max="66" step="0.5" value="60"><button class="rb2" id="fMais">+</button><input class="val" id="fVal" value="60,0 Hz" readonly></div>
+  <h3>Rampas de Aceleração e Desaceleração</h3>
+  <div class="two">
+   <div class="box">Aceleração<br><input class="val" type="number" id="tAc" min="0.5" max="60" step="0.5" value="10"> s</div>
+   <div class="box">Desaceleração<br><input class="val" type="number" id="tDe" min="0.5" max="60" step="0.5" value="10"> s</div>
+  </div>
+  <h3>Sentido de Giro</h3>
+  <div class="radios"><label><input type="radio" name="dir" value="1" checked> Horário ⟳</label><label><input type="radio" name="dir" value="-1"> Anti-horário ⟲</label></div>
+  <h3>Modo de Controle</h3>
+  <select class="sel" id="modo"><option value="linear">V/f linear (P0202=0)</option><option value="quadratica">V/f quadrática (P0202=0)</option><option value="ajustada" disabled>V/f ajustada (P0136–P0147)</option><option value="vetorial">VVW vetorial (P0202=5)</option></select>
+  <div id="modoInfo" style="font-size:10.5px;color:var(--mut);margin-top:3px;line-height:1.25"></div>
+  <h2 class="grupo">⚙ Processo · Triturador</h2>
+  <h3>Carga</h3>
+  <div class="sl"><input type="range" id="carga" min="0" max="150" step="5" value="75"><input class="val" id="cargaV" value="75 %" readonly></div>
+  <div class="btnrow" style="margin-top:8px"><button class="big n" id="bTrava" style="font-size:13px">⚠ Simular travamento</button><button class="big n" id="bPedra" style="font-size:13px">● Pedra grande</button></div>
+  <div class="sl" style="margin-top:5px"><label for="qPedras" style="font-size:12.5px;white-space:nowrap">Qtde. de pedras</label><input type="range" id="qPedras" min="1" max="10" step="1" value="1" aria-label="Quantidade de pedras grandes"><input class="val" id="qPedrasV" value="1" readonly></div>
+  <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:6px"><input type="checkbox" id="cImpacto" checked> Pedras geram impactos na carga</label>
+ </section>
+
+ <section id="scene" class="panel">
+  <canvas id="cv"></canvas>
+  <div class="tag" id="tagMotor"><b>Motor Trifásico</b>4 kW (5,5 cv) · 4 polos</div>
+  <div class="tag" id="tagCarga"><b>Carga Mecânica (Simulação)</b><div class="bar"><i id="barC"></i></div><span id="barT">0 %</span></div>
+  <div id="hint">Arraste para girar · roda do mouse = zoom · rotação das polias em câmera lenta (visual)</div>
+ </section>
+
+ <section id="mon" class="panel">
+  <div class="tiles">
+   <div class="tile"><div class="n">Tensão<br>(V)</div><div class="v" id="mV">0</div></div>
+   <div class="tile" id="tI"><div class="n">Corrente<br>(A)</div><div class="v" id="mI">0,0</div></div>
+   <div class="tile"><div class="n">Frequência<br>(Hz)</div><div class="v" id="mF">0,0</div></div>
+   <div class="tile"><div class="n">Rotação<br>(rpm)</div><div class="v" id="mN">0</div></div>
+   <div class="tile" id="tC"><div class="n">Carga<br>(%)</div><div class="v" id="mC">0</div></div>
+  </div>
+ </section>
+
+ <section id="tabs" class="panel">
+  <div class="tb"><button class="on" data-t="gr">Gráfico</button><button data-t="var">Variáveis</button><button data-t="par">Parâmetros</button><button data-t="log">Registros</button></div>
+  <div class="tabc">
+   <div id="t-gr" class="on"><canvas id="gr"></canvas></div>
+   <div id="t-var"><table id="tbl"></table></div>
+   <div id="t-par" style="overflow:auto"><div class="parTopo"><input class="sel" id="parBusca" type="search" placeholder="Buscar: P0263, multispeed, I/O…"><label><input type="checkbox" id="parSim"> só os simulados</label><span id="parCont"></span></div><div id="tblPar"></div></div>
+   <div id="t-log"><div id="log"></div></div>
+  </div>
+ </section>
+
+ <footer id="st" class="panel">
+  <span class="led" id="led"></span><span>Status: <b id="stTxt">Pronto</b></span><span class="sep"></span>
+  <span>Modo: <b id="stModo">Escalar V/f</b></span><span class="sep"></span>
+  <span>Perfil: <b id="perfil">Carga Pesada</b></span>
+  <span class="al"><span id="alIc">✔</span><b id="alTxt">Sem alarmes</b></span>
+ </footer>
+</div>
+<section id="lig" class="panel" aria-label="Ligações dos bornes de comando">
+ <svg id="lgSvg" viewBox="0 0 2080 1400" preserveAspectRatio="xMidYMid meet"></svg>
+ <svg id="lgSvgPot" viewBox="0 0 1500 1420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg>
+ <div class="lgp">
+  <div class="cab"><h2>🔌 Ligações</h2><button id="lgFechar">✕ Fechar</button></div>
+  <div class="lgb"><button id="abaIO" class="on">Comando (I/O)</button><button id="abaPot">Potência</button></div>
+  <label id="lgApl">Aplicação <select class="sel" id="lgAtiv"></select></label>
+  <ol id="lgPassos"></ol>
+  <div class="lgb"><button id="lgBotao">+ Botão pulsador</button><button id="lgChave">+ Chave retenção</button></div>
+  <div class="lgb"><button id="lgVer">✔ Verificar</button><button id="lgRem">LOC/REM</button><button id="lgGab">Mostrar gabarito</button><button id="lgLimpa">Limpar fios</button></div>
+  <div id="lgAlerta" role="alert"></div>
+  <div id="lgMsg" role="status"></div>
+  <table id="lgEst"></table>
+  <div style="font-size:11px;color:var(--mut)">Módulo de E/S do inversor 3D. Entradas NPN (P0271 = 0). Bornes 2, 10, 12 e 14 e as chaves DIP não são simulados. O botão NA ⇄ NF troca o tipo do contato.</div>
+ </div>
+</section>
+<section id="comp" class="panel" aria-label="Comparativo escalar e vetorial">
+ <div class="cab">
+  <h2>⇄ Comparativo Escalar V/f × Vetorial</h2>
+  <label>Referência <input class="val" type="number" id="cRef" value="6" min="1" max="60" step="1"> Hz</label>
+  <label>Carga aplicada <input class="val" type="number" id="cCarga" value="100" min="0" max="110" step="5"> %</label>
+  <label>Boost do escalar <input class="val" type="number" id="cBoost" value="3" min="0" max="15" step="1"> %</label>
+  <button id="cRodar">Simular</button><button id="cFechar">✕ Fechar</button>
+ </div>
+ <div id="cResumo"></div>
+ <div class="leg"><span><i style="background:#ffffff"></i>Referência (tracejada)</span><span><i style="background:#ffb020"></i>Escalar V/f</span><span><i style="background:#2fb8ff"></i>Vetorial</span><span>Linha vertical: entrada da carga (parte com 25 %)</span></div>
+ <div class="grs">
+  <div><b>Rotação (rpm)</b><canvas id="cRpm"></canvas></div>
+  <div><b>Corrente (A rms)</b><canvas id="cI"></canvas></div>
+ </div>
+ <div><b>Regime permanente com a mesma carga, em várias referências</b><table id="cTab"></table></div>
+ <div style="font-size:11.5px;color:var(--mut)">Modelo didático: o vetorial considera a velocidade estimada sem erro, por isso a diferença é maior do que num inversor sensorless real.</div>
+</section>
+<div class="aviso">Simulação didática simplificada — não reproduz o firmware do inversor real.</div>
+<script>/*BUNDLE*/</script>
+</body>
+</html>

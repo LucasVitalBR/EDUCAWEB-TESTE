@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protótipo · Ligações do CFW500</title>
+<style>
+body{margin:0;background:#06142a;color:#e8f0ff;font:14px "Segoe UI",Arial,sans-serif;padding:10px}
+h1{font-size:18px;margin:0 0 6px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+button{background:#18325e;color:#fff;border:1px solid #1f4a85;border-radius:7px;padding:7px 13px;cursor:pointer}
+button.on{background:#ffc21a;color:#1a1200;font-weight:700}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:8px}
+svg{width:100%;background:#0b2142;border:1px solid #1f4a85;border-radius:10px;user-select:none}
+aside{background:#0e2a52;border:1px solid #1f4a85;border-radius:10px;padding:10px}
+li{margin:4px 0;list-style:none}ul{padding:0}
+text{fill:#e8f0ff;font-size:13px;pointer-events:none}
+.t{fill:#c9ced6;stroke:#4a5468;stroke-width:3;cursor:pointer}.t:hover{stroke:#2fb8ff}.t.sel{fill:#ffc21a}.t.live{fill:#39e05b}
+.w{fill:none;stroke-width:5;stroke-linecap:round;cursor:pointer;opacity:.9}.w:hover{opacity:.45}
+.hit{cursor:pointer}
+@media(max-width:850px){.wrap{grid-template-columns:1fr}}
+</style></head><body>
+<h1>Protótipo · Ligações de comando do CFW500 — Atividade 1: liga/desliga e potenciômetro</h1>
+<div class="bar">
+ <button id="rem">Modo: LOCAL</button><button id="ver">Verificar</button><button id="gab">Mostrar gabarito</button><button id="limpa">Limpar fios</button>
+ <span>Clique num borne e depois em outro. Clique num fio para removê-lo.</span>
+</div>
+<div class="wrap">
+<svg id="s" viewBox="0 0 900 560"></svg>
+<aside>
+ <b>Estado</b><ul id="est"></ul>
+ <div id="msg" role="status" style="margin-top:8px;line-height:1.45"></div>
+ <p style="font-size:11.5px;color:#8fa9d1">Esquema didático. A posição e a numeração real dos bornes dependem do módulo plug-in e precisam ser conferidas no guia do módulo. Funções das DIs: padrão de fábrica do manual (P0263 a P0266), entradas NPN (P0271 = 0).</p>
+</aside>
+</div>
+<script>
+const S=document.getElementById('s'),NS='http://www.w3.org/2000/svg';
+const el=(tag,a={},pai=S,txt)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;pai.appendChild(e);return e};
+const T={};
+function borne(id,x,y,rotulo,dy=30){T[id]={x,y,rotulo,dy}}
+// régua do inversor
+['GND','DI1','DI2','DI3','DI4','+24V','+10V','AI1','GNDa','R1-NF','R1-C','R1-NA'].forEach((n,i)=>borne(n,75+i*68,110,n==='GNDa'?'GND':n,-20));
+borne('S1a',80,360,'13');borne('S1b',140,360,'14');
+borne('S2a',230,360,'13');borne('S2b',290,360,'14');
+borne('S3a',380,360,'13');borne('S3b',440,360,'14');
+borne('P1',545,430,'1');borne('P2',595,430,'cursor');borne('P3',645,430,'3');
+borne('L1',750,430,'X1');borne('L2',820,430,'X2');
+let fios=[],sel=null,remoto=false,chave={S1:false,S2:false,S3:false},pot=0.6;
+const CORES=['#ff5a5a','#2fb8ff','#ffc21a','#39e05b','#ff8bd0','#b38bff','#ffffff','#ff9a3c'];
+function redes(){const p={};for(const k in T)p[k]=k;const f=k=>p[k]===k?k:(p[k]=f(p[k]));const u=(a,b)=>{p[f(a)]=f(b)};
+ u('GND','GNDa');fios.forEach(w=>u(w.a,w.b));for(const s of ['S1','S2','S3'])if(chave[s])u(s+'a',s+'b');return (a,b)=>f(a)===f(b)}
+function estado(){const c=redes();
+ const curto=c('+24V','GND')||c('+10V','GND')||c('+24V','+10V');
+ const di=[1,2,3,4].map(i=>!curto&&c('DI'+i,'GND'));
+ let v=0;if(!curto&&c('AI1','P2')){if(c('P3','+10V')&&c('P1','GND'))v=10*pot;else if(c('P1','+10V')&&c('P3','GND'))v=10*(1-pot)}
+ const gira=remoto&&di[0]&&!curto;const hz=gira?Math.max(3,v/10*66):0;
+ const rele=gira;   // no protótipo o relé está configurado para "motor girando"
+ const par=(a,b,x,y)=>(c(a,x)&&c(b,y))||(c(a,y)&&c(b,x));
+ const caminho=(c('R1-C','+24V')&&(par('L1','L2','R1-NA','GND')))||(c('R1-C','GND')&&par('L1','L2','R1-NA','+24V'));
+ return {c,curto,di,v,gira,hz,horario:di[1],lamp:rele&&caminho&&!curto}}
+let ang=0,roda,ultimo;
+function desenha(){
+ S.innerHTML='';const e=estado();
+ el('rect',{x:30,y:30,width:830,height:125,rx:10,fill:'#c9ced6'});el('text',{x:45,y:55,style:'fill:#1b2a44;font-weight:700'},S,'CFW500 · bornes de comando');
+ for(const [s,x,n] of [['S1',110,'S1 · Liga (com retenção)'],['S2',260,'S2 · Sentido'],['S3',410,'S3 · Reserva']]){
+  const g=el('g',{class:'hit'});el('rect',{x:x-55,y:230,width:110,height:150,rx:8,fill:'#0a1d3b',stroke:'#1f4a85'},g);
+  el('circle',{cx:x,cy:280,r:28,fill:chave[s]?'#39e05b':'#59627a',stroke:'#111','stroke-width':4},g);
+  el('rect',{x:x-5,y:chave[s]?252:280,width:10,height:28,fill:'#111'},g);
+  el('text',{x,y:222,'text-anchor':'middle'},S,n);el('text',{x,y:328,'text-anchor':'middle'},S,chave[s]?'FECHADA':'ABERTA');
+  g.onclick=()=>{chave[s]=!chave[s];desenha()}}
+ el('rect',{x:520,y:230,width:150,height:220,rx:8,fill:'#0a1d3b',stroke:'#1f4a85'});el('text',{x:595,y:222,'text-anchor':'middle'},S,'Potenciômetro (roda do mouse)');
+ const pg=el('g',{class:'hit'});el('circle',{cx:595,cy:300,r:46,fill:'#394253',stroke:'#111','stroke-width':4},pg);
+ const a=(-135+270*pot)*Math.PI/180;el('line',{x1:595,y1:300,x2:595+40*Math.sin(a),y2:300-40*Math.cos(a),stroke:'#fff','stroke-width':6},pg);
+ el('text',{x:595,y:375,'text-anchor':'middle'},S,Math.round(pot*100)+' %');
+ pg.onclick=()=>{pot=pot>=1?0:Math.min(1,Math.round((pot+0.1)*10)/10);desenha()};
+ pg.onwheel=ev=>{ev.preventDefault();pot=Math.max(0,Math.min(1,pot-Math.sign(ev.deltaY)*0.05));desenha()};
+ el('rect',{x:715,y:300,width:140,height:150,rx:8,fill:'#0a1d3b',stroke:'#1f4a85'});el('text',{x:785,y:292,'text-anchor':'middle'},S,'H1 · Sinaleiro 24 V');
+ el('circle',{cx:785,cy:360,r:32,fill:e.lamp?'#39ff6a':'#1d4a2a',stroke:'#111','stroke-width':5});
+ // motor
+ el('circle',{cx:110,cy:490,r:48,fill:'#1553a8',stroke:'#0f3e80','stroke-width':8});
+ roda=el('g',{transform:`rotate(${ang} 110 490)`});for(let k=0;k<3;k++)el('rect',{x:106,y:452,width:8,height:38,fill:'#e8f0ff',transform:`rotate(${k*120} 110 490)`},roda);
+ el('text',{x:175,y:483,style:'font-size:22px;font-weight:700'},S,e.gira?e.hz.toFixed(1)+' Hz':'Parado');
+ el('text',{x:175,y:508},S,e.gira?(e.horario?'Sentido horário ⟳':'Sentido anti-horário ⟲'):'Motor trifásico');
+ fios.forEach((w,i)=>{const A=T[w.a],B=T[w.b],queda=Math.max(A.y,B.y)+50+(i%5)*16;
+  const p=el('path',{class:'w',stroke:w.cor,d:`M${A.x} ${A.y} C${A.x} ${queda} ${B.x} ${queda} ${B.x} ${B.y}`});p.onclick=()=>{fios.splice(i,1);desenha()}});
+ for(const id in T){const t=T[id];const vivo=/^DI/.test(id)&&e.di[+id[2]-1];
+  const c=el('circle',{cx:t.x,cy:t.y,r:12,class:'t'+(sel===id?' sel':'')+(vivo?' live':''),'data-id':id});
+  const claro=t.y<150;el('text',{x:t.x,y:t.y+t.dy,'text-anchor':'middle',style:claro?'fill:#1b2a44;font-weight:700;font-size:12px':''},S,t.rotulo);
+  c.onclick=()=>{if(!sel)sel=id;else{if(sel!==id&&!fios.some(w=>(w.a===sel&&w.b===id)||(w.b===sel&&w.a===id)))fios.push({a:sel,b:id,cor:CORES[fios.length%CORES.length]});sel=null}desenha()}}
+ const li=(n,v,ok)=>`<li>${ok?'🟢':'⚪'} ${n}: <b>${v}</b></li>`;
+ document.getElementById('est').innerHTML=li('Modo',remoto?'REMOTO':'LOCAL',remoto)+li('DI1 · Gira/Para',e.di[0]?'ativa':'inativa',e.di[0])+li('DI2 · Sentido',e.di[1]?'ativa (horário)':'inativa (anti-horário)',e.di[1])+li('AI1',e.v.toFixed(1)+' V',e.v>0)+li('Saída',e.hz.toFixed(1)+' Hz',e.gira)+(e.curto?'<li style="color:#ff5a5a"><b>⚠ CURTO-CIRCUITO na fonte! Remova o fio.</b></li>':'');
+}
+function verificar(){const e=estado(),c=redes(),m=[];
+ const fio=(a,b)=>fios.some(w=>(w.a===a&&w.b===b)||(w.b===a&&w.a===b));
+ const g=x=>x==='GNDa'?'GND':x;const lig=(a,b)=>fios.some(w=>(g(w.a)===a&&g(w.b)===b)||(g(w.b)===a&&g(w.a)===b));
+ if(e.curto)m.push('Há curto-circuito na fonte.');
+ if(!((lig('DI1','S1a')&&lig('S1b','GND'))||(lig('DI1','S1b')&&lig('S1a','GND'))))m.push('S1 deve ficar entre DI1 e GND.');
+ if(!fio('P2','AI1'))m.push('O cursor do potenciômetro vai em AI1.');
+ if(!(lig('P3','+10V')&&lig('P1','GND')))m.push('Extremos do potenciômetro: 3 no +10V e 1 no GND (senão ele funciona invertido ou não funciona).');
+ if(!remoto)m.push('O inversor está em LOCAL: as entradas não comandam o motor.');
+ document.getElementById('msg').innerHTML=m.length?'<b style="color:#ffc21a">A corrigir:</b><br>• '+m.join('<br>• '):'<b style="color:#39e05b">✔ Atividade correta!</b> Feche S1 e gire o potenciômetro.'}
+document.getElementById('rem').onclick=ev=>{remoto=!remoto;ev.target.textContent='Modo: '+(remoto?'REMOTO':'LOCAL');ev.target.classList.toggle('on',remoto);desenha()};
+document.getElementById('ver').onclick=verificar;
+document.getElementById('limpa').onclick=()=>{fios=[];sel=null;document.getElementById('msg').textContent='';desenha()};
+document.getElementById('gab').onclick=()=>{fios=[['DI1','S1a'],['S1b','GND'],['DI2','S2a'],['S2b','GND'],['P3','+10V'],['P2','AI1'],['P1','GNDa'],['+24V','R1-C'],['R1-NA','L1'],['L2','GNDa']].map(([a,b],i)=>({a,b,cor:CORES[i%CORES.length]}));desenha()};
+function anima(t){const e=estado();if(e.gira&&roda){ang+=(e.horario?1:-1)*e.hz*Math.min(50,t-(ultimo||t))*0.012;roda.setAttribute('transform',`rotate(${ang} 110 490)`)}ultimo=t;requestAnimationFrame(anima)}
+desenha();requestAnimationFrame(anima);
+</script></body></html>
