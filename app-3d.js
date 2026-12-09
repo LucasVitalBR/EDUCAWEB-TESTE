@@ -493,6 +493,43 @@
     const back = mesh(new T.PlaneGeometry(RX * 2, RH), wall, false, true); back.position.set(0, RH / 2, RZ0); scene.add(back);
     const left = mesh(new T.PlaneGeometry(RZ1 - RZ0, RH), wall, false, true); left.rotation.y = Math.PI / 2; left.position.set(-RX, RH / 2, (RZ0 + RZ1) / 2); scene.add(left);
     const right = mesh(new T.PlaneGeometry(RZ1 - RZ0, RH), wall, false, true); right.rotation.y = -Math.PI / 2; right.position.set(RX, RH / 2, (RZ0 + RZ1) / 2); scene.add(right);
+    // parede da frente (antes não existia: aparecia o fundo branco do cenário). Mural desenhado no código; para usar uma imagem sua, salve "fundo-sala.jpg" (proporção 10:3,2) na pasta do site
+    { const PPM = 200, mural = canvasTex(10 * PPM, 3.2 * PPM, (c, w, h) => {
+        c.fillStyle = "#F3F4F5"; c.fillRect(0, 0, w, h);
+        const X = m => m * PPM, Y = m => h - m * PPM;
+        // painel azul do mural, com faixa laranja
+        const px = X(2.3), pw = X(5.6), py = Y(2.7), ph = 2.0 * PPM;
+        c.fillStyle = "#1E3A5F"; c.beginPath(); c.roundRect(px, py, pw, ph, 14); c.fill();
+        c.fillStyle = "#E87722"; c.fillRect(px, py + ph - 10, pw, 10);
+        c.strokeStyle = "rgba(255,255,255,0.08)"; c.lineWidth = 1; for (let x = px + 20; x < px + pw; x += 20) { c.beginPath(); c.moveTo(x, py); c.lineTo(x, py + ph - 10); c.stroke(); }
+        // desenho esquemático da bancada (linha branca): tanque, bomba, válvula e instrumentos
+        c.strokeStyle = "#FFFFFF"; c.fillStyle = "#FFFFFF"; c.lineWidth = 4; c.lineJoin = "round";
+        c.save(); c.translate(px + 865, py + 90); c.scale(0.78, 0.78);
+        const bx = 0, by = 0;
+        c.strokeRect(bx, by, 150, 190); c.fillStyle = "rgba(79,168,232,0.55)"; c.fillRect(bx + 2, by + 90, 146, 98);
+        c.strokeStyle = "#FFFFFF"; c.beginPath(); c.moveTo(bx, by + 150); c.lineTo(bx - 120, by + 150); c.lineTo(bx - 120, by + 205); c.stroke();
+        c.beginPath(); c.arc(bx - 190, by + 205, 36, 0, 7); c.stroke(); c.beginPath(); c.moveTo(bx - 190, by + 169); c.lineTo(bx - 154, by + 205); c.lineTo(bx - 190, by + 241); c.stroke();
+        c.beginPath(); c.moveTo(bx - 120, by + 205); c.lineTo(bx - 154, by + 205); c.moveTo(bx - 226, by + 205); c.lineTo(bx - 300, by + 205); c.lineTo(bx - 300, by + 20); c.lineTo(bx + 70, by + 20); c.lineTo(bx + 70, by); c.stroke();
+        c.beginPath(); c.moveTo(bx - 140, by + 20); c.lineTo(bx - 110, by + 36); c.lineTo(bx - 110, by + 4); c.closePath(); c.moveTo(bx - 80, by + 20); c.lineTo(bx - 110, by + 36); c.lineTo(bx - 110, by + 4); c.closePath(); c.stroke();
+        const bolha = (x, y, t1, t2) => { c.fillStyle = "#1E3A5F"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 34, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x - 34, y); c.lineTo(x + 34, y); c.stroke(); c.fillStyle = "#fff"; c.font = "bold 26px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t1, x, y - 15); c.fillText(t2, x, y + 17); };
+        bolha(bx + 250, by + 40, "LIT", "101"); bolha(bx + 250, by + 130, "TT", "104"); bolha(bx - 330 + 60, by + 90, "FIT", "102");
+        c.lineWidth = 2.5; c.setLineDash([8, 6]); c.beginPath(); c.moveTo(bx + 150, by + 60); c.lineTo(bx + 216, by + 40); c.moveTo(bx + 150, by + 120); c.lineTo(bx + 216, by + 130); c.stroke(); c.setLineDash([]); c.restore();
+        // textos
+        c.textAlign = "left"; c.textBaseline = "alphabetic"; c.fillStyle = "#FFFFFF"; c.font = "bold 54px Arial"; c.fillText("Bancada de", px + 40, py + 80); c.fillText("Instrumentação", px + 40, py + 140);
+        c.fillStyle = "#E87722"; c.font = "bold 27px Arial"; c.fillText("Nível · Temperatura · Vazão · Pressão", px + 40, py + 200);
+        c.fillStyle = "#CFE3F5"; c.font = "22px Arial"; c.fillText("Controlar é comparar: medir, decidir e atuar", px + 40, py + 250);
+        // rodapé
+        c.fillStyle = "#8E959C"; c.fillRect(0, h - 16, w, 16);
+      });
+      const fw = mesh(new T.PlaneGeometry(RX * 2, RH), mat(0xFFFFFF, 0, 0.85, { map: mural }), false, true); fw.rotation.y = Math.PI; fw.position.set(0, RH / 2, RZ1); scene.add(fw);
+      // imagem própria (opcional): se existir fundo-sala.jpg na pasta do site, ela substitui o mural
+      const img = new Image(); img.onload = () => { const t = new T.Texture(img); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; fw.material.map = t; fw.material.needsUpdate = true; };
+      img.src = "fundo-sala.jpg?v=" + (window.__BUILD || "");
+      // porta de saída
+      const dm = mat(0x8E959C, 0.2, 0.55), dk = mat(0x3A3F45, 0.3, 0.6);
+      fw.parent.add(at(mesh(new T.BoxGeometry(1.0, 2.14, 0.05), dm, false), v3(-3.4, 1.07, RZ1 - 0.03)));
+      fw.parent.add(at(mesh(new T.BoxGeometry(0.07, 0.05, 0.08), dk, false), v3(-3.0, 1.0, RZ1 - 0.07)));
+      fw.parent.add(at(mesh(new T.BoxGeometry(0.4, 0.14, 0.02), mat(0x1FA85A, 0, 0.5, { emissive: 0x0E6E36, emissiveIntensity: 0.8 }), false), v3(-3.4, 2.3, RZ1 - 0.012))); }
     // forro com luminárias de LED
     const ceilTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#F5F6F6'; g.fillRect(0, 0, w, h); g.fillStyle = '#C9CDD1'; g.fillRect(0, 0, 3, h); g.fillStyle = '#FFFFFF'; g.fillRect(3, 0, 2, h); }, [RX * 2 / 0.2, 1]);   // forro de lambri com frisos a cada 20 cm
     const ceil = mesh(new T.PlaneGeometry(RX * 2, RZ1 - RZ0), mat(0xffffff, 0, 0.9, { map: ceilTex, emissive: 0xE4E4E0, emissiveMap: ceilTex, emissiveIntensity: 0.5 }), false, true);   // forro iluminado pelas lâmpadas (falso, sem luz real)
