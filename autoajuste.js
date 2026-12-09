@@ -65,7 +65,7 @@
 
   function desenhar(cv, series, opt) {
     const g = cv.getContext("2d"), W = cv.width = cv.clientWidth * (window.devicePixelRatio || 1), H = cv.height = cv.clientHeight * (window.devicePixelRatio || 1);
-    const k = W / cv.clientWidth, ml = 46 * k, mb = 24 * k, mt = 10 * k, mr = 10 * k;
+    const k = W / cv.clientWidth, ml = 46 * k, mb = 24 * k, mt = (opt.legTopo ? 30 : 10) * k, mr = 10 * k;   // legTopo: legenda na margem de cima (não cobre as linhas)
     g.clearRect(0, 0, W, H); g.font = (11 * k) + "px system-ui,sans-serif";
     let xs = [], ys = []; series.forEach(s => { xs = xs.concat(s.x); ys = ys.concat(s.y); });
     const x0 = 0, x1 = opt.xmax != null ? opt.xmax : Math.max.apply(null, xs), y0 = opt.ymin != null ? opt.ymin : Math.min.apply(null, ys), y1 = opt.ymax != null ? opt.ymax : Math.max.apply(null, ys);
@@ -81,9 +81,12 @@
     series.forEach(s => { g.beginPath(); g.strokeStyle = s.cor; g.lineWidth = (s.larg || 2) * k; g.setLineDash(s.trac ? [6 * k, 5 * k] : []);
       s.x.forEach((v, i) => { const px = X(v), py = Y(s.y[i]); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); });
     g.setLineDash([]); g.restore();
+    series.forEach(s => { if (!s.ponto || !s.x.length) return; const i = s.x.length - 1, px = X(s.x[i]), py = Y(s.y[i]);   // marca o valor atual na ponta da linha
+      g.beginPath(); g.arc(px, py, 4 * k, 0, 7); g.fillStyle = s.cor; g.fill(); g.strokeStyle = "#0B1624"; g.lineWidth = 1.5 * k; g.stroke();
+      g.font = "600 " + (12 * k) + "px system-ui,sans-serif"; g.fillStyle = s.cor; g.textAlign = px > W - ml - 40 * k ? "right" : "left"; g.fillText(fmt(s.y[i], 1) + " %", px + (px > W - ml - 40 * k ? -8 : 8) * k, py - 8 * k); g.textAlign = "left"; g.font = (11 * k) + "px system-ui,sans-serif"; });
     const leg = series.filter(q => q.nome); if (leg.length) {   // legenda: traço com a cor da série + nome
       g.font = (11.5 * k) + "px system-ui,sans-serif"; const larg = leg.map(q => 30 * k + g.measureText(q.nome).width + 14 * k), tot = larg.reduce((a, b) => a + b, 0);
-      let lx = W - mr - tot - 4 * k; const ly = mt + 4 * k; g.fillStyle = "rgba(11,22,36,.82)"; g.fillRect(lx - 6 * k, ly - 2 * k, tot + 8 * k, 20 * k);
+      let lx = W - mr - tot - 4 * k; const ly = opt.legTopo ? 5 * k : mt + 4 * k; g.fillStyle = "rgba(11,22,36,.82)"; g.fillRect(lx - 6 * k, ly - 2 * k, tot + 8 * k, 20 * k);
       leg.forEach((q, i) => { g.beginPath(); g.strokeStyle = q.cor; g.lineWidth = 2.5 * k; g.setLineDash(q.trac ? [5 * k, 4 * k] : []); g.moveTo(lx, ly + 8 * k); g.lineTo(lx + 20 * k, ly + 8 * k); g.stroke(); g.setLineDash([]); g.fillStyle = "rgba(255,255,255,.9)"; g.fillText(q.nome, lx + 25 * k, ly + 12 * k); lx += larg[i]; });
     }
   }
@@ -277,8 +280,8 @@
           return;
         }
         const t = (performance.now() - t0) / 1000; T.push(t); Y.push(y);
-        $("afFase").textContent = `Medindo a resposta ao degrau de ${fmt(L0, 0)} % para ${alvo} %… ${fmt(Math.max(0, 75 - t), 0)} s · nível ${fmt(y, 1)} %`;
-        desenhar($("afGraf"), [{ x: T, y: Y, cor: "#4FA8F0", nome: "Nível (%)" }, { x: [0, 75], y: [alvo, alvo], cor: "#FFFFFF", trac: true, larg: 1.5, nome: "Setpoint" }], { xmax: 75, faixa: [alvo - 2, alvo + 2], ymin: Math.max(0, Math.floor((Math.min(L0, alvo, Math.min.apply(null, Y)) - 3) / 5) * 5), ymax: Math.min(100, Math.ceil((Math.max(L0, alvo, Math.max.apply(null, Y)) + 3) / 5) * 5) });   // escala acompanha as oscilações; eixo do tempo fixo nos 75 s da medição
+        $("afFase").textContent = `Medindo a resposta ao degrau de ${fmt(L0, 0)} % para ${alvo} %… faltam ${fmt(Math.max(0, 75 - t), 0)} s · nível ${fmt(y, 1)} %`;
+        desenhar($("afGraf"), [{ x: T, y: Y, cor: "#4FA8F0", larg: 3, ponto: true, nome: "Nível (%)" }, { x: [0, 75], y: [alvo, alvo], cor: "#FFFFFF", trac: true, larg: 2, nome: "Setpoint " + alvo + " %" }], { legTopo: true, xmax: 75, faixa: [alvo - 2, alvo + 2], ymin: alvo - Math.ceil((Math.max(Math.abs(L0 - alvo), Math.abs(Math.min.apply(null, Y) - alvo), Math.abs(Math.max.apply(null, Y) - alvo), 4) + 2) / 5) * 5, ymax: alvo + Math.ceil((Math.max(Math.abs(L0 - alvo), Math.abs(Math.min.apply(null, Y) - alvo), Math.abs(Math.max.apply(null, Y) - alvo), 4) + 2) / 5) * 5 });   // escala acompanha as oscilações; eixo do tempo fixo nos 75 s da medição
         if (t >= 75) { rodada++; const m = analisarFechada(T, Y, L0, alvo), av = avaliar(m, kp, ti); fimFino("Medição concluída.");
           const tb = $("afHist").querySelector("tbody"); $("afHist").style.display = "";
           const tr = document.createElement("tr"); tr.innerHTML = `<td>${rodada}</td><td>${fmt(kp, 2)}</td><td>${fmt(ti, 1)}</td><td>${fmt(m.over, 1)} pontos</td><td>±${fmt(m.dev, 1)} pontos</td><td>${m.tr == null ? "—" : fmt(m.tr, 0) + " s"}</td><td><b>${av.txt}</b></td>`; tb.appendChild(tr); $("afCont").textContent = `Rodadas: ${rodada} de 3`; $("afZerar").style.display = "";
