@@ -1198,8 +1198,13 @@
     for (const y of [1.97, 1.58, 1.16]) duct3d(pn, 0, y, 0.78);
     // CLP DVP20SX2: modelo 3D de clp-delta-dvp20sx2.js (escala 2:1), já com os fios que seguem para as canaletas
     S.plcModel = window.CLP3D.criar({ T, v3, at, canvasTex, mat, mesh, cylX, cylZ });
-    const plc = S.plcModel.objeto; plc.position.set(-0.2, 1.78, 0.04); pn.add(plc);
+    // os dois CLPs ficam no mesmo lugar do trilho; aparece o escolhido na aba CLP
+    const plc = new T.Group(); plc.position.set(-0.2, 1.78, 0.04); pn.add(plc);
+    plc.add(S.plcModel.objeto);
     S.plc3d = plc;
+    S.s7Model = window.S7D.criar({ T, v3, at, canvasTex, mat, mesh, cylX });
+    S.s7G = new T.Group(); S.s7G.position.set(0.2, -1.78, -0.04); plc.add(S.s7G);   // dentro do grupo S7 valem as coordenadas do quadro
+    S.s7Model.objeto.scale.setScalar(2); S.s7Model.objeto.position.set(-0.2, 1.68, 0.1); S.s7G.add(S.s7Model.objeto);
     drawPlc();
     // Contatores e relés de interface no trilho DIN: as janelas verdes indicam bobinas energizadas.
     S.coilLamps = {};
@@ -1279,6 +1284,13 @@
     // bobina do contator: A1 em cima e A2 embaixo, os dois do lado direito
     const bobina = (cx, cy, j) => j ? [[cx + 0.046, cy + 0.05, coilZ], [cx + 0.045, cy - 0.055, coilZ + 0.006], [cx + 0.032, cy - 0.082, coilZ + 0.008], ...land(cx + 0.027, cy - 0.042, coilZ, -1)] : land(cx + 0.026, cy + 0.021, coilZ, 1);
     const phaseMat = [wireM[0], wireM[1], wireM[2]];
+    // --- fios do S7-1200: bornes de cima (alimentação e entradas) e de baixo (saídas) para as canaletas
+    for (let i = 0; i < 14; i++) {
+      const x = -0.2 + 2 * (-48.5 + i * 7.45) / 1000;
+      wireOn(S.s7G, [...dip(x, D1, -1).reverse(), ...land(x, 1.88, 0.08, 1)], i < 2 ? wireM[4] : wireM[0], 0.0016);
+      if (i < 11) wireOn(S.s7G, [...land(x, 1.68, 0.11, -1).reverse(), ...dip(x, D2, 1)], i < 1 ? wireM[4] : wireM[0], 0.0016);
+    }
+    syncClp();
     // --- potência: alimentação -> K1 -> motor; derivação -> K2 -> resistência
     [-0.024, 0, 0.024].forEach((dx, i) => {
       const x = 0.22 + dx, k2x = 0.08 + dx, rT = 0.0032;
@@ -1497,9 +1509,19 @@
       makeCable("LT-101", [...riseTo(zi), v(lane - 0.6, YT, zi), ...turnZ(lane, zi, +1), v(lane, YT, ZB - 0.14), ...bend, v(lane, TY - 0.45, ZB), v(lane, 1.3, ZB), v(lane + 0.005, 1.1, ZB), v(2.42, 0.97, -0.62), v(2.45, 0.925, -0.8), v(2.44, 0.907, -0.95), v(2.41, 0.907, -0.98), v(2.384, 0.907, -0.98)], { lane, yPeel: 1.05, always: true }); }
     buildBundleTies();
   }
+  // mostra no quadro o CLP escolhido na aba CLP (Delta DVP20SX2 ou Siemens S7-1200)
+  function syncClp() {
+    if (!S.plcModel || !S.s7G) return;
+    const sie = endClp().sie;
+    S.plcModel.objeto.visible = !sie; S.s7G.visible = sie; S.plcKey = null;
+    const txt = sie ? "<b>CLP S7-1200</b>" : "<b>CLP DVP-SX2</b>";
+    document.querySelectorAll(".l3layer b").forEach(b => { if (/^CLP (DVP-SX2|S7-1200)$/.test(b.textContent)) b.outerHTML = txt; });
+    drawPlc();
+  }
   function drawPlc() {
     if (!S.plcModel) return;
     if (S.panelInterior && S.panelIntVis === false) { S.plcDirty = true; return; }
+    if (S.s7G && S.s7G.visible) { S.plcDirty = false; drawS7(); return; }
     const PL = window.PLC, X = [], Y = [], run = !!(PL && PL.run);
     for (let i = 0; i < 8; i++) X.push(!!(PL && PL.io.X[i]));
     for (let i = 0; i < 6; i++) Y.push(!!(PL && PL.io.Y[i]));
@@ -1507,6 +1529,14 @@
     S.plcDirty = false;
     if (S.plcKey === key) return;
     S.plcKey = key; S.plcModel.mostrar(run, X, Y);
+  }
+  function drawS7() {
+    const PL = window.PLC, I = window.ISP, on = !!(I && I.active), X = [], Y = [], run = !!(PL && PL.run);
+    for (let i = 0; i < 14; i++) X.push(on && !!(I.sentX || {})[i]);
+    for (let i = 0; i < 10; i++) Y.push(on && !!(I.lastY || [])[i]);
+    const key = "s7" + [run, ...X, ...Y].map(Number).join("");
+    if (S.plcKey === key) return;
+    S.plcKey = key; S.s7Model.mostrar(run, X, Y);
   }
 
   /* ---------- modelos das peças ---------- */
@@ -2757,7 +2787,7 @@
     initAnims(root);
     addLabel("LT-101", S.ltG, v3(0.07, 0.25, 0), "<b>LT-101</b><i></i>", "pre");
     addLabel("TZ-104", S.tz, v3(0, 0.15, 0.1), "<b>TZ-104</b><i>resistência</i>", "pre");
-    addLabel("CLP", S.plc3d, v3(0, 0.2, 0.1), "<b>CLP DVP-SX2</b><i>TIC-104 e malha de nível</i>", "pre");
+    addLabel("CLP", S.plc3d, v3(0, 0.2, 0.1), (endClp().sie ? "<b>CLP S7-1200</b>" : "<b>CLP DVP-SX2</b>") + "<i>TIC-104 e malha de nível</i>", "pre");
     addLabel("TQAC", S.ac, v3(0.42, 1.25, 0.1), "<b>Tanque</b><i>nível e temperatura</i>", "tank");
     addLabel("ROTA", S.bench, v3(2.82, 1.15, -0.9), "<b>Rotâmetro</b><i>indicação local</i>", "pre");
     addLabel("BOMBA", S.bench, v3(1.3, 0.42, -0.95), "<b>Bomba</b>", "pre");
@@ -3017,7 +3047,7 @@
     setSp: (v) => api.setSp(v), ui: S.ui, setValveReq: (v) => api.setValveReq(v), showHud: (on) => setHud(on !== false),
     start(wrap) { if (!started) { started = true; init(wrap); } else { resize(); renderHud(); renderClp(); } },
     _state: S,
-    refreshHud() { if (S.renderer) renderHud(); },
+    refreshHud() { if (S.renderer) { syncClp(); renderHud(); } },
     espelho(v) { S.espelho = v || null; },
     // sala de aula: painel igual ao do telão (emergência, seletora, LIGA/DESLIGA apertados, dreno e setpoints)
     painel(v) {
