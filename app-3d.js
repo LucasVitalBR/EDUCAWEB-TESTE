@@ -1812,6 +1812,18 @@
       rot: ln ? pumpPct() : null, q: ln ? (L.Q || 0) : null
     };
   }
+  // o histórico fica na sessão da aba: voltar de outra página (ou recarregar) não zera o gráfico; o período fora aparece como falha na linha
+  (function trRestaurar() {
+    try {
+      const j = JSON.parse(sessionStorage.getItem("nivel-trend") || "null"); if (!j || !j.t || !j.t.length) return;
+      const fora = (Date.now() - j.em) / 1000; if (fora > 900) return;
+      TR.t = j.t.map(v => v - j.agora - fora + performance.now() / 1000); TR.s = j.s;
+      TR.t.push(performance.now() / 1000); for (const k in TR.s) TR.s[k].push(null);
+    } catch (e) { }
+  })();
+  function trSalvar() { try { sessionStorage.setItem("nivel-trend", JSON.stringify({ em: Date.now(), agora: performance.now() / 1000, t: TR.t.slice(-TR.max), s: Object.fromEntries(Object.entries(TR.s).map(([k, v]) => [k, v.slice(-TR.max)])) })); } catch (e) { } }
+  window.addEventListener("pagehide", trSalvar);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) trSalvar(); });
   function trendSample(dt) {
     // desenho ~20 quadros/s só enquanto algum gráfico está aberto: o eixo do tempo anda suave (antes redesenhava 1 vez/s e só ficava fluido com o mouse em cima)
     TR.drawAcc += dt; if (TR.drawAcc >= 0.05) { TR.drawAcc = 0; if (document.querySelector("canvas.trcv")) drawTrends(); }
@@ -3122,6 +3134,7 @@
         stepDrive(dt);
         if (ready("ln")) stepLevel(dt * 5);
         if (window.MD) MD.refresh(dt);
+        trendSample(dt);   // os gráficos continuam registrando com outra aba do app aberta
         return;
       }
       if (S.walk) S.walk(dt);
@@ -3166,6 +3179,23 @@
       perf.tick(frameMs, pT1 - fNow, performance.now() - pT1);
       dc += dt; if (dc > 0.15) { dc = 0; if (S.anyLabelVis) declutter(); }
     }
+    // Segundo plano: com a janela escondida o navegador para a animação (e o gráfico ficava com um buraco).
+    // Um relógio num Worker, que não é freado, mantém a simulação, a troca com o CLP e o registro dos gráficos no mesmo ritmo.
+    let ultFundo = performance.now();
+    const fundo = () => {
+      const now = performance.now(), parado = now - lastFrame > 400;
+      let resta = parado ? Math.min(2, (now - Math.max(ultFundo, lastFrame)) / 1000) : 0; ultFundo = now;
+      while (resta > 0.001) {   // passos de no máximo 0,1 s, com a mesma escala de tempo da animação
+        const dt = Math.min(0.1, resta); resta -= dt;
+        if (ready("tq") || ready("ln")) plcCycle(dt * 5);
+        if (ready("tq")) stepProc(dt * 5);
+        stepDrive(dt);
+        if (ready("ln")) stepLevel(dt * 5);
+        if (window.MD) MD.refresh(dt);
+        trendSample(dt);
+      }
+    };
+    try { new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 100)"], { type: "text/javascript" }))).onmessage = fundo; } catch (e) { setInterval(fundo, 100); }
     let dc = 0;
     const wp = new T.Vector3();
     function declutter() {

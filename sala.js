@@ -529,7 +529,7 @@
   relogio(() => {
     const now = performance.now(), dt = Math.min(0.5, (now - ultTick) / 1000); ultTick = now;
     const parado = now - ultRaf > 400;
-    if (parado && SALA.role === "grupo" && window.App3D && App3D._tick) { App3D._tick(dt); if (!avisouFundo) { avisouFundo = true; diag("janela em segundo plano: a troca com o CLP continua"); } }
+    if (parado && SALA.role === "grupo") { if (!avisouFundo) { avisouFundo = true; diag("janela em segundo plano: a troca com o CLP continua"); } }
     else if (!parado && avisouFundo) { avisouFundo = false; diag("janela visível de novo"); }
   }, 100);
 

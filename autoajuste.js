@@ -119,6 +119,8 @@
   function montar() {
     const page = document.querySelector("#v-clpcfg .clppage"); if (!page || document.getElementById("cardAuto")) return;
     const card = document.createElement("div"); card.className = "clpcard"; card.id = "cardAuto";
+    // relógio num Worker: o ensaio e a medição continuam no ritmo certo com a janela em segundo plano
+    const relogio = (fn, ms) => { try { const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: "text/javascript" })), w = new Worker(url); let vivo = true; w.onmessage = () => { if (vivo) fn(); }; return { parar() { vivo = false; w.terminate(); URL.revokeObjectURL(url); } }; } catch (e) { const id = setInterval(fn, ms); return { parar() { clearInterval(id); } }; } };
     const ENSAIO_PADRAO = { nivel: 50, dreno: 60, degrau: 15 };   // nível de operação (%), abertura do dreno (%) e degrau na bomba (%) do ensaio
     const inp = "width:64px;color:#000;background:#fff;padding:3px 4px";
     card.innerHTML = `<div class="hh">Auto ajuste do PID</div>
@@ -170,7 +172,7 @@
     setInterval(() => { const el = $("aaTipo"); if (!el || !B() || !B().tipoControle) return; if (exec) { el.innerHTML = "Ensaio em andamento: a bancada está comandando a bomba."; return; }
       const t = B().tipoControle(), m = tipoMsg[t.tipo]; el.innerHTML = typeof m === "function" ? m(t.ref) : m; }, 1000);
 
-    function fim(msg) { if (B()) B().ensaioBomba(null); if (exec) clearInterval(exec.timer); exec = null; $("aaRodar").style.display = ""; $("aaCancelar").style.display = "none"; if (msg) $("aaFase").innerHTML = msg; }
+    function fim(msg) { if (B()) B().ensaioBomba(null); if (exec) exec.timer.parar(); exec = null; $("aaRodar").style.display = ""; $("aaCancelar").style.display = "none"; if (msg) $("aaFase").innerHTML = msg; }
     $("aaCancelar").onclick = () => fim("Ensaio cancelado. A bomba voltou ao comando do CLP.");
 
     $("aaRodar").onclick = () => {
@@ -184,7 +186,7 @@
       B().setDrain(true, dreno);
       const E = exec = { W: 0, t0: performance.now(), t: [], y: [], u: [], fase: "subir", uSub: 0, estavel: 0, us: [], tFase: 0, u0: eq, tStep: 0, nivel, dreno, degrau, uAt: eq };
       $("aaRodar").style.display = "none"; $("aaCancelar").style.display = ""; $("aaSaida").style.display = "none"; $("aaTeste").style.display = "block";
-      E.timer = setInterval(() => {
+      E.timer = relogio(() => {
         const t = (performance.now() - E.t0) / 1000, y = B().plant().L; let u = E.uAt;
         if (E.fase === "subir") {
           u = clamp(eq + 5 * (nivel - y), 0, 100);
@@ -252,7 +254,7 @@
       if (m.over < 1 && (m.tr == null || m.tr > 50)) return { txt: "Muito lento", kp: kp * 1.35, ti: ti * 0.8, ok: false };
       return { txt: "Boa resposta", kp: kp, ti: ti, ok: true };
     }
-    function fimFino(msg) { if (fino) clearInterval(fino.timer); fino = null; $("afMedir").style.display = ""; $("afCancelar").style.display = "none"; if (msg) $("afFase").innerHTML = msg; }
+    function fimFino(msg) { if (fino) fino.timer.parar(); fino = null; $("afMedir").style.display = ""; $("afCancelar").style.display = "none"; if (msg) $("afFase").innerHTML = msg; }
     $("afCancelar").onclick = () => fimFino("Medição cancelada.");
     $("afZerar").onclick = () => { if (fino) return; rodada = 0; sug = null; $("afHist").querySelector("tbody").innerHTML = ""; $("afHist").style.display = "none"; $("afRes").textContent = ""; $("afAplicar").style.display = "none"; $("afZerar").style.display = "none"; $("afCont").textContent = "Rodadas: 0 de 3"; $("afFase").textContent = ""; };
     $("afMedir").onclick = () => {
@@ -267,7 +269,7 @@
       const nivelOp = ENSAIO_PADRAO.nivel, tIni = performance.now(), T = [], Y = [];
       let fase = "prep", estavel = 0, ys = [], rec = [], L0 = 0, alvo = 0, t0 = 0;
       B().setLvlSp(nivelOp); $("afGraf").style.display = "none"; $("afMedir").style.display = "none"; $("afCancelar").style.display = "";
-      fino = { timer: setInterval(() => {
+      fino = { timer: relogio(() => {
         const y = B().plant().L;
         if (fase === "prep") {
           const tp = (performance.now() - tIni) / 1000;
