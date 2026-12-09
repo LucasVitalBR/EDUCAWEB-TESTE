@@ -1762,6 +1762,7 @@
 
   /* ---------- ícones de traço (mesmo estilo do botão Eletrodutos) ---------- */
   const ICP = {
+    imagem: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/>',
     pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 4.5v15l12-7.5z"/>', left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>',
     chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -1836,11 +1837,59 @@
     const g = id => root.querySelector(id);
     g("#trPause").onclick = () => trPausar(!TR.pausado);
     g("#trLive").onclick = () => trPausar(false);
+    g("#trPng").onclick = trExportar;
     root.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => { TR.real = performance.now() / 1000; trIr((TR.pausado ? TR.fim : TR.real) + (+b.dataset.nav) * TR.win / 2); });
     const sl = g("#trSl"); sl.oninput = () => { TR.drag = "sl"; TR.real = performance.now() / 1000; const lo = trLo(); trIr(lo + (+sl.value) / 1000 * (TR.real - lo)); };
     sl.onchange = () => { TR.drag = null; trNavUpd(); };
     trNavUpd();
   }
+  // relatório do estado atual dos gráficos (para analisar o PID depois): imagem PNG ou PDF de uma página com o que está na tela
+  const trHora = ms => new Date(ms).toLocaleTimeString("pt-BR");
+  function trRelatorio() {
+    const box = $("#trend3d"), cs = box ? [...box.querySelectorAll("canvas.trcv")] : []; if (!cs.length) return null;
+    drawTrends();
+    const W = 1400, M = 30, IW = W - 2 * M, F = "'IBM Plex Sans', system-ui, sans-serif";
+    const fimMs = Date.now() - (TR.real - TR.fim) * 1000, iniMs = fimMs - TR.win * 1000, jan = TR.win >= 60 ? fmt(TR.win / 60, TR.win % 60 ? 1 : 0) + " min" : TR.win + " s";
+    const secs = cs.map(c => {
+      const g = TRG[c.dataset.g], wrap = c.closest(".trc") || box, lg = wrap.querySelector(".trlg");
+      const itens = [...lg.querySelectorAll("label.ck")].filter(l => l.querySelector("input").checked).map(l => { const i = l.querySelector("i"); return { txt: l.textContent.trim(), col: i.classList.contains("bd") ? "rgba(255,90,60,.7)" : getComputedStyle(i).borderTopColor, dash: i.classList.contains("sp"), band: i.classList.contains("bd") }; });
+      const j = TR.i1 - 1, pv = (TR.s[g.pv] || [])[j], sp = g.sp ? (TR.s[g.sp] || [])[j] : null;
+      const val = (sp != null ? "Setpoint " + fmt(sp, 0) + " · " : "") + (pv != null ? "Atual " + fmt(pv, g.d) + " " + g.un : "");
+      return { c, g, itens, val, ih: Math.min(520, Math.round(IW * c.height / c.width)) };
+    });
+    const H = 118 + secs.reduce((t, q) => t + 34 + 28 + q.ih + 26, 0) + 20;
+    const o = document.createElement("canvas"); o.width = W; o.height = H; const x = o.getContext("2d");
+    x.fillStyle = "#101822"; x.fillRect(0, 0, W, H);
+    x.textBaseline = "alphabetic"; x.textAlign = "left"; x.fillStyle = "#FFD3AE"; x.font = "700 28px " + F; x.fillText("NívelWEB · Tendências do processo", M, 46);
+    x.fillStyle = "rgba(255,255,255,.85)"; x.font = "15px " + F;
+    x.fillText("Gerado em " + new Date().toLocaleString("pt-BR") + " · janela de " + jan + " (" + trHora(iniMs) + " a " + trHora(fimMs) + ") · " + (TR.pausado ? "gráfico pausado" : "ao vivo"), M, 74);
+    x.fillStyle = "rgba(255,255,255,.55)"; x.fillText("Valores indicados: instante final da janela.", M, 96);
+    let y = 118;
+    for (const q of secs) {
+      x.fillStyle = "#fff"; x.font = "700 20px " + F; x.fillText(q.g.tit + " (" + q.g.un + ")", M, y + 22);
+      x.textAlign = "right"; x.font = "600 16px 'IBM Plex Mono', monospace"; x.fillStyle = "#FFD3AE"; x.fillText(q.val, W - M, y + 22); x.textAlign = "left";
+      let lx = M; y += 34 + 14;
+      x.font = "14px " + F;
+      for (const it of q.itens) {
+        if (it.band) { x.fillStyle = it.col; x.fillRect(lx, y - 9, 22, 10); } else { x.strokeStyle = it.col; x.lineWidth = 2.5; x.setLineDash(it.dash ? [6, 4] : []); x.beginPath(); x.moveTo(lx, y - 4); x.lineTo(lx + 22, y - 4); x.stroke(); x.setLineDash([]); }
+        x.fillStyle = "rgba(255,255,255,.85)"; x.fillText(it.txt, lx + 28, y); lx += 28 + x.measureText(it.txt).width + 22;
+      }
+      y += 14;
+      x.fillStyle = "rgba(0,0,0,.28)"; x.fillRect(M, y, IW, q.ih); x.drawImage(q.c, M, y, IW, q.ih);
+      x.strokeStyle = "rgba(255,255,255,.12)"; x.lineWidth = 1; x.strokeRect(M + .5, y + .5, IW - 1, q.ih - 1);
+      y += q.ih + 26;
+    }
+    return o;
+  }
+  function trBaixar(blob, ext) {
+    const d = new Date(), p = n => String(n).padStart(2, "0"), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `tendencias-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${ext}`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  function trExportar() {
+    const o = trRelatorio(); if (o) o.toBlob(b => b && trBaixar(b, "png"), "image/png");
+  }
+  const repBar = () => `<span class="trnav"><button class="b3" id="trPng" title="Baixar uma imagem (PNG) dos gráficos como estão agora (use Pausar antes para fixar o momento)">${icon("imagem")}Imagem</button></span>`;
   const winBtns = () => [[60, "1 min"], [300, "5 min"], [900, "15 min"]].map(([s, t]) => `<button class="b3 ${TR.win === s ? "on" : ""}" data-win="${s}">${t}</button>`).join("");
   // legenda com caixas de marcar: setpoint/atual da própria grandeza + outras grandezas para cruzar no mesmo gráfico
   const trSel = k => TR.sel[k] || (TR.sel[k] = { sp: true, pv: true, band: true });
@@ -1879,13 +1928,13 @@
     if (!k) { TR.pausado = false; box.innerHTML = ""; return; }
     if (k === "all") {   // todas as grandezas juntas (uma ao lado da outra), cada uma no seu gráfico
       const ks = Object.keys(TRG).filter(q => ready(TRG[q].need));
-      box.innerHTML = `<div class="trhd"><b>${icon("chart")}Tendências do processo</b><span class="trwin">${winBtns()}</span>${navBar()}<button class="b3" id="trClose">${icon("x")}Fechar</button></div>
+      box.innerHTML = `<div class="trhd"><b>${icon("chart")}Tendências do processo</b><span class="trwin">${winBtns()}</span>${navBar()}${repBar()}<button class="b3" id="trClose">${icon("x")}Fechar</button></div>
         <div class="trgrid n${ks.length}">${ks.map(q => `<div class="trc"><div class="trt"><b>${icon(TRG[q].ic)}${TRG[q].tit}</b> <span>(${TRG[q].un})</span></div><div class="trlg">${legend(q)}</div>
           <div class="kvcw big"><canvas class="trcv" data-g="${q}"></canvas><div class="trtip"></div></div>
           <div class="trft"><button class="b3" data-big="${q}" title="Ver só este gráfico">${icon("max")}Expandir</button></div></div>`).join("") || `<div class="small">Monte a bancada para ver as tendências.</div>`}</div>`;
     } else {
       const g = TRG[k];
-      box.innerHTML = `<div class="trhd"><b>${icon(g.ic)}${g.tit} <span>(${g.un})</span></b><span class="trwin">${winBtns()}</span>${navBar()}<button class="b3" id="trClose">${icon("x")}Fechar</button></div>
+      box.innerHTML = `<div class="trhd"><b>${icon(g.ic)}${g.tit} <span>(${g.un})</span></b><span class="trwin">${winBtns()}</span>${navBar()}${repBar()}<button class="b3" id="trClose">${icon("x")}Fechar</button></div>
         <div class="trlg">${legend(k)}<span class="trv"></span></div>
         <div class="kvcw big"><canvas class="trcv" data-g="${k}"></canvas><div class="trtip"></div></div>
         <div class="trft"><button class="b3" data-big="all" title="Voltar a ver todos os gráficos juntos">${icon("rows")}Ver todos os gráficos</button></div>`;
