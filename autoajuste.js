@@ -254,7 +254,7 @@
       if (!(kp > 0) || !(ti > 0)) { $("afFase").innerHTML = `<span style="color:#FF8A7A">Informe o Kp e o Ti que estão em uso no seu PID (ou aplique os ganhos acima).</span>`; return; }
       const I = window.ISP, tc = B().tipoControle(), pl = B().plant();
       if (!I || !I.active || !I.ok) { $("afFase").innerHTML = `<span style="color:#FF8A7A">Conecte ao CLP (aba CLP) e deixe o programa em RUN.</span>`; return; }
-      if (tc.tipo !== "analogico") { $("afFase").innerHTML = `<span style="color:#FF8A7A">O PID não está controlando a bomba. Aperte LIGA e espere a referência de velocidade variar.</span>`; return; }
+      if (tc.tipo !== "analogico") { const mt = { sem: "A bancada ainda está lendo a referência do CLP (leva alguns segundos). Espere um pouco e clique de novo.", parada: "A bomba está parada. Aperte LIGA no painel para o PID assumir e clique de novo.", onoff: "A referência de velocidade (D1116) está fixa no máximo, como liga/desliga: o PID ainda não está controlando a bomba. Confira se o programa escreve o resultado do PID no D1116." }; $("afFase").innerHTML = `<span style="color:#FF8A7A">${mt[tc.tipo] || mt.onoff}</span>`; return; }
       const L0 = pl.L, alvo = Math.round(L0 <= 55 ? L0 + 10 : L0 - 10), t0 = performance.now(), T = [], Y = [];
       B().setLvlSp(alvo); $("afGraf").style.display = "block"; $("afMedir").style.display = "none"; $("afCancelar").style.display = "";
       fino = { timer: setInterval(() => {
