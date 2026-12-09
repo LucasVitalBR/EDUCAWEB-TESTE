@@ -1,6 +1,15 @@
-# NívelWEB · ambiente de testes
+# Simulador didático do inversor WEG CFW500
 
-Cópia da bancada (NívelWEB) do EducaWEB para testar online antes de publicar em educaweb.online.
-Origem: pasta NivelWEB do repositório EducaWEB. O site oficial continua sendo https://educaweb.online.
+## Para usar (sem instalar nada)
+Baixe o arquivo `dist/simulador.html` e abra no Chrome ou Edge.
 
-O projeto antigo (Controle de Nível Simples, BUILD 127) está na tag controle-nivel-simples-BUILD-127.
+## Para desenvolver
+Requer Node.js.
+
+    npm install
+    npm test
+    node build.mjs
+    node serve.mjs    # http://localhost:5173
+
+Simulação didática simplificada: não reproduz o firmware do inversor real.
+Descrições e fichas de parâmetros vêm do manual de programação da WEG (10001469555).
