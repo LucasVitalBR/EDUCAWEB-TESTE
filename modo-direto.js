@@ -95,10 +95,10 @@
     if (!MD.demo) {
       if (window.ISP && window.ISP.active) window.ISP.disconnect();
       MD._drvPrev = window.DRV ? window.DRV.sel : null;
-      if (window.DRV && window.DRV.sel !== "direta") window.DRV.setSel("direta", true);
+      if (window.DRV && window.DRV.sel !== "direta") window.DRV.setSel("direta");
       if (window.PLC && window.PLC.run) window.PLC.setRun(false);
       MD._autoPrev = MD.auto; MD._init = true; MD._stop = false; MD.demo = true; MD.auto = true;
-    } else { MD.demo = false; MD._stop = true; MD.auto = MD._autoPrev; if (window.DRV && MD._drvPrev && MD._drvPrev !== "direta" && window.DRV.sel !== MD._drvPrev) window.DRV.setSel(MD._drvPrev, true); }
+    } else { MD.demo = false; MD._stop = true; MD.auto = MD._autoPrev; if (window.DRV && window.DRV.sel !== "cfw500") window.DRV.setSel("cfw500"); }   // ao desligar, a bomba volta a partir pelo inversor
     if (window.App3D && App3D.refreshHud) App3D.refreshHud();
     return MD.demo;
   };

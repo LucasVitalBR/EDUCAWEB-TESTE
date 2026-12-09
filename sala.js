@@ -484,7 +484,7 @@
   function liberarBancada() {
     if (!tomada) return; const P = window.PLC;
     if (P) { P.aoUsed = tomada.aoUsed; P.run = false; P.io.Y.fill(false); P.io.D[1116] = 0; }
-    if (window.DRV && tomada.drv && DRV.sel !== tomada.drv && DRV.list && (DRV.list[tomada.drv] || tomada.drv === "direta")) { DRV.setSel(tomada.drv, true); diag("partida da bomba do telão voltou ao que era"); }
+    if (window.DRV && tomada.drv && DRV.sel !== tomada.drv && DRV.list && (DRV.list[tomada.drv] || tomada.drv === "direta")) { DRV.setSel(tomada.drv); diag("partida da bomba do telão voltou ao que era"); }
     tomada = null;
     if (window.App3D && App3D.refreshHud) App3D.refreshHud();
   }
@@ -503,7 +503,7 @@
     if (N && N.dr && gn && !vendoBancada() && drenoCopiado !== gn + ":" + N.dr.t && window.App3D && App3D.setDrain) { drenoCopiado = gn + ":" + N.dr.t; App3D.setDrain(N.dr.on, N.dr.pct); diag(`dreno do telão igual ao do ${esc(nomePc(gn))}: ${N.dr.on ? "aberto " + N.dr.pct + " %" : "fechado"}`); }
     if (!gn) drenoCopiado = null;
     // a bomba do telão usa a mesma partida do computador do grupo (inversor ou direta): com partida direta o PID vira liga/desliga
-    if (N && N.drv && window.DRV && DRV.sel !== N.drv && (N.drv === "direta" || (DRV.list && DRV.list[N.drv]))) { DRV.setSel(N.drv, true); diag(`partida da bomba do telão igual à do ${esc(nomePc(gn))}: ${esc(DRV.names ? DRV.names[N.drv] || N.drv : N.drv)}`); }
+    if (N && N.drv && window.DRV && DRV.sel !== N.drv && (N.drv === "direta" || (DRV.list && DRV.list[N.drv]))) { DRV.setSel(N.drv); diag(`partida da bomba do telão igual à do ${esc(nomePc(gn))}: ${esc(DRV.names ? DRV.names[N.drv] || N.drv : N.drv)}`); }
     io.Y[4] = !!(Tt && Tt.Y[4]);
     return true;
   };

@@ -170,9 +170,7 @@
       if (exec || !B()) return;
       const nivel = clamp(+$("aaNivel").value || 50, 20, 70), dreno = clamp(+$("aaDreno").value || 60, 10, 100), degrau = clamp(+$("aaDegrau").value || 10, 5, 30);
       const pr = B().ensaioPronto(); if (!pr.ok) {
-        const semInv = window.DRV && DRV.sel === "direta";
-        $("aaFase").innerHTML = `<span style="color:#FF8A7A">${pr.motivo}</span>` + (semInv ? ` <button class="b3" id="aaSelInv">Selecionar o inversor CF-500 agora</button>` : "");
-        const bi = $("aaSelInv"); if (bi) bi.onclick = () => { DRV.setSel("cfw500"); $("aaFase").innerHTML = "Inversor CF-500 selecionado. Clique em Executar auto ajuste de novo."; };
+        $("aaFase").innerHTML = `<span style="color:#FF8A7A">${pr.motivo}</span>`;
         return; }
       const eq = PLANTA.drenoMax * dreno / 100 * Math.sqrt(nivel / 100) / PLANTA.qMax * 100;
       if (eq > 90) { $("aaFase").innerHTML = `<span style="color:#FF8A7A">Com o dreno em ${dreno} % a bomba não segura o nível de ${nivel} %: diminua o dreno ou o nível.</span>`; return; }

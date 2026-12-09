@@ -8,15 +8,15 @@
   /* ================= partida da bomba (hub) ================= */
   const KSEL = "nivel-partida-bomba-v2";   // v2: o padrão passou a ser o inversor (software do CLP + inversor)
   const NAMES = { direta: "Direta (K1)", cfw500: "CF-500" };
+  // a partida é sempre o inversor; "direta" só existe enquanto o botão "Simular sem programa" estiver ligado (modo-direto.js) e nunca é gravada
   let sel = "cfw500";
-  try { const v = localStorage.getItem(KSEL); sel = NAMES[v] ? v : "cfw500"; } catch (e) { }
+  try { localStorage.removeItem(KSEL); localStorage.removeItem("nivel-partida-bomba"); } catch (e) { }
   const subs = [];
   const DRV = {
     get sel() { return sel; }, names: NAMES, list: {},
-    setSel(v, temp) {   // temp = troca automática (Simular sem programa, sala): não grava, para a escolha do usuário não ficar presa em "direta"
+    setSel(v) {
       if (!NAMES[v] || v === sel) return;
       sel = v; for (const k in DRV.list) if (k !== v && DRV.list[k].state) DRV.list[k].state.run = false;
-      if (!temp) try { localStorage.setItem(KSEL, v); } catch (e) { }
       subs.forEach(f => { try { f(); } catch (e) { } });
     },
     onChange(f) { subs.push(f); },
