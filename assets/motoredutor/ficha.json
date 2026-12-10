@@ -1,0 +1,23 @@
+{
+  "nome": "Motorredutor coroa e sem-fim tipo NMRV 050 · motor WEG 0,75 kW",
+  "curto": "Motorredutor NMRV050",
+  "categoria": "motoredutor",
+  "origem": "Criada a partir de fotos",
+  "pesquisar": true,
+  "fotos": "ver pasta referencias",
+  "escala": "Prancha sem cotas. Plaqueta lida na imagem: NMRV050, 0,75 kW, 1400 rpm, 220/380 V, 3,4/1,95 A, IP55. Caixa ~130 × 160 × 120 mm, distância entre centros 50 mm, motor carcaça 80 (Ø ~150 mm) em flange B14: estimados pela proporção. Relação de redução escolhida no controle (5 a 100), não lida na plaqueta.",
+  "revisao": {
+    "faces": {},
+    "observacao": ""
+  },
+  "sugestao": "Aparentemente: redutor de coroa e rosca sem-fim tipo NMRV 050 com motor WEG 0,75 kW (a sigla NMRV é de outro fabricante; a WEG tem a linha equivalente WG/W050).",
+  "historico": [
+    {
+      "texto": "a tampa defletora do motor está oca, sem ventoinha e transparente. corrija isso",
+      "pedidoEm": "2026-12-10T01:09:21.197Z",
+      "resposta": "Tampa defletora fechada (casca sólida com faces para fora) e grade vazada mostrando uma ventoinha de 9 pás que gira com o motor.",
+      "concluidoEm": "2026-12-10T01:10:17.638Z"
+    }
+  ],
+  "salvaEm": "2026-12-10T01:10:56.021Z"
+}

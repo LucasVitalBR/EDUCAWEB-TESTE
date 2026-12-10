@@ -36,29 +36,45 @@ export function criarAlimentacao(pai) {
   caixa(.5, .01, L, lonaMat, MX, ym - .115, zm, -ang);
   for (const s of [-1, 1]) caixa(.03, .08, L + .16, azul, MX + s * .29, ym - .06, zm, -ang);          // longarinas
   for (const s of [-1, 1]) caixa(.016, .08, .9, cinza, MX + s * .23, yNa(Z0 + .55) + .04, Z0 + .55, -ang);   // guias de borracha
-  for (const z of [Z0, Z1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .54, 20).rotateZ(Math.PI / 2), cinza); r.position.set(MX, yNa(z) - .06, z); g.add(r); }
-  // pés (as duas últimas colunas ficam fora da moega)
-  for (const z of [Z0 + .1, (Z0 + Z1) / 2 - .3]) for (const s of [-1, 1]) caixa(.05, yNa(z) - .1, .05, azul, MX + s * .31, (yNa(z) - .1) / 2, z);
-  // motorredutor no início da esteira
-  // redutor no eixo do tambor e motor WEG deitado para trás (−Z), apoiado num console
-  {
-    const azulM = new THREE.MeshStandardMaterial({ color: 0x1E4FA0, metalness: .4, roughness: .4 });
-    const preto = new THREE.MeshStandardMaterial({ color: 0x1A1B1C, metalness: .4, roughness: .55 });
-    const mr = new THREE.Group(); mr.position.set(MX + .39, yNa(Z0) - .06, Z0); g.add(mr);
-    const peca = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = o.receiveShadow = true; mr.add(o); return o; };
-    peca(new THREE.CylinderGeometry(.022, .022, .14, 12).rotateZ(Math.PI / 2), cinza, -.06, 0, 0);          // ponta de eixo
-    peca(new THREE.BoxGeometry(.11, .17, .17), azulM, 0, -.005, 0);                                        // redutor
-    peca(new THREE.CylinderGeometry(.068, .068, .24, 28).rotateX(Math.PI / 2), azulM, 0, -.01, -.21);     // motor
-    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; const o = peca(new THREE.BoxGeometry(.006, .012, .2), azulM, Math.sin(a) * .072, -.01 + Math.cos(a) * .072, -.22); o.rotation.z = -a; }   // aletas
-    peca(new THREE.CylinderGeometry(.072, .07, .06, 28).rotateX(Math.PI / 2), preto, 0, -.01, -.36);      // tampa do ventilador
-    peca(new THREE.BoxGeometry(.09, .05, .1), azulM, 0, .08, -.22);                                         // caixa de ligação
-    const yb = -(yNa(Z0) - .06);                                                                            // chão no referencial do grupo
-    peca(new THREE.BoxGeometry(.05, yNa(Z0) - .2, .05), azul, 0, (yb + -.14) / 2, -.22);                    // coluna do console até o chão
-    peca(new THREE.BoxGeometry(.14, .025, .4), azul, 0, -.15, -.18);                                         // console
+  // tambores com a correia dando a volta neles, eixos e mancais nas longarinas
+  const borracha = new THREE.MeshStandardMaterial({ color: 0x1B1C1D, roughness: .85, metalness: .02 });
+  const cil = (r, l, m, x, y, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 24).rotateZ(Math.PI / 2), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  for (const z of [Z0, Z1]) {
+    const y = yNa(z) - .06;
+    cil(.06, .5, borracha, MX, y, z);              // correia envolvendo o tambor
+    cil(.055, .54, cinza, MX, y, z);               // tambor (aparece nas pontas)
+    cil(.018, z === Z0 ? .82 : .7, cinza, MX, y, z);   // eixo (no pé entra no redutor)
+    for (const s of [-1, 1]) caixa(.05, .07, .09, azul, MX + s * .325, y, z);   // mancais
   }
-  // bica de despejo sobre a moega
-  caixa(.5, .01, .3, amarelo, MX, Y1 - .07, Z1 + .2, .5);
-  for (const s of [-1, 1]) caixa(.01, .14, .3, amarelo, MX + s * .25, Y1 - .02, Z1 + .2, .5);
+  // pés: no pé da esteira, no meio e na cabeça (ao lado da moega, fora do volante), com travessas e mãos-francesas
+  const pes = [Z0 + .1, (Z0 + Z1) / 2 - .3, -.8];
+  for (const z of pes) {
+    const yt = yNa(z) - .1;
+    for (const s of [-1, 1]) { caixa(.05, yt, .05, azul, MX + s * .31, yt / 2, z); caixa(.12, .012, .12, azul, MX + s * .31, .006, z); }
+    caixa(.62, .04, .04, azul, MX, yt * .45, z);                                                     // travessa
+  }
+  for (const s of [-1, 1]) {   // mão-francesa entre os pés do meio e da cabeça
+    const za = pes[1], zb = pes[2], ya = .25, yb = yNa(zb) - .14, d = Math.hypot(zb - za, yb - ya);
+    caixa(.03, .03, d, azul, MX + s * .31, (ya + yb) / 2, (za + zb) / 2, -Math.atan2(yb - ya, zb - za));
+  }
+  // motorredutor de coroa e sem-fim (peça "motoredutor" da biblioteca) com o eixo oco no eixo do tambor do pé;
+  // o motor fica ao longo da esteira, por fora da longarina, e um braço de torção trava a caixa na estrutura
+  const mr = window.Biblioteca.criar('motoredutor');
+  { const yT = yNa(Z0) - .06;
+    mr.objeto.position.set(MX + .43, yT - .07, Z0); mr.objeto.rotation.y = -Math.PI / 2; g.add(mr.objeto);
+    caixa(.12, .02, .02, azul, MX + .385, yT - .05, Z0 + .075);                                      // braço de torção: da caixa…
+    caixa(.03, .05, .02, azul, MX + .33, yT - .03, Z0 + .075); }                                     // …até a longarina
+  let velMr = 0;
+  // bica de descarga: começa logo abaixo do tambor da cabeça, presa nas longarinas, e desce até dentro da moega
+  const B0 = [Z1 + .02, Y1 - .13], B1 = [Z1 + .34, 1.8];   // ~30°: a pedra vence o atrito e escorrega
+  const angB = Math.atan2(B0[1] - B1[1], B1[0] - B0[0]), LB = Math.hypot(B1[0] - B0[0], B1[1] - B0[1]);
+  const yBica = (z) => B0[1] - (z - B0[0]) * Math.tan(angB);
+  const bm = [(B0[0] + B1[0]) / 2, (B0[1] + B1[1]) / 2];
+  caixa(.48, .012, LB, amarelo, MX, bm[1], bm[0], angB);                                               // chapa do fundo
+  for (const s of [-1, 1]) {
+    caixa(.012, .14, LB, amarelo, MX + s * .245, bm[1] + .065, bm[0], angB);                           // abas laterais
+    caixa(.03, .03, .16, azul, MX + s * .27, Y1 - .1, Z1 - .02);                                       // orelhas presas na longarina
+  }
 
   // pedras (reaproveitadas em um conjunto fixo)
   const geo = new THREE.DodecahedronGeometry(1, 0);
@@ -81,6 +97,7 @@ export function criarAlimentacao(pai) {
       dt = Math.min(dt, .05);
       const v = alimentando ? .45 : 0;
       lona.offset.y -= v * dt / .2;
+      velMr += ((alimentando ? 1 : 0) - velMr) * Math.min(1, dt * 1.5); mr.controle('vel', velMr); mr.animar(dt);
       const entraram = [];
       if (alimentando) {
         acEntra += dt * (1 + 9 * carga);
@@ -95,9 +112,16 @@ export function criarAlimentacao(pai) {
         const r = .055 * p.s;
         if (p.fase === 0) {                          // transportada
           p.z += v * Math.cos(ang) * dt; p.y = yNa(p.z) + r * .8;
-          if (p.z >= Z1) { p.fase = 1; p.vz = v * Math.cos(ang) || .3; p.vy = 0; }
-        } else {                                     // cai na moega
-          p.vy -= G * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz *= .97; p.rx += dt * 7;
+          if (p.z >= Z1) { p.fase = 1; p.vz = v * Math.cos(ang) || .1; p.vy = v * Math.sin(ang); }
+        } else if (p.fase === 1) {                   // voa da cabeça até a bica
+          p.vy -= G * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rx += dt * 4;
+          if (p.z > B0[0] && p.y - r * .8 <= yBica(p.z)) { p.fase = 2; p.u = p.vz * Math.cos(angB) + Math.max(0, -p.vy) * Math.sin(angB) * .4; }
+        } else if (p.fase === 2) {                   // escorrega na bica (gravidade menos atrito)
+          p.u = Math.max(.05, p.u + G * (Math.sin(angB) - .3 * Math.cos(angB)) * dt);
+          p.z += p.u * Math.cos(angB) * dt; p.y = yBica(p.z) + r * .8; p.rx += p.u * dt / r;
+          if (p.z >= B1[0]) { p.fase = 3; p.vz = p.u * Math.cos(angB); p.vy = -p.u * Math.sin(angB); }
+        } else {                                     // cai da ponta da bica para dentro da moega
+          p.vy -= G * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rx += dt * 6;
           if (p.y < YENTRA) { entraram.push(p.tam ?? p.s ** 3); p.livre = true; p.o.visible = false; continue; }
         }
         p.o.position.set(p.x, p.y, p.z); p.o.rotation.set(p.rx, p.rx * .7, 0);

@@ -230,6 +230,7 @@ Biblioteca.registrar({
     caixa(-0.99, -0.91, 0.12, 0.18, -0.45, 0.45, azul, g, 0.004);                                           // travessa de trás (a esteira passa pela frente)
     /* grade de descarga com bandeja e esteira: toda a brita (graúda e fina) vai para a esteira da frente (+X), sem cair no chão */
     const VB = 0.6, cinza = mat(0x7C8288, 0.6, 0.45), texturas = [];
+    const motoredutores = [];                                                                            // motorredutores das esteiras (animados junto)
     const criarEsteira = (p0, rotY, Lh, sobe, ladoMotor = 1) => {          // p0: ponto de carga; rotY: direção (0 = +X, PI/2 = −Z); Lh: comprimento na horizontal
       const ang = Math.atan2(sobe, Lh), L = Math.hypot(Lh, sobe), ux = Math.cos(rotY), uz = -Math.sin(rotY), lx = Math.sin(rotY), lz = Math.cos(rotY);
       const fora = new T.Group(); fora.position.set(...p0); fora.rotation.y = rotY; g.add(fora);
@@ -242,18 +243,12 @@ Biblioteca.registrar({
       for (let s = 0.3; s < L - 0.1; s += 0.33) add(new T.CylinderGeometry(0.03, 0.03, 0.5, 12).rotateX(PI / 2), cinza, v3(s, -0.035, 0), e);
       for (const z of [-0.29, 0.29]) caixa(-0.08, L + 0.08, -0.1, -0.02, z - 0.015, z + 0.015, azul, e, 0.003);
       for (const z of [-0.23, 0.23]) caixa(0.1, 0.75, 0.0, 0.07, z - 0.008, z + 0.008, cinza, e, 0.002);        // guias de borracha no ponto de carga
-      // motorredutor no tambor de acionamento: redutor no eixo do tambor e motor WEG deitado ao longo da esteira
-      const mt = new T.Group(); mt.position.set(L, -0.06, 0.39 * ladoMotor); e.add(mt);
-      add(new T.CylinderGeometry(0.022, 0.022, 0.14, 12).rotateX(PI / 2), aco, v3(0, 0, -0.06 * ladoMotor), mt);               // ponta de eixo do tambor
-      caixa(-0.085, 0.085, -0.09, 0.08, -0.055, 0.055, azulMotor, mt, 0.012);                                                  // carcaça do redutor
-      add(new T.CylinderGeometry(0.06, 0.06, 0.02, 24).rotateX(PI / 2), azulMotor, v3(0, 0, 0.065 * ladoMotor), mt);           // tampa do redutor
-      add(new T.CylinderGeometry(0.068, 0.068, 0.24, 28).rotateZ(PI / 2), azulMotor, v3(-0.21, -0.01, 0), mt);                // carcaça do motor
-      for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; const o = add(new T.BoxGeometry(0.2, 0.012, 0.006), azulMotor, v3(-0.22, -0.01 + Math.cos(a) * 0.072, Math.sin(a) * 0.072), mt); o.rotation.x = a; }   // aletas
-      add(new T.CylinderGeometry(0.072, 0.07, 0.06, 28).rotateZ(PI / 2), preto, v3(-0.36, -0.01, 0), mt);                     // tampa do ventilador
-      caixa(-0.27, -0.17, 0.055, 0.105, -0.045, 0.045, azulMotor, mt, 0.006);                                                  // caixa de ligação
-      caixa(-0.3, -0.12, -0.14, -0.075, -0.05, 0.05, azulMotor, mt, 0.006);                                                    // pés do motor
-      caixa(-0.33, 0.06, -0.165, -0.14, -0.07, 0.07, azul, mt, 0.004);                                                         // console de apoio
-      caixa(-0.02, 0.02, -0.165, -0.04, -0.07 * ladoMotor - 0.02, -0.07 * ladoMotor + 0.02, azul, mt, 0.003);              // braço de torção até a longarina
+      // motorredutor de coroa e sem-fim (peça "motoredutor" da biblioteca) com o eixo oco no eixo do tambor; motor voltado para trás, ao longo da esteira
+      const mrP = Biblioteca.criar("motoredutor", { otimizar: false }); motoredutores.push(mrP);
+      const mt = mrP.objeto; mt.position.set(L, -0.06 - 0.07, 0.4 * ladoMotor); mt.rotation.y = ladoMotor > 0 ? PI : 0; e.add(mt);
+      add(new T.CylinderGeometry(0.0125, 0.0125, 0.16, 12).rotateX(PI / 2), aco, v3(L, -0.06, 0.33 * ladoMotor), e);          // eixo do tambor entrando no redutor
+      const zb = [0.3 * ladoMotor, 0.345 * ladoMotor].sort((p, q) => p - q);
+      caixa(L - 0.1, L - 0.075, -0.135, -0.05, zb[0], zb[1], azul, e, 0.003);                                                  // braço de torção até a longarina
       for (const s of [0.15, L / 2, L - 0.1]) { const h = s * Math.cos(ang), xw = p0[0] + ux * h, zw = p0[2] + uz * h, yt = p0[1] + s * Math.sin(ang) - 0.1;
         for (const o of [-0.31, 0.31]) caixa(xw + lx * o - 0.025, xw + lx * o + 0.025, 0, yt, zw + lz * o - 0.025, zw + lz * o + 0.025, azul, g, 0.003);
         if (yt > 0.3) add(new T.BoxGeometry(0.04, 0.04, 0.62), azul, v3(xw, yt - 0.23, zw)).rotation.y = rotY; }
@@ -325,6 +320,7 @@ Biblioteca.registrar({
         const w = est.vel * 2 * PI * 1.5;
         est.th -= w * dt; polia.rotation.z -= w * dt * RV / RP;
         posicionar();
+        motoredutores.forEach(m => { m.controle("vel", est.vel); m.animar(dt); });
         texturas.forEach(t => t.offset.x -= est.vel * VB * dt / 0.2); peneira.position.y = (PN[1] + PN[3]) / 2 + Math.sin(est.th * 4) * 0.004 * est.vel;
         if (!est.pedras) return;
         const ab = est.abertura / 1000;
