@@ -300,3 +300,6 @@ requestAnimationFrame(quadro);
 window.__sim = sim;
 window.__tecla = tecla;
 window.__inv = inv3d;   // útil para depuração no console
+
+// guia de controles do cabeçalho (padrão da bancada)
+{ const b = $('btnHdrGuide'), p = $('popHdrGuide'); if (b && p) { b.onclick = (e) => { e.stopPropagation(); p.classList.toggle('show'); }; document.addEventListener('click', (e) => { if (!p.contains(e.target)) p.classList.remove('show'); }); } }

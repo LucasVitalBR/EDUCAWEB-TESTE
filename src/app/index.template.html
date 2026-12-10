@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulador de Inversor de Frequência — CFW500</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0F2236">
 <style>
 :root{--bg:#06142a;--panel:#0b2142;--panel2:#0e2a52;--line:#1f4a85;--txt:#e8f0ff;--mut:#8fa9d1;--ac:#2fb8ff;--ok:#39e05b;--warn:#ffc21a;--bad:#ff4040}
 *{box-sizing:border-box}
@@ -143,14 +145,76 @@ td{padding:4px 8px;border-bottom:1px solid #1c3d70}td:last-child{text-align:righ
 @media (max-height:820px) and (min-width:1101px){#cmd .big{padding:6px 0}#cmd h2{margin-bottom:5px}#cmd h3{margin:5px 0 3px}#cmd .grupo{margin-top:7px;padding-top:6px}#cmd .val{padding:3px 6px}#cmd select{padding-top:4px;padding-bottom:4px}}
 pre.ficha{margin:4px 0 8px;padding:8px;background:#07162e;border-radius:6px;font:11px/1.35 Consolas,monospace;overflow:auto;max-height:260px}
 #inv{padding:4px}#inv .nota{margin-top:4px;font-size:10px}#inv #aviso{min-height:14px!important}
+
+/* ===== Tema EducaWEB (mesmo padrão da Bancada de Nível 3D) ===== */
+:root{--navy:#0F2236;--ink:#0F2236;--page:#F5F6F8;--card:#FFFFFF;--cline:#D5DDE8;--orange:#EE7A10;--blue:#2F6DB5;--teal:#2E8B7A;--muted:#5B6B80;--hdrH:98px}
+html,body{background:var(--page);color:var(--ink);font-family:"IBM Plex Sans",Calibri,Carlito,"Segoe UI",Arial,sans-serif}
+#app{padding:0 12px 12px;gap:12px;grid-template-rows:auto minmax(0,1fr) auto 220px 40px}
+#hdr{margin:0 -12px;padding:0;display:block;background:linear-gradient(180deg,#13273e 0%,#0c1a29 100%);border:0;border-bottom:1px solid rgba(255,255,255,.1);border-radius:0;box-shadow:0 4px 20px rgba(0,0,0,.35);color:#fff}
+#hdr .top{display:flex;align-items:center;gap:14px;padding:10px 20px 8px}
+#hdr .brand{font-family:"Segoe UI Variable Text","Segoe UI",Arial,sans-serif;display:flex;align-items:center;gap:.55rem;font-weight:700;font-size:1.05rem;padding-right:.8rem;border-right:1px solid rgba(255,255,255,.18);height:1.9rem;white-space:nowrap;color:#fff}
+#hdr .brand svg{width:1.75rem;height:1.75rem;flex:none}
+#hdr .title{font-size:15px;font-weight:600;color:#B2C5DA;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr-actions{display:flex;align-items:center;gap:8px;flex:none}.help-pop-wrap{position:relative}
+.btn-hdr-guide{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);color:#DDE8F4;border-radius:8px;padding:5px 12px;font-size:12.5px;cursor:pointer}
+.btn-hdr-guide:hover{background:rgba(255,255,255,.18);color:#fff}
+.hdr-popover{position:absolute;top:calc(100% + 8px);right:0;width:330px;background:rgba(11,23,38,.97);border:1px solid rgba(255,255,255,.18);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.55);padding:12px 14px;z-index:1000;display:none;color:#DCE6F2;font-size:12.5px}
+.hdr-popover.show{display:block}
+.pop-title{font-weight:700;font-size:13.5px;color:#fff;margin-bottom:9px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.12)}
+.pop-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:7px}.pop-v{color:#A6BED8;text-align:right}
+.hdr-popover kbd{background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.22);border-bottom:2px solid rgba(255,255,255,.35);border-radius:4px;padding:1px 5px;font-size:10.5px;font-weight:700;color:#fff}
+#hdr .nav{display:flex;gap:8px;overflow-x:auto;padding:0 20px 10px}
+#hdr .nav button{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#B2C5DA;padding:6px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:7px;line-height:1}
+#hdr .nav button:hover{color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22)}
+#hdr .nav button .n{display:inline-grid;place-items:center;padding:0 6px;height:19px;border-radius:6px;font-size:11px;font-weight:800;background:rgba(255,255,255,.22);color:#fff}
+#hdr .nav button.on{color:#fff;font-weight:700;border-color:rgba(255,255,255,.3)}
+#bOper.on{background:linear-gradient(135deg,#1C6556 0%,#2E8B7A 100%);box-shadow:0 2px 10px rgba(46,139,122,.45)}
+#bLig.on{background:linear-gradient(135deg,#EE7A10 0%,#BA4700 100%);box-shadow:0 2px 10px rgba(238,122,16,.45)}
+#bComp.on{background:linear-gradient(135deg,#1F4D85 0%,#2F6DB5 100%);box-shadow:0 2px 10px rgba(47,109,181,.45)}
+#app>.panel{background:var(--card);border:0;border-radius:14px;color:var(--ink);box-shadow:0 1px 2px rgba(31,42,55,.06),0 4px 14px rgba(31,42,55,.05)}
+#app>.panel h2,#app>.panel h3{color:var(--navy);font-family:"Bricolage Grotesque","IBM Plex Sans",Calibri,sans-serif}
+#app>.panel h3{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+#cmd .box,#cmd .radios label,#origem{background:#F5F6F8;border:1px solid var(--cline);color:var(--ink)}
+#cmd .val,#cmd .sel,#tabs .sel{background:#fff;color:var(--ink);border:1.5px solid var(--cline);border-radius:9px}
+#cmd .sl .rb2{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+#cmd .sl input[type=range]{accent-color:var(--orange)}
+.big{border-radius:10px;border:0;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.big.g{background:linear-gradient(135deg,#1C6556,#2E8B7A)}.big.r{background:linear-gradient(135deg,#B83A2E,#8E2A20)}.big.n{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+#origem.bornes{background:#FDF0E4;border-color:#F2A05A;color:#7A3F0E}
+#modoInfo{color:var(--muted)!important}
+#app>#scene{background:#3A4552}
+#scene .tag,#hint{background:rgba(20,30,42,.86);border:1px solid rgba(255,255,255,.15);border-radius:12px;color:#fff}
+#scene .tag b{color:#FFD3AE}
+#mon .tile{background:#F5F6F8;border:0;border-radius:12px}
+#mon .tile .n{color:var(--muted);font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.04em}
+#mon .tile .v{background:var(--navy);color:#5BE08A;border-radius:8px}
+#mon .tile.warn .v{color:#FFB25A}#mon .tile.bad .v{color:#FF7A6B}
+#tabs .tb button{background:#fff;color:var(--navy);border:1.5px solid var(--navy);border-radius:10px;padding:5px 14px;font-weight:600;margin-bottom:6px}
+#tabs .tb button.on{background:var(--navy);color:#fff}
+#tabs .tabc{background:rgba(16,24,34,.985);border:0;border-radius:12px;color:#fff}
+.parTopo{background:transparent}
+#st{color:var(--ink)}#st .sep{background:var(--cline)}
+.aviso{color:var(--muted)}
+#inv{background:#3A4552!important}#inv .nota{color:#C9D6E6}
+#comp,#lig,#inv.zoom{top:calc(var(--hdrH) + 8px)!important}
+#comp{background:linear-gradient(180deg,#14283f,#0c1a29);border:1px solid rgba(255,255,255,.15);border-radius:14px}
 </style>
 </head>
 <body>
 <div id="app">
- <header id="hdr" class="panel">
-  <div class="logo"><svg viewBox="0 0 64 64" role="img" aria-hidden="true"><defs><mask id="mhx" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/><g fill="#000"><rect x="13.5" y="0.5" width="12" height="37"/><rect x="13.5" y="0.5" width="31" height="12"/><rect x="13.5" y="13" width="25" height="12"/><rect x="13.5" y="25.5" width="31" height="12"/></g></mask></defs><polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#F5F6F8" stroke="#F5F6F8" stroke-width="5" stroke-linejoin="round"/><g transform="translate(14 14) scale(0.75)"><g mask="url(#mhx)" fill="#EE7A10"><rect x="6" y="9" width="7" height="37" rx="1.5"/><rect x="6" y="39" width="30" height="7" rx="1.5"/></g><g fill="#0F2236"><rect x="16" y="3" width="7" height="32" rx="1.5"/><rect x="16" y="3" width="26" height="7" rx="1.5"/><rect x="16" y="15.5" width="20" height="7" rx="1.5"/><rect x="16" y="28" width="26" height="7" rx="1.5"/></g></g></svg><span>Educa<em>WEB</em></span></div>
-  <div class="title">Simulador de Inversor de Frequência – CFW500</div>
-  <nav class="nav" aria-label="Telas"><button class="on" id="bOper">▶ Operação</button><button id="bLig">🔌 Ligações</button><button id="bComp" style="display:none">⇄ Comparativo</button></nav>
+ <header id="hdr">
+  <div class="top"><div class="brand" title="EducaWEB · Simulador didático"><svg viewBox="0 0 64 64" role="img" aria-hidden="true"><defs><mask id="mhx" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/><g fill="#000"><rect x="13.5" y="0.5" width="12" height="37"/><rect x="13.5" y="0.5" width="31" height="12"/><rect x="13.5" y="13" width="25" height="12"/><rect x="13.5" y="25.5" width="31" height="12"/></g></mask></defs><polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#F5F6F8" stroke="#F5F6F8" stroke-width="5" stroke-linejoin="round"/><g transform="translate(14 14) scale(0.75)"><g mask="url(#mhx)" fill="#EE7A10"><rect x="6" y="9" width="7" height="37" rx="1.5"/><rect x="6" y="39" width="30" height="7" rx="1.5"/></g><g fill="#0F2236"><rect x="16" y="3" width="7" height="32" rx="1.5"/><rect x="16" y="3" width="26" height="7" rx="1.5"/><rect x="16" y="15.5" width="20" height="7" rx="1.5"/><rect x="16" y="28" width="26" height="7" rx="1.5"/></g></g></svg><span class="brand-title">InversorWEB</span></div>
+   <div class="title">Simulador de Inversor de Frequência – CFW500</div>
+   <div class="hdr-actions"><div class="help-pop-wrap"><button id="btnHdrGuide" class="btn-hdr-guide" type="button" title="Guia de controles"><b>Controles 3D</b></button>
+    <div id="popHdrGuide" class="hdr-popover"><div class="pop-title"><b>Guia de Controles</b></div>
+     <div class="pop-row"><span class="pop-k"><kbd>Arrastar</kbd> (mouse)</span><span class="pop-v">Girar a câmera em volta do motor</span></div>
+     <div class="pop-row"><span class="pop-k"><kbd>Roda do mouse</kbd></span><span class="pop-v">Zoom aproxima / afasta</span></div>
+     <div class="pop-row"><span class="pop-k">Clique no display</span><span class="pop-v">Aproxima a IHM e abre a parametrização</span></div>
+     <div class="pop-row"><span class="pop-k"><kbd>Enter</kbd> / <kbd>Esc</kbd></span><span class="pop-v">MENU/ENTER e BACK/ESC da IHM</span></div>
+     <div class="pop-row"><span class="pop-k"><kbd>▲</kbd> <kbd>▼</kbd></span><span class="pop-v">Navegar ou ajustar parâmetro</span></div>
+    </div></div></div>
+  </div>
+  <nav class="nav" aria-label="Telas"><button class="on" id="bOper"><span class="n">3D</span>Operação</button><button id="bLig"><span class="n">I/O</span>Ligações</button><button id="bComp" style="display:none"><span class="n">⇄</span>Comparativo</button></nav>
  </header>
 
  <aside id="inv" class="panel">
