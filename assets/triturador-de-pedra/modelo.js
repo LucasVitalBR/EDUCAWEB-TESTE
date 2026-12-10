@@ -204,8 +204,9 @@ Biblioteca.registrar({
     const sorteio = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
     const pedraGeo = new T.DodecahedronGeometry(1, 0);
     for (let k = 0; k < 3; k++) {                                                                          // camadas encostadas umas nas outras e nas paredes
-      const y = 1.05 + k * 0.075, f = (y - 1.0) / 0.34, x0 = 0.42 - 0.2 * f, x1 = 0.92 + 0.28 * f, hz = 0.31 + 0.16 * f;
-      for (let x = x0 + 0.065; x < x1 - 0.05; x += 0.112) for (let z = -hz + 0.065; z < hz - 0.05; z += 0.112) {
+      const y = 1.05 + k * 0.075, f = Math.max(0, (y - 0.07 - 1.0) / 0.34),   // largura da moega na base da pedra (as paredes são inclinadas)
+        x0 = 0.42 - 0.2 * f, x1 = 0.92 + 0.28 * f, hz = 0.31 + 0.16 * f;
+      for (let x = x0 + 0.1; x < x1 - 0.09; x += 0.112) for (let z = -hz + 0.1; z < hz - 0.09; z += 0.112) {   // folga do raio da pedra até a chapa
         if (k === 2 && sorteio() < 0.5) continue;
         const r = 0.05 + sorteio() * 0.02, o = add(pedraGeo, pedra, v3(x + (sorteio() - 0.5) * 0.03, y + (sorteio() - 0.5) * 0.02, z + (sorteio() - 0.5) * 0.03), pedras);
         o.scale.set(r * 1.1, r * 0.85, r * 1.05); o.rotation.set(sorteio() * 3, sorteio() * 3, 0);
@@ -241,9 +242,18 @@ Biblioteca.registrar({
       for (let s = 0.3; s < L - 0.1; s += 0.33) add(new T.CylinderGeometry(0.03, 0.03, 0.5, 12).rotateX(PI / 2), cinza, v3(s, -0.035, 0), e);
       for (const z of [-0.29, 0.29]) caixa(-0.08, L + 0.08, -0.1, -0.02, z - 0.015, z + 0.015, azul, e, 0.003);
       for (const z of [-0.23, 0.23]) caixa(0.1, 0.75, 0.0, 0.07, z - 0.008, z + 0.008, cinza, e, 0.002);        // guias de borracha no ponto de carga
-      const mt = new T.Group(); mt.position.set(L, -0.06, 0.37 * ladoMotor); e.add(mt);
-      add(new T.CylinderGeometry(0.06, 0.06, 0.16, 20).rotateX(PI / 2), azulMotor, v3(0, 0, 0.06 * ladoMotor), mt);
-      caixa(-0.06, 0.06, -0.06, 0.06, -0.035, 0.035, preto, mt, 0.006);
+      // motorredutor no tambor de acionamento: redutor no eixo do tambor e motor WEG deitado ao longo da esteira
+      const mt = new T.Group(); mt.position.set(L, -0.06, 0.39 * ladoMotor); e.add(mt);
+      add(new T.CylinderGeometry(0.022, 0.022, 0.14, 12).rotateX(PI / 2), aco, v3(0, 0, -0.06 * ladoMotor), mt);               // ponta de eixo do tambor
+      caixa(-0.085, 0.085, -0.09, 0.08, -0.055, 0.055, azulMotor, mt, 0.012);                                                  // carcaça do redutor
+      add(new T.CylinderGeometry(0.06, 0.06, 0.02, 24).rotateX(PI / 2), azulMotor, v3(0, 0, 0.065 * ladoMotor), mt);           // tampa do redutor
+      add(new T.CylinderGeometry(0.068, 0.068, 0.24, 28).rotateZ(PI / 2), azulMotor, v3(-0.21, -0.01, 0), mt);                // carcaça do motor
+      for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; const o = add(new T.BoxGeometry(0.2, 0.012, 0.006), azulMotor, v3(-0.22, -0.01 + Math.cos(a) * 0.072, Math.sin(a) * 0.072), mt); o.rotation.x = a; }   // aletas
+      add(new T.CylinderGeometry(0.072, 0.07, 0.06, 28).rotateZ(PI / 2), preto, v3(-0.36, -0.01, 0), mt);                     // tampa do ventilador
+      caixa(-0.27, -0.17, 0.055, 0.105, -0.045, 0.045, azulMotor, mt, 0.006);                                                  // caixa de ligação
+      caixa(-0.3, -0.12, -0.14, -0.075, -0.05, 0.05, azulMotor, mt, 0.006);                                                    // pés do motor
+      caixa(-0.33, 0.06, -0.165, -0.14, -0.07, 0.07, azul, mt, 0.004);                                                         // console de apoio
+      caixa(-0.02, 0.02, -0.165, -0.04, -0.07 * ladoMotor - 0.02, -0.07 * ladoMotor + 0.02, azul, mt, 0.003);              // braço de torção até a longarina
       for (const s of [0.15, L / 2, L - 0.1]) { const h = s * Math.cos(ang), xw = p0[0] + ux * h, zw = p0[2] + uz * h, yt = p0[1] + s * Math.sin(ang) - 0.1;
         for (const o of [-0.31, 0.31]) caixa(xw + lx * o - 0.025, xw + lx * o + 0.025, 0, yt, zw + lz * o - 0.025, zw + lz * o + 0.025, azul, g, 0.003);
         if (yt > 0.3) add(new T.BoxGeometry(0.04, 0.04, 0.62), azul, v3(xw, yt - 0.23, zw)).rotation.y = rotY; }
@@ -262,7 +272,13 @@ Biblioteca.registrar({
     caixa(-LP / 2 - 0.02, -LP / 2, -0.04, 0.16, -0.29, 0.29, amarelo, peneira, 0.003);
     for (const [x, z] of [[PN[0] + 0.05, 0.31], [PN[0] + 0.05, -0.31], [PN[2] - 0.05, 0.31], [PN[2] - 0.05, -0.31]]) caixa(x - 0.015, x + 0.015, yPen(x) - 0.03, 0.5, z - 0.015, z + 0.015, cinza, g, 0.003);   // tirantes até a base
     const britaG = new T.Group(); g.add(britaG); britaG.userData.movel = true;
-    add(new T.ConeGeometry(0.34, 0.17, 20), brita, v3(3.68, 0.085, 0), britaG);                              // monte de brita
+    // grade de piso: a brita cai num poço coberto por grade, sem acumular no chão
+    const GX = 3.75, GW = 0.8, GD = 0.9;
+    caixa(GX - GW / 2, GX + GW / 2, 0, 0.003, -GD / 2, GD / 2, mat(0x0B0C0D, 0, 1), g, 0.001);                                    // fundo escuro do poço
+    const gradePiso = canvasTex(32, 32, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = "#5E646A"; c.fillRect(0, 0, w, 9); c.fillRect(0, 0, 4, h); }, [GW / 0.04, GD / 0.04]);
+    add(new T.PlaneGeometry(GW, GD).rotateX(-PI / 2), new T.MeshStandardMaterial({ map: gradePiso, alphaTest: 0.5, side: T.DoubleSide, metalness: 0.6, roughness: 0.45 }), v3(GX, 0.008, 0));
+    for (const s of [-1, 1]) { caixa(GX - GW / 2 - 0.04, GX + GW / 2 + 0.04, 0, 0.012, s * GD / 2, s * (GD / 2 + 0.04), amarelo, g, 0.002);   // cantoneira com faixa amarela
+      caixa(s * GW / 2 + GX, s * (GW / 2 + 0.04) + GX, 0, 0.012, -GD / 2, GD / 2, amarelo, g, 0.002); }
     const fino = mat(0x6E6860, 0.05, 0.95);
     const britaGeo = new T.BoxGeometry(0.02, 0.016, 0.018), graos = [], ySaida = 0.33 + HP;
     for (let i = 0; i < 70; i++) { const f = i % 3 === 0, o = add(britaGeo, f ? fino : brita, v3(0, -1, 0), britaG); if (f) o.scale.setScalar(0.6);
@@ -323,7 +339,7 @@ Biblioteca.registrar({
             if (u.y <= yA) { if (u.alvo === "peneira") { u.y = yA; u.f = "escorrega"; } else { u.y = yA; u.f = "esteira"; } } }
           else if (u.f === "escorrega") { u.x += 0.5 * dt; u.y = yPen(u.x) + 0.01; if (u.x > PN[2]) { u.f = "cai"; u.alvo = estDir; u.vy = 0; } }
           else if (u.f === "esteira") { const b = u.alvo, c = Math.cos(b.ang); u.x += est.vel * VB * c * b.ux * dt; u.z += est.vel * VB * c * b.uz * dt; u.y = yNa(b, u.x, u.z); if (sNa(b, u.x, u.z) > b.Lh) { u.f = "voa"; u.vx = VB * c * b.ux; u.vz = VB * c * b.uz; u.vy = VB * Math.sin(b.ang); } }
-          else if (u.f === "voa") { u.x += u.vx * dt; u.z += u.vz * dt; u.vy -= 9.8 * dt; u.y += u.vy * dt; if (u.y < 0.12) { u.f = "espera"; u.d = sorteio() * 0.6; } }
+          else if (u.f === "voa") { u.x += u.vx * dt; u.z += u.vz * dt; u.vy -= 9.8 * dt; u.y += u.vy * dt; if (u.y < 0.012) { u.f = "espera"; u.d = sorteio() * 0.6; } }
           o.position.set(u.x, u.y, u.z); if (u.f !== "esteira") o.rotation.x += dt * 6; }
       },
     };

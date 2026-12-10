@@ -19,7 +19,7 @@ export function criarCena(canvas) {
   const camera = new THREE.PerspectiveCamera(34, 1, .5, 300);
   const ctl = new OrbitControls(camera, canvas);
   // limites para a câmera não sair do laboratório
-  ctl.enableDamping = true; ctl.minDistance = 7; ctl.maxDistance = 34;
+  ctl.enableDamping = true; ctl.minDistance = 4.5; ctl.maxDistance = 20;   // 20 unidades ≈ 4,5 m: a câmera não passa das paredes
   ctl.minPolarAngle = Math.PI * .3; ctl.maxPolarAngle = Math.PI * .49; ctl.minAzimuthAngle = -.8; ctl.maxAzimuthAngle = .8;
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9690, .75));
@@ -28,7 +28,7 @@ export function criarCena(canvas) {
   Object.assign(sol.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, far: 80 }); scene.add(sol);
 
   const ESC = 4.4;             // unidades da cena por metro (sala)
-  const AMPLIA = 1;            // britador em tamanho real (PE-400×600)
+  const AMPLIA = .72;          // britador menor que o PE-400×600 de referência, para caber folgado na sala
   const sala = criarSala(); sala.scale.setScalar(ESC); scene.add(sala);
 
   const peca = criarPeca('triturador-de-pedra');
@@ -47,7 +47,7 @@ export function criarCena(canvas) {
   function enquadra() {
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const d = Math.max(tam.y / 2 / t, tam.x / 2 / (t * camera.aspect)) * 1.02 + tam.z / 2;
-    camera.position.copy(centro).add(new THREE.Vector3(-.26, .27, 1).normalize().multiplyScalar(d));
+    camera.position.copy(centro).add(new THREE.Vector3(-.26, .27, 1).normalize().multiplyScalar(Math.min(d, ctl.maxDistance)));
     ctl.update();
   }
 
@@ -74,7 +74,7 @@ export function criarCena(canvas) {
     if (!v) {   // vista geral
       const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const d = Math.max(tam.y / 2 / t, tam.x / 2 / (t * camera.aspect)) * 1.02 + tam.z / 2;
-      alvo = centro.clone(); pos = centro.clone().add(new THREE.Vector3(-.26, .27, 1).normalize().multiplyScalar(d));
+      alvo = centro.clone(); pos = centro.clone().add(new THREE.Vector3(-.26, .27, 1).normalize().multiplyScalar(Math.min(d, ctl.maxDistance)));
     } else {
       alvo = conjunto.localToWorld(new THREE.Vector3(...v.p));
       pos = alvo.clone().add(new THREE.Vector3(...v.dir).normalize().multiplyScalar(Math.max(ctl.minDistance + .5, v.d * ESC * AMPLIA)));

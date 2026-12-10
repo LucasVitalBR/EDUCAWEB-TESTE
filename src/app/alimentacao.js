@@ -40,8 +40,22 @@ export function criarAlimentacao(pai) {
   // pés (as duas últimas colunas ficam fora da moega)
   for (const z of [Z0 + .1, (Z0 + Z1) / 2 - .3]) for (const s of [-1, 1]) caixa(.05, yNa(z) - .1, .05, azul, MX + s * .31, (yNa(z) - .1) / 2, z);
   // motorredutor no início da esteira
-  const mr = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .16, 20).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1E4FA0, metalness: .4, roughness: .4 }));
-  mr.position.set(MX + .37, yNa(Z0) - .06, Z0); g.add(mr);
+  // redutor no eixo do tambor e motor WEG deitado para trás (−Z), apoiado num console
+  {
+    const azulM = new THREE.MeshStandardMaterial({ color: 0x1E4FA0, metalness: .4, roughness: .4 });
+    const preto = new THREE.MeshStandardMaterial({ color: 0x1A1B1C, metalness: .4, roughness: .55 });
+    const mr = new THREE.Group(); mr.position.set(MX + .39, yNa(Z0) - .06, Z0); g.add(mr);
+    const peca = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = o.receiveShadow = true; mr.add(o); return o; };
+    peca(new THREE.CylinderGeometry(.022, .022, .14, 12).rotateZ(Math.PI / 2), cinza, -.06, 0, 0);          // ponta de eixo
+    peca(new THREE.BoxGeometry(.11, .17, .17), azulM, 0, -.005, 0);                                        // redutor
+    peca(new THREE.CylinderGeometry(.068, .068, .24, 28).rotateX(Math.PI / 2), azulM, 0, -.01, -.21);     // motor
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; const o = peca(new THREE.BoxGeometry(.006, .012, .2), azulM, Math.sin(a) * .072, -.01 + Math.cos(a) * .072, -.22); o.rotation.z = -a; }   // aletas
+    peca(new THREE.CylinderGeometry(.072, .07, .06, 28).rotateX(Math.PI / 2), preto, 0, -.01, -.36);      // tampa do ventilador
+    peca(new THREE.BoxGeometry(.09, .05, .1), azulM, 0, .08, -.22);                                         // caixa de ligação
+    const yb = -(yNa(Z0) - .06);                                                                            // chão no referencial do grupo
+    peca(new THREE.BoxGeometry(.05, yNa(Z0) - .2, .05), azul, 0, (yb + -.14) / 2, -.22);                    // coluna do console até o chão
+    peca(new THREE.BoxGeometry(.14, .025, .4), azul, 0, -.15, -.18);                                         // console
+  }
   // bica de despejo sobre a moega
   caixa(.5, .01, .3, amarelo, MX, Y1 - .07, Z1 + .2, .5);
   for (const s of [-1, 1]) caixa(.01, .14, .3, amarelo, MX + s * .25, Y1 - .02, Z1 + .2, .5);

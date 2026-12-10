@@ -93,9 +93,16 @@ export function criarTelas({ cena, graf, telaLig, aproxima, log, redesenhaIhm })
   const trend = (v) => { $('trend3d').classList.toggle('on', v); $('b3graf').classList.toggle('on', v); $('hudTrend').classList.toggle('on', v); if (v) requestAnimationFrame(() => graf.desenha()); };
   $('b3graf').onclick = $('hudTrend').onclick = () => trend(!$('trend3d').classList.contains('on'));
   $('trFechar').onclick = () => trend(false);
-  document.querySelectorAll('.trwin [data-jan]').forEach((b) => b.onclick = () => {
-    graf.janela = +b.dataset.jan; document.querySelectorAll('.trwin [data-jan]').forEach((x) => x.classList.toggle('on', x === b)); graf.desenha();
-  });
+  // janelas de tempo, zoom e restaurar: os botões acompanham o zoom feito com o mouse
+  graf.aoMudar = () => {
+    document.querySelectorAll('.trwin [data-jan]').forEach((x) => x.classList.toggle('on', +x.dataset.jan === Math.round(graf.janela) && !graf.atras));
+    $('trRest').disabled = !graf.zoomado && [30, 60, 300].includes(Math.round(graf.janela));
+  };
+  document.querySelectorAll('.trwin [data-jan]').forEach((b) => b.onclick = () => { graf.janela = +b.dataset.jan; graf.atras = 0; graf.aoMudar(); graf.desenha(); });
+  $('trMais').onclick = () => graf.zoomTempo(1 / 1.5);
+  $('trMenos').onclick = () => graf.zoomTempo(1.5);
+  $('trRest').onclick = () => { graf.janela = 60; graf.restaura(); };
+  graf.aoMudar();
   $('trPausa').onclick = () => {
     graf.pausado = !graf.pausado; const b = $('trPausa');
     b.classList.toggle('on', graf.pausado); b.lastChild.textContent = graf.pausado ? 'Ao vivo' : 'Pausar'; graf.desenha();
