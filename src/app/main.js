@@ -8,6 +8,8 @@ import { iniciarComparativo } from './comparativo-ui.js';
 import { criarInversor3D } from './inversor3d.js';
 import { iniciarLigacoes } from './ligacoes-ui.js';
 import { comandar, emRemoto } from '../sim/ligacoes.js';
+import { criarTelas } from './telas.js';
+import { montarGuia } from './guia.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (v, d = 1) => v.toFixed(d).replace('.', ',');
@@ -30,7 +32,7 @@ log('Simulador iniciado (modo Escalar V/f).');
 const refEl = $('fRef');
 function setRef(v) {
   v = Math.max(sim.fMin, Math.min(sim.fMax, Math.round(v * 10) / 10));
-  sim.refHz = v; refEl.value = v; $('fVal').value = fmt(v) + ' Hz';
+  sim.refHz = v; refEl.value = v; $('fVal').value = fmt(v) + ' Hz'; if (document.activeElement !== $('spHz')) $('spHz').value = v;
 }
 function ligar() {
   if (sim.estado === 'falha') { log('Ligar bloqueado: há falha ativa — use Reset.'); return; }
@@ -39,7 +41,7 @@ function ligar() {
 }
 function parar() { if (sim.autoajuste !== null) { sim.parar(); log('Autoajuste interrompido.'); return; } if (sim.estado === 'operando') { sim.parar(); log(`Comando PARAR (desacel ${sim.tDesac} s)`); } }
 function reset() {
-  if (sim.estado === 'falha') { sim.reset(); sim.travado = false; $('bTrava').textContent = '⚠ Simular travamento'; log('Falha resetada.'); }
+  if (sim.estado === 'falha') { sim.reset(); sim.travado = false; marcaTrava(); log('Falha resetada.'); }
   else log('Reset: nenhuma falha ativa.');
 }
 // quando a origem do comando são os bornes, o teclado e o painel não atuam
@@ -51,6 +53,7 @@ function bloqueado(oque) {
 }
 $('bLigar').onclick = () => { if (!bloqueado('partida')) ligar(); }; $('bParar').onclick = () => { if (!bloqueado('partida')) parar(); }; $('bReset').onclick = reset;
 refEl.oninput = () => setRef(+refEl.value);
+$('spHz').onchange = (e) => setRef(+String(e.target.value).replace(',', '.') || 0);
 $('fMenos').onclick = () => setRef(sim.refHz - 0.5);
 $('fMais').onclick = () => setRef(sim.refHz + 0.5);
 $('tAc').onchange = (e) => { sim.tAcel = Math.max(.5, +e.target.value || 10); log(`Rampa de aceleração = ${sim.tAcel} s`); };
@@ -66,10 +69,14 @@ function setSentido(v) {
   sim.sentidoNovo = null; sim.sentido = v; document.querySelector(`input[name=dir][value="${v}"]`).checked = true;
   log(`Sentido de giro: ${v > 0 ? 'horário' : 'anti-horário'}`);
 }
-$('carga').oninput = (e) => { sim.carga = +e.target.value / 100; $('cargaV').value = e.target.value + ' %'; };
+function setCarga(v) { v = Math.max(0, Math.min(150, Math.round(v))); sim.carga = v / 100; $('carga').value = v; $('cargaV').textContent = v + ' %'; if (document.activeElement !== $('spCarga')) $('spCarga').value = v; }
+$('carga').oninput = (e) => setCarga(+e.target.value);
+$('spCarga').onchange = (e) => setCarga(+e.target.value || 0);
+const icTrava = $('bTrava').querySelector('svg').outerHTML;
+function marcaTrava() { $('bTrava').innerHTML = icTrava + (sim.travado ? 'Liberar travamento' : 'Simular travamento'); $('bTrava').classList.toggle('on', sim.travado); }
 $('bTrava').onclick = () => {
   sim.travado = !sim.travado;
-  $('bTrava').textContent = sim.travado ? '✖ Liberar travamento' : '⚠ Simular travamento';
+  marcaTrava();
   log(sim.travado ? 'Triturador TRAVADO (material preso).' : 'Travamento liberado.');
 };
 
@@ -101,7 +108,7 @@ $('bPedra').onclick = () => {
   const n = +$('qPedras').value;
   cena.soltarPedraGrande(n); log(n === 1 ? 'Pedra grande na esteira.' : `${n} pedras grandes juntas na esteira.`);
 };
-$('qPedras').oninput = (e) => { $('qPedrasV').value = e.target.value; };
+$('qPedras').oninput = (e) => { $('qPedrasV').textContent = e.target.value; };
 
 // teclado do inversor 3D
 const hmi = new HMI(sim, (m) => { log(m); $('aviso').textContent = m; });
@@ -182,7 +189,7 @@ $('parForm').onsubmit = (e) => {
   $('parErro').textContent = ok ? '' : 'Parâmetro não encontrado no manual. Ex.: 100 ou P0100.';
   if (ok) { $('parIr').value = ''; $('parIr').blur(); ajudaPar(); }
 };
-['bOper', 'bLig', 'bComp'].forEach((id) => $(id).addEventListener('click', () => aproxima(false)));
+
 window.addEventListener('keydown', (e) => {
   if (!painelInv.classList.contains('zoom')) return;
   if (e.target.id === 'parIr' || e.target.id === 'parIrBtn') { if (e.key === 'Escape') e.target.blur(); return; }   // digitando o número
@@ -191,12 +198,6 @@ window.addEventListener('keydown', (e) => {
   else if (k) { e.preventDefault(); document.activeElement?.blur(); tecla(k); ajudaPar(); }
 });
 
-// abas
-function aba(t) {
-  document.querySelectorAll('.tb button').forEach((x) => x.classList.toggle('on', x.dataset.t === t));
-  ['gr', 'var', 'par', 'log'].forEach((n) => $('t-' + n).classList.toggle('on', n === t));
-}
-document.querySelectorAll('.tb button').forEach((b) => b.onclick = () => aba(b.dataset.t));
 
 // ligações dos bornes
 const mem = {};
@@ -206,7 +207,7 @@ const estadoBornes = () => {
   const l = sim.leitura();
   return { ...bornes, remoto: remoto(), rpm: Math.round(l.rpm * pw().sequencia), hz: l.fSaida, girando: Math.abs(l.rpm) > 5, status: sim.estado === 'falha' ? sim.alarme.slice(0, 5) : sim.estado };
 };
-const telaLig = iniciarLigacoes({ sim, tecla, estado: estadoBornes, log, porta: (v, fim) => inv3d.porta(v, fim), foto: () => inv3d.foto(), fotoModulo: () => inv3d.fotoBornes() });
+const telaLig = iniciarLigacoes({ sim, tecla, estado: estadoBornes, log, porta: (v, fim) => inv3d.porta(v, fim), foto: () => inv3d.foto(), fotoModulo: () => inv3d.fotoBornes(), tela: (v) => mostraTela?.(v ? 'lig' : 'oper') });
 inv3d.aoClicarBornes(() => { aproxima(false); telaLig.abrir(true); });
 const aplicaBornes = (dt) => { bornes = comandar(sim, telaLig.lig, remoto(), mem, dt ?? 0); };
 aplicaBornes();
@@ -239,10 +240,10 @@ function quadro(agora) {
   }
 
   tAmostra += dt;
-  if (tAmostra >= 0.1) { tAmostra = 0; graf.add({ t: sim.t, f: l.fSaida, i: l.corrente, c: l.cargaPct }); }
+  if (tAmostra >= 0.1) { tAmostra = 0; graf.add({ t: sim.t, r: sim.estado === 'operando' ? sim.refHz : 0, f: Math.abs(l.fSaida), i: l.corrente, c: l.cargaPct }); }
 
   tUI += dt;
-  if (tUI >= 0.05) { tUI = 0; atualizaUI(l); graf.desenha(); telaLig.atualiza(); }
+  if (tUI >= 0.05) { tUI = 0; atualizaUI(l); if ($('trend3d').classList.contains('on')) graf.desenha(); telaLig.atualiza(); }
 
   const pedras = cena.atualiza(dt, sim.x[4] * p.sequencia, sim.carga, sim.travado && sim.estado !== 'falha' ? 1 : 0);
   if ($('cImpacto').checked) pedras.forEach((t) => sim.impacto(t));
@@ -256,19 +257,23 @@ function atualizaUI(l) {
   $('mF').textContent = fmt(l.fSaida);
   $('mN').textContent = rpm;
   $('mC').textContent = Math.round(l.cargaPct);
-  $('tI').className = 'tile' + (l.corrente > 1.5 * sim.m.iNom ? ' bad' : l.corrente > 1.1 * sim.m.iNom ? ' warn' : '');
-  $('tC').className = 'tile' + (l.cargaPct > 105 ? ' bad' : l.cargaPct > 90 ? ' warn' : '');
+  $('mI').className = 'kvv' + (l.corrente > 1.5 * sim.m.iNom ? ' bad' : l.corrente > 1.1 * sim.m.iNom ? ' warn' : '');
+  $('mC').className = 'kvv' + (l.cargaPct > 105 ? ' bad' : l.cargaPct > 90 ? ' warn' : '');
+  $('mF').className = 'kvv' + (sim.estado === 'operando' && Math.abs(Math.abs(l.fSaida) - sim.refHz) < 0.2 ? ' ok' : '');
+  $('tgHz').textContent = fmt(Math.abs(l.fSaida)); $('tgHzB').style.width = Math.min(100, Math.abs(l.fSaida) / sim.fMax * 100) + '%';
+  $('tgRpm').textContent = Math.abs(rpm); $('tgRpmB').style.width = Math.min(100, Math.abs(rpm) / 1980 * 100) + '%';
 
   const mudou = inv3d.lcd(!pw().energizado ? { apagado: true } : { ...hmi.display(), run: sim.estado === 'operando' || sim.estado === 'parando' || sim.autoajuste !== null, rem: remoto(), sentido: sim.sentido });
   if (mudou || !desenhado) { inv3d.desenha(); desenhado = $('cvInv').clientWidth > 0; }
   sincroniza();
   if (painelInv.classList.contains('zoom')) ajudaPar();
-  refEl.disabled = $('fMenos').disabled = $('fMais').disabled = bornes.fonteRef !== 0;
+  refEl.disabled = $('fMenos').disabled = $('fMais').disabled = $('spHz').disabled = bornes.fonteRef !== 0;
   $('bLigar').disabled = $('bParar').disabled = bornes.porDI;
   document.querySelectorAll('input[name=dir]').forEach((r) => { r.disabled = remoto(); });
   const pelosBornes = [bornes.porDI && 'liga/para', bornes.fonteRef !== 0 && 'frequência', remoto() && bornes.fonteGiro === 4 && 'sentido'].filter(Boolean);
   $('origem').textContent = (remoto() ? 'REMOTO' : 'LOCAL') + (pelosBornes.length ? ` · pelos bornes: ${pelosBornes.join(', ')}` : ' · painel e teclado');
   $('origem').className = pelosBornes.length ? 'bornes' : '';
+  $('barC').parentElement.parentElement.className = 'ptag' + (l.cargaPct > 105 ? ' bad' : l.cargaPct > 90 ? ' warn' : '');
   document.querySelector(`input[name=dir][value="${sim.sentido}"]`).checked = true;
 
   let st = 'Pronto', cor = '#e0b400';
@@ -280,7 +285,7 @@ function atualizaUI(l) {
   $('stTxt').textContent = st; $('led').style.background = cor; $('led').style.boxShadow = `0 0 10px ${cor}`;
   $('perfil').textContent = sim.carga < .4 ? 'Carga Leve' : sim.carga < .7 ? 'Carga Média' : sim.carga <= 1 ? 'Carga Pesada' : 'Sobrecarga';
   $('alTxt').textContent = sim.alarme ? `FALHA: ${sim.alarme}` : sim.limCorrente ? 'Limitando a corrente (P0135)' : sim.alarmeIxt ? 'ALARME: A0046 sobrecarga no motor' : sim.ixt > 0.02 ? `Sobrecarga Ixt ${Math.round(sim.ixt * 100)} %` : sim.travado ? 'Sem alarmes (travado)' : 'Sem alarmes';
-  $('alTxt').style.color = sim.alarme ? '#ff5a5a' : sim.ixt > 0.02 ? '#ff9a2e' : ''; $('alIc').textContent = sim.alarme ? '⚠' : '✔';
+  $('alTxt').style.color = sim.alarme ? '#FF8A78' : sim.ixt > 0.02 ? '#FFB25A' : ''; $('alIc').textContent = sim.alarme ? '⚠' : '✔';
 
   const c = Math.min(110, l.cargaPct);
   $('barC').style.width = Math.min(100, c) + '%'; $('barT').textContent = Math.round(l.cargaPct) + ' %';
@@ -295,11 +300,19 @@ function atualizaUI(l) {
 }
 
 iniciarComparativo();
+iniciarTelas();
 setRef(60);
 requestAnimationFrame(quadro);
 window.__sim = sim;
 window.__tecla = tecla;
 window.__inv = inv3d;   // útil para depuração no console
 
-// guia de controles do cabeçalho (padrão da bancada)
-{ const b = $('btnHdrGuide'), p = $('popHdrGuide'); if (b && p) { b.onclick = (e) => { e.stopPropagation(); p.classList.toggle('show'); }; document.addEventListener('click', (e) => { if (!p.contains(e.target)) p.classList.remove('show'); }); } }
+
+// ---------- telas, menu da bancada 3D, painel do processo, gráficos e IHM ----------
+var mostraTela;   // var: recebe o valor em iniciarTelas(), chamada antes desta linha
+function iniciarTelas() {
+  const t = criarTelas({ cena, graf, telaLig, aproxima, log, redesenhaIhm: () => { desenhado = false; } });
+  mostraTela = t.mostra;
+  montarGuia($('v-guia'), { ir: t.ir });
+  t.inicio();
+}

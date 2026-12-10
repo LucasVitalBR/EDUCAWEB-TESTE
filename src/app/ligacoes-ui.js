@@ -7,7 +7,7 @@ import { criarTelaPotencia } from './potencia-ui.js';
 const NS = 'http://www.w3.org/2000/svg';
 const CORES = ['#c62828', '#1565c0', '#2e7d32', '#ef6c00', '#6a1b9a', '#00838f', '#5d4037', '#ad1457'];
 
-export function iniciarLigacoes({ sim, tecla, estado, log, porta, foto, fotoModulo }) {
+export function iniciarLigacoes({ sim, tecla, estado, log, porta, foto, fotoModulo, tela = () => {} }) {
   let imagemModulo = null;
   const $ = (id) => document.getElementById(id);
   const lig = new Ligacoes();
@@ -209,17 +209,13 @@ export function iniciarLigacoes({ sim, tecla, estado, log, porta, foto, fotoModu
   }
 
   let pedido = 0;
-  const mostrar = (v) => { aberta = v; $('lig').classList.toggle('on', v); $('bLig').classList.toggle('on', v); $('bOper').classList.toggle('on', !v); forcar(); };
+  const mostrar = (v) => { aberta = v; tela(v); forcar(); };
   // primeiro a tampa do inversor abre, depois a tela aparece
   const abrir = (v) => {
     const meu = ++pedido;
     if (!v) { porta(false); mostrar(false); return; }
     porta(true, () => { if (meu === pedido) mostrar(true); });
   };
-  $('bLig').onclick = () => { if (!aberta) { $('cFechar').click(); abrir(true); } };
-  $('bOper').addEventListener('click', () => { abrir(false); $('cFechar').click(); });
-  $('bComp').addEventListener('click', () => { abrir(false); $('bOper').classList.remove('on'); $('bComp').classList.add('on'); });
-  $('cFechar').addEventListener('click', () => { $('bComp').classList.remove('on'); $('bOper').classList.add('on'); });
   $('lgFechar').onclick = () => abrir(false);
   $('lgRem').onclick = () => { tecla('locrem'); forcar(); };
   $('lgVer').onclick = () => {
@@ -261,5 +257,5 @@ export function iniciarLigacoes({ sim, tecla, estado, log, porta, foto, fotoModu
   $('abaPot').onclick = () => aba(true);
   roteiro();
 
-  return { lig, potencia, atualiza, abrir };
+  return { lig, potencia, atualiza, abrir, aberta: () => aberta };
 }

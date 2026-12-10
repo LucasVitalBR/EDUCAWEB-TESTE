@@ -60,8 +60,39 @@ export function criarCena(canvas) {
     }
   }
 
+  // vistas do menu (como as da bancada de nível): alvo em frações do conjunto, direção e distância
+  const VISTAS = {
+    motor: { x: -.42, y: .45, z: 0, dir: [-.3, .3, 1], d: .4 },
+    correias: { x: -.18, y: .35, z: 0, dir: [-.12, .28, 1], d: .7 },
+    triturador: { x: -.03, y: .45, z: 0, dir: [.2, .35, 1], d: .82 },
+    esteira: { x: .3, y: .35, z: 0, dir: [.45, .45, 1], d: .68 },
+  };
+  let anim = null;
+  function vista(nome) {
+    const v = VISTAS[nome];
+    let alvo, pos;
+    if (!v) {   // vista geral
+      const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const d = Math.max(tam.y / 2 / t, tam.x / 2 / (t * camera.aspect)) * 1.02 + tam.z / 2;
+      alvo = centro.clone(); pos = centro.clone().add(new THREE.Vector3(-.26, .27, 1).normalize().multiplyScalar(d));
+    } else {
+      alvo = new THREE.Vector3(centro.x + v.x * tam.x, centro.y - tam.y / 2 + v.y * tam.y, centro.z + v.z * tam.z);
+      pos = alvo.clone().add(new THREE.Vector3(...v.dir).normalize().multiplyScalar(Math.max(ctl.minDistance + .5, v.d * Math.max(tam.x, tam.y))));
+    }
+    anim = { t: 0, p0: camera.position.clone(), a0: ctl.target.clone(), p1: pos, a1: alvo };
+  }
+  function passoVista(dt) {
+    if (!anim) return;
+    anim.t = Math.min(1, anim.t + dt / .9);
+    const k = anim.t < .5 ? 2 * anim.t * anim.t : 1 - Math.pow(-2 * anim.t + 2, 2) / 2;
+    camera.position.lerpVectors(anim.p0, anim.p1, k); ctl.target.lerpVectors(anim.a0, anim.a1, k);
+    if (anim.t >= 1) anim = null;
+  }
+  canvas.addEventListener('pointerdown', () => { anim = null; });
+
   let ang = 0;
   return {
+    vista,
     soltarPedraGrande: (n) => material.soltarPedraGrande(n),
     // wm: rad/s mecânico do motor; carga 0..1; vib: 0..1 (travamento)
     atualiza(dt, wm, carga, vib) {
@@ -72,7 +103,7 @@ export function criarCena(canvas) {
       const entraram = material.atualiza(dt, { alimentando: Math.abs(wm) > 15 && !vib, vel: Math.abs(wm) / 185, carga });
       const sh = ((carga > .05 ? carga * .006 : 0) * Math.min(1, Math.abs(wm) / 20) + vib * .04) / (ESC * AMPLIA);
       peca.objeto.position.set((Math.random() - .5) * sh, 0, (Math.random() - .5) * sh);
-      ctl.update(); renderer.render(scene, camera);
+      passoVista(dt); ctl.update(); renderer.render(scene, camera);
       return entraram;
     },
   };
