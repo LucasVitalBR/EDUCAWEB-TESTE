@@ -245,7 +245,7 @@ Biblioteca.registrar({
       for (const z of [-0.23, 0.23]) caixa(0.1, 0.75, 0.0, 0.07, z - 0.008, z + 0.008, cinza, e, 0.002);        // guias de borracha no ponto de carga
       // motorredutor de coroa e sem-fim (peça "motoredutor" da biblioteca) com o eixo oco no eixo do tambor; motor voltado para trás, ao longo da esteira
       const mrP = Biblioteca.criar("motoredutor", { otimizar: false }); motoredutores.push(mrP);
-      const mt = mrP.objeto; mt.position.set(L, -0.06 - 0.07, 0.4 * ladoMotor); mt.rotation.y = ladoMotor > 0 ? PI : 0; e.add(mt);
+      const mt = mrP.objeto; mt.name = "motoredutor"; mt.position.set(L, -0.06 - 0.07, 0.4 * ladoMotor); mt.rotation.y = ladoMotor > 0 ? PI : 0; e.add(mt);
       add(new T.CylinderGeometry(0.0125, 0.0125, 0.16, 12).rotateX(PI / 2), aco, v3(L, -0.06, 0.33 * ladoMotor), e);          // eixo do tambor entrando no redutor
       const zb = [0.3 * ladoMotor, 0.345 * ladoMotor].sort((p, q) => p - q);
       caixa(L - 0.1, L - 0.075, -0.135, -0.05, zb[0], zb[1], azul, e, 0.003);                                                  // braço de torção até a longarina

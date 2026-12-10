@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { criarPeca } from './assets.js';
 import { criarAlimentacao } from './alimentacao.js';
 import { criarSala, animarSala } from './sala.js';
+import { criarPainel, criarEletrodutos } from './painel.js';
 
 export function criarCena(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -37,7 +38,10 @@ export function criarCena(canvas) {
   const peca = criarPeca('triturador-de-pedra');
   const conjunto = new THREE.Group(); conjunto.scale.setScalar(ESC * AMPLIA); conjunto.add(peca.objeto); scene.add(conjunto);
 
-  const material = criarAlimentacao(peca.objeto);   // esteira de alimentação e pedras que entram na moega
+  const material = criarAlimentacao(peca.objeto);
+
+  // painel de acionamentos na parede do fundo: um inversor por motor, disjuntores, contatores e CLP
+  const painel = criarPainel(); painel.objeto.position.set(-5, 0, -1.0); painel.objeto.rotation.y = Math.PI / 2; sala.add(painel.objeto);   // parede esquerda, entre a bancada e os armários   // esteira de alimentação e pedras que entram na moega
 
   // enquadramento pelo tamanho real do conjunto
   conjunto.updateMatrixWorld(true);
@@ -45,6 +49,15 @@ export function criarCena(canvas) {
   conjunto.position.x = -(caixa.min.x + caixa.max.x) / 2;
   const centro = caixa.getCenter(new THREE.Vector3()), tam = caixa.getSize(new THREE.Vector3());
   centro.x = 0;
+
+  // eletrodutos do painel até a caixa de ligação de cada motor (britador, esteira de brita, alimentação)
+  { conjunto.updateMatrixWorld(true); painel.objeto.updateMatrixWorld(true);
+    const naSala = (o, x, y, z) => o.localToWorld(new THREE.Vector3(x, y, z)).divideScalar(ESC);
+    const mr = []; conjunto.traverse(o => { if (o.name === 'motoredutor') mr.push(naSala(o, .22, .26, 0)); });
+    mr.sort((a, b) => b.x - a.x);                                     // esteira de brita (+X) e alimentação
+    const motores = [naSala(peca.objeto, -.65, 1.22, .19), ...mr];
+    const saidas = painel.saidas.map(p => painel.objeto.localToWorld(p.clone()).divideScalar(ESC));
+    sala.add(criarEletrodutos(saidas, motores)); }
   ctl.target.copy(centro);
   let enquadrado = false;
   function enquadra() {
@@ -99,6 +112,7 @@ export function criarCena(canvas) {
   const MOVEIS = [   // [x0, x1, z0, z1, topo]: bancada real, armários, bancada SOMA, guarda-roupas, cone
     [-4.12, -2.48, -4.0, -3.05, 2.15], [1.98, 4.22, -4.0, -3.33, 1.8], [3.88, 4.62, -2.88, -1.72, 1.75],
     [4.38, 5.0, -1.25, 5.0, 3.2], [-5.0, -4.38, 0.95, 5.0, 3.2], [-2.55, -2.15, -3.6, -3.2, 0.7],
+    [-5.0, -4.66, -1.62, -0.38, 2.12], [-4.7, -3.55, -2.12, -1.55, 2.12],   // painel de acionamentos e a porta aberta
   ];
   // britador, esteira de brita e esteira de alimentação (coordenadas da peça → sala)
   const pecaParaSala = (x, y, z) => conjunto.localToWorld(new THREE.Vector3(x, y, z)).divideScalar(ESC);
@@ -147,7 +161,7 @@ export function criarCena(canvas) {
     vista,
     soltarPedraGrande: (n) => material.soltarPedraGrande(n),
     // wm: rad/s mecânico do motor; carga 0..1; vib: 0..1 (travamento)
-    atualiza(dt, wm, carga, vib) {
+    atualiza(dt, wm, carga, vib, el = {}) {
       resize();
       tempo += dt; animarSala(tempo);
       peca.controle('vel', Math.min(1.2, Math.abs(wm) / 185));   // 1 = rotação nominal (mostrada em câmera lenta)
@@ -155,6 +169,7 @@ export function criarCena(canvas) {
       const entraram = material.atualiza(dt, { alimentando: Math.abs(wm) > 15 && !vib, vel: Math.abs(wm) / 185, carga });
       const sh = ((carga > .05 ? carga * .006 : 0) * Math.min(1, Math.abs(wm) / 20) + vib * .04) / (ESC * AMPLIA);
       peca.objeto.position.set((Math.random() - .5) * sh, 0, (Math.random() - .5) * sh);
+      painel.atualiza({ energizado: !!el.energizado, falha: !!el.falha, rodando: Math.abs(wm) > 5, hzBrita: 60 * Math.min(1, Math.abs(wm) / 185), hzAlim: 60 * material.velMotor() });
       passoVista(dt); anda(Math.min(dt, .05)); ctl.update(); clampCam(); renderer.render(scene, camera);
       return entraram;
     },

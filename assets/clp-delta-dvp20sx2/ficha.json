@@ -1,0 +1,54 @@
+{
+  "nome": "CLP Delta DVP20SX2",
+  "curto": "CLP DVP20SX2",
+  "categoria": "eletrica",
+  "origem": "Extraída da Bancada de Instrumentação e refeita a partir de fotos",
+  "fotos": "5 fotos do equipamento real",
+  "escala": "2:1 em relação à cena, como na bancada",
+  "fechada": false,
+  "historico": [
+    {
+      "texto": "os fios do clp estão conectados na vertical, mas os bornes de ligação, são para conexão na horizontal",
+      "pedidoEm": "2026-11-27T01:03:25.090Z",
+      "resposta": "Os fios agora entram na horizontal pela abertura de cada borne, com terminal, e só depois seguem para a canaleta. Há um controle para esconder os fios.",
+      "concluidoEm": "2026-11-27T01:04:14.930Z"
+    },
+    {
+      "texto": "os fios ficou opostos aos bornes, e preencha todos os bornes com os fios",
+      "pedidoEm": "2026-11-27T01:05:08.741Z",
+      "resposta": "Os fios passaram para o lado direito dos bornes, longe das legendas, e os 36 bornes agora têm fio.",
+      "concluidoEm": "2026-11-27T01:06:09.819Z"
+    },
+    {
+      "texto": "enviei algumas fotos para ver se é possível melhorar as ligações dos bornes",
+      "pedidoEm": "2026-11-27T01:09:44.021Z",
+      "resposta": "Refiz o CLP pelas 5 fotos: fios pretos saindo pela direita de cada borne em arco para um feixe atrás, bornes com parafusos à esquerda, face e borne inferior como no real.",
+      "concluidoEm": "2026-11-27T01:11:26.516Z"
+    },
+    {
+      "texto": "os bornes de entrada e saídas estão desalinhados",
+      "pedidoEm": "2026-11-27T01:12:50.540Z",
+      "resposta": "Alinhei as duas colunas de bornes, com as mesmas alturas, e cada borne ficou na linha da sua legenda.",
+      "concluidoEm": "2026-11-27T01:13:23.835Z"
+    },
+    {
+      "texto": "os fios estão entrando nos bornes das saídas do clp,",
+      "pedidoEm": "2026-11-27T01:14:41.365Z",
+      "resposta": "Os fios da coluna esquerda agora sobem pelo vão entre as colunas e só vão para o feixe acima dos bornes, sem encostar nos bornes das saídas.",
+      "concluidoEm": "2026-11-27T01:15:36.792Z"
+    },
+    {
+      "texto": "essas elipses que representam as luzes do clp, poderiam ser mais em formato de circulo",
+      "pedidoEm": "2026-12-01T23:20:20.713Z",
+      "resposta": "As luzes do CLP (POWER, RUN, ERROR, USB, RS e entradas/saídas) agora são círculos em vez de elipses.",
+      "concluidoEm": "2026-12-01T23:20:56.430Z"
+    },
+    {
+      "texto": "além disso, a entrada do cabo serial está incorreta",
+      "pedidoEm": "2026-12-01T23:25:35.184Z",
+      "resposta": "Conector serial refeito como nas fotos: caixa preta saliente, tomada mini-DIN redonda de 8 pinos à esquerda e ranhura de encaixe à direita.",
+      "concluidoEm": "2026-12-01T23:30:55.578Z"
+    }
+  ],
+  "salvaEm": "2026-12-01T23:57:48.641Z"
+}

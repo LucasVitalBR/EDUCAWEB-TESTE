@@ -247,7 +247,7 @@ function quadro(agora) {
   tUI += dt;
   if (tUI >= 0.05) { tUI = 0; atualizaUI(l); if ($('trend3d').classList.contains('on')) graf.desenha(); telaLig.atualiza(); }
 
-  const pedras = cena.atualiza(dt, sim.x[4] * p.sequencia, sim.carga, sim.travado && sim.estado !== 'falha' ? 1 : 0);
+  const pedras = cena.atualiza(dt, sim.x[4] * p.sequencia, sim.carga, sim.travado && sim.estado !== 'falha' ? 1 : 0, { energizado: p.energizado, falha: sim.estado === 'falha' });
   if ($('cImpacto').checked) pedras.forEach((t) => sim.impacto(t));
   requestAnimationFrame(quadro);
 }

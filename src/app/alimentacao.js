@@ -59,7 +59,7 @@ export function criarAlimentacao(pai) {
   }
   // motorredutor de coroa e sem-fim (peça "motoredutor" da biblioteca) com o eixo oco no eixo do tambor do pé;
   // o motor fica ao longo da esteira, por fora da longarina, e um braço de torção trava a caixa na estrutura
-  const mr = window.Biblioteca.criar('motoredutor');
+  const mr = window.Biblioteca.criar('motoredutor'); mr.objeto.name = 'motoredutor';
   { const yT = yNa(Z0) - .06;
     mr.objeto.position.set(MX + .43, yT - .07, Z0); mr.objeto.rotation.y = -Math.PI / 2; g.add(mr.objeto);
     caixa(.12, .02, .02, azul, MX + .385, yT - .05, Z0 + .075);                                      // braço de torção: da caixa…
@@ -92,6 +92,7 @@ export function criarAlimentacao(pai) {
   let fila = 0, acEntra = 0;
   return {
     soltarPedraGrande(n = 1) { fila += n; },
+    velMotor: () => velMr,                       // 0..1: rotação do motorredutor (para o inversor U3 do painel)
     // devolve os tamanhos das pedras que entraram na moega neste quadro
     atualiza(dt, { alimentando, carga }) {
       dt = Math.min(dt, .05);

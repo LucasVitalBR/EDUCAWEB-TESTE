@@ -1,7 +1,7 @@
 /* Inversor de frequência WEG CFW500 (imagem de catálogo em estúdio, sem manual): corpo azul-acinzentado, IHM com display amarelo-esverdeado,
    aba de fixação com dois furos de chave no topo, ventilação nas laterais e no topo, tampa inferior com a marca e parafuso de aterramento.
    Unidade: metro; origem: centro, na ponta do parafuso de aterramento; frente em +Z. Dimensões do tamanho A (IP20) pelo guia da WEG: 75 × 189 × 150 mm (L × A × P), furos de fixação a 50 mm (horizontal) e 175 mm (vertical). */
-/* Cópia adaptada para o simulador: LCD lê window.__lcd; g.userData expõe tampa, bornes, IHM e o redesenho. */
+/* Cópia adaptada para o simulador: LCD lê g.userData.lcd() ou window.__lcd; g.userData expõe tampa, bornes, IHM e o redesenho. */
 Biblioteca.registrar({
   id: "inversor-de-frequencia-weg",
   nome: "Inversor de frequência WEG CFW500 · modelo de catálogo",
@@ -199,7 +199,7 @@ Biblioteca.registrar({
     /* funcionamento (simplificado) */
     const estado = { ligado: 1, run: 0, ref: 60, hz: 0, horario: 1, rampa: 5, mostrado: "" };
     function desenhar() {
-      const e = window.__lcd || {}, chave = JSON.stringify(e);
+      const e = (g.userData.lcd ? g.userData.lcd() : window.__lcd) || {}, chave = JSON.stringify(e);
       if (chave === estado.mostrado) return; estado.mostrado = chave;
       const c = tela.getContext("2d"), w = tela.width, h = tela.height;
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);

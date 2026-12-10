@@ -1,0 +1,15 @@
+{
+  "nome": "Disjuntor Steck SD · tripolar",
+  "curto": "Disjuntor Steck",
+  "categoria": "eletrica",
+  "origem": "Criada a partir de fotos",
+  "pesquisar": true,
+  "fotos": "ver pasta referencias",
+  "escala": "Prancha sem cotas: 54 mm de largura (três módulos de 18 mm) e 81 mm de altura estimados pelo padrão de minidisjuntores; profundidade estimada. Corrente nominal e curva não aparecem.",
+  "revisao": {
+    "faces": {},
+    "observacao": ""
+  },
+  "sugestao": "Aparentemente: Steck, linha SD, tripolar, 400 V~, NBR NM 60898, 3000 A (lido na imagem).",
+  "salvaEm": "2026-12-09T00:19:18.548Z"
+}
