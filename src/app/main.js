@@ -130,6 +130,8 @@ function tecla(k) {
     refAntesJog = sim.refHz; sim.refHz = sim.jogHz; sim.ligar(); log(`JOG: ${fmt(sim.jogHz)} Hz`); return;
   }
   if (k === 'jogSolta') { if (refAntesJog !== null) { sim.parar(); sim.refHz = refAntesJog; refAntesJog = null; log('JOG liberado.'); } return; }
+  // manual: com o inversor em falha, a tecla vermelha (Parar) faz o reset da falha (em LOCAL ou REMOTO)
+  if (k === 'stop' && sim.estado === 'falha') { reset(); hmi.falhaVista = false; sincroniza(); $('aviso').textContent = 'Falha resetada pela tecla Parar da IHM.'; return; }
   if (k === 'start' && bloqueado('partida')) return;
   if (k === 'stop' && bloqueado('partida')) return;
   if (k === 'dir' && bloqueado('giro')) return;

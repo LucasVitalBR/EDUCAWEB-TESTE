@@ -16,11 +16,12 @@ export function criarCena(canvas) {
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = .5;
   scene.background = new THREE.Color(0xe9edf1);
-  const camera = new THREE.PerspectiveCamera(34, 1, .5, 300);
+  const camera = new THREE.PerspectiveCamera(34, 1, .1, 300);
   const ctl = new OrbitControls(camera, canvas);
-  // limites para a câmera não sair do laboratório
-  ctl.enableDamping = true; ctl.minDistance = 4.5; ctl.maxDistance = 20;   // 20 unidades ≈ 4,5 m: a câmera não passa das paredes
-  ctl.minPolarAngle = Math.PI * .3; ctl.maxPolarAngle = Math.PI * .49; ctl.minAzimuthAngle = -.8; ctl.maxAzimuthAngle = .8;
+  // câmera livre como na bancada de nível: gira 360°, aproxima até 0,35 m, afasta até 7,5 m e arrasta (botão direito);
+  // clampCam() só impede de sair da sala ou entrar nos móveis e no britador
+  ctl.enableDamping = true; ctl.screenSpacePanning = true; ctl.maxPolarAngle = Math.PI * .495;
+  ctl.zoomToCursor = true; ctl.zoomSpeed = 1.4;   // a roda aproxima do ponto apontado pelo mouse
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9690, .75));
   const sol = new THREE.DirectionalLight(0xfff8f0, 1.25);
@@ -30,6 +31,8 @@ export function criarCena(canvas) {
   const ESC = 4.4;             // unidades da cena por metro (sala)
   const AMPLIA = .72;          // britador menor que o PE-400×600 de referência, para caber folgado na sala
   const sala = criarSala(); sala.scale.setScalar(ESC); scene.add(sala);
+  ctl.minDistance = .35 * ESC; ctl.maxDistance = 7.5 * ESC;
+  const D_GERAL = 4.5 * ESC;   // distância da vista geral (cabe na sala)
 
   const peca = criarPeca('triturador-de-pedra');
   const conjunto = new THREE.Group(); conjunto.scale.setScalar(ESC * AMPLIA); conjunto.add(peca.objeto); scene.add(conjunto);
@@ -47,7 +50,7 @@ export function criarCena(canvas) {
   function enquadra() {
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const d = Math.max(tam.y / 2 / t, tam.x / 2 / (t * camera.aspect)) * 1.02 + tam.z / 2;
-    camera.position.copy(centro).add(new THREE.Vector3(-.26, .27, 1).normalize().multiplyScalar(Math.min(d, ctl.maxDistance)));
+    camera.position.copy(centro).add(new THREE.Vector3(-.26, .27, 1).normalize().multiplyScalar(Math.min(d, D_GERAL)));
     ctl.update();
   }
 
@@ -74,7 +77,7 @@ export function criarCena(canvas) {
     if (!v) {   // vista geral
       const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const d = Math.max(tam.y / 2 / t, tam.x / 2 / (t * camera.aspect)) * 1.02 + tam.z / 2;
-      alvo = centro.clone(); pos = centro.clone().add(new THREE.Vector3(-.26, .27, 1).normalize().multiplyScalar(Math.min(d, ctl.maxDistance)));
+      alvo = centro.clone(); pos = centro.clone().add(new THREE.Vector3(-.26, .27, 1).normalize().multiplyScalar(Math.min(d, D_GERAL)));
     } else {
       alvo = conjunto.localToWorld(new THREE.Vector3(...v.p));
       pos = alvo.clone().add(new THREE.Vector3(...v.dir).normalize().multiplyScalar(Math.max(ctl.minDistance + .5, v.d * ESC * AMPLIA)));
@@ -89,6 +92,55 @@ export function criarCena(canvas) {
     if (anim.t >= 1) anim = null;
   }
   canvas.addEventListener('pointerdown', () => { anim = null; });
+  ctl.addEventListener('start', () => { anim = null; });
+
+  // limites da câmera (em metros da sala, como no clampCam da bancada de nível)
+  const SALA = { x0: -4.82, x1: 4.82, z0: -3.85, z1: 4.82, y0: .25, y1: 3.0 };
+  const MOVEIS = [   // [x0, x1, z0, z1, topo]: bancada real, armários, bancada SOMA, guarda-roupas, cone
+    [-4.12, -2.48, -4.0, -3.05, 2.15], [1.98, 4.22, -4.0, -3.33, 1.8], [3.88, 4.62, -2.88, -1.72, 1.75],
+    [4.38, 5.0, -1.25, 5.0, 3.2], [-5.0, -4.38, 0.95, 5.0, 3.2], [-2.55, -2.15, -3.6, -3.2, 0.7],
+  ];
+  // britador, esteira de brita e esteira de alimentação (coordenadas da peça → sala)
+  const pecaParaSala = (x, y, z) => conjunto.localToWorld(new THREE.Vector3(x, y, z)).divideScalar(ESC);
+  conjunto.updateMatrixWorld(true);
+  for (const [a, b, c, d, t] of [[-1.1, 1.25, -.68, .68, 1.85], [1.1, 3.5, -.36, .36, .8], [.4, 1.15, -1.8, -.2, 2.2], [3.3, 4.2, -.5, .5, .05]]) {
+    const p = pecaParaSala(a, t, c), q = pecaParaSala(b, 0, d);
+    MOVEIS.push([Math.min(p.x, q.x), Math.max(p.x, q.x), Math.min(p.z, q.z), Math.max(p.z, q.z), p.y]);
+  }
+  const lim = (v, a, b) => Math.max(a, Math.min(b, v));
+  function clampCam() {
+    const p = camera.position.clone().divideScalar(ESC), t = ctl.target.clone().divideScalar(ESC), m = .14;
+    t.x = lim(t.x, SALA.x0 + .2, SALA.x1 - .2); t.z = lim(t.z, SALA.z0 + .2, SALA.z1 - .2); t.y = lim(t.y, .1, 2.9);
+    p.x = lim(p.x, SALA.x0, SALA.x1); p.z = lim(p.z, SALA.z0, SALA.z1); p.y = lim(p.y, SALA.y0, SALA.y1);
+    for (const [x0, x1, z0, z1, topo] of MOVEIS) {
+      if (p.y > topo + m || !(p.x > x0 - m && p.x < x1 + m && p.z > z0 - m && p.z < z1 + m)) continue;
+      const op = [[p.x - (x0 - m), "x", x0 - m], [(x1 + m) - p.x, "x", x1 + m], [p.z - (z0 - m), "z", z0 - m], [(z1 + m) - p.z, "z", z1 + m], [(topo + m) - p.y, "y", topo + m]]
+        .filter(([, e, v]) => v >= SALA[e + "0"] && v <= SALA[e + "1"]).sort((A, B) => A[0] - B[0]);
+      if (op.length) p[op[0][1]] = op[0][2];
+    }
+    camera.position.copy(p.multiplyScalar(ESC)); ctl.target.copy(t.multiplyScalar(ESC));
+  }
+
+  // andar com o teclado como na bancada de nível: W A S D ou setas, Q/E ou PageUp/PageDown sobe/desce, Shift = mais rápido
+  const TECLAS = new Set(), MAPA = { KeyW: "f", ArrowUp: "f", KeyS: "b", ArrowDown: "b", KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r", KeyE: "u", PageUp: "u", KeyQ: "d", PageDown: "d" };
+  let rapido = false;
+  const digitando = () => { const a = document.activeElement; return a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable); };
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Shift") { rapido = true; return; }
+    const k = MAPA[e.code];
+    if (!k || digitando() || !canvas.offsetParent || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (document.getElementById("inv")?.classList.contains("zoom")) return;   // IHM ampliada: as setas são da IHM
+    TECLAS.add(k); rapido = e.shiftKey; anim = null; e.preventDefault();
+  });
+  window.addEventListener("keyup", (e) => { if (e.key === "Shift") rapido = false; const k = MAPA[e.code]; if (k) TECLAS.delete(k); });
+  window.addEventListener("blur", () => TECLAS.clear());
+  function anda(dt) {
+    if (!TECLAS.size) return;
+    const v = (rapido ? 3.2 : 1.4) * ESC * dt, fr = new THREE.Vector3().subVectors(ctl.target, camera.position).setY(0).normalize(), la = new THREE.Vector3(-fr.z, 0, fr.x), d = new THREE.Vector3();
+    if (TECLAS.has("f")) d.add(fr); if (TECLAS.has("b")) d.sub(fr); if (TECLAS.has("r")) d.add(la); if (TECLAS.has("l")) d.sub(la);
+    if (TECLAS.has("u")) d.y += 1; if (TECLAS.has("d")) d.y -= 1;
+    if (d.lengthSq()) { d.normalize().multiplyScalar(v); camera.position.add(d); ctl.target.add(d); }
+  }
 
   let tempo = 0;
   return {
@@ -103,7 +155,7 @@ export function criarCena(canvas) {
       const entraram = material.atualiza(dt, { alimentando: Math.abs(wm) > 15 && !vib, vel: Math.abs(wm) / 185, carga });
       const sh = ((carga > .05 ? carga * .006 : 0) * Math.min(1, Math.abs(wm) / 20) + vib * .04) / (ESC * AMPLIA);
       peca.objeto.position.set((Math.random() - .5) * sh, 0, (Math.random() - .5) * sh);
-      passoVista(dt); ctl.update(); renderer.render(scene, camera);
+      passoVista(dt); anda(Math.min(dt, .05)); ctl.update(); clampCam(); renderer.render(scene, camera);
       return entraram;
     },
   };
