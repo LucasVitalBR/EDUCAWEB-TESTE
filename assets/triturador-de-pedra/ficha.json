@@ -1,0 +1,53 @@
+{
+  "nome": "Britador de mandíbulas tipo PE · triturador de pedra",
+  "curto": "Britador PE",
+  "categoria": "triturados",
+  "origem": "Criada a partir de fotos",
+  "pesquisar": true,
+  "fotos": "ver pasta referencias",
+  "escala": "Prancha sem cotas e sem marca. Porte estimado de um PE-400×600: base 2,1 × 0,9 m, volantes Ø 0,9 m, altura até a moega 1,34 m, abertura de saída regulável de 40 a 120 mm. Velocidade mostrada reduzida (1,5 golpes/s; real perto de 275 rpm). Pés elevados 0,45 m (pedido da equipe) com esteira de 0,5 m × 2,5 m por baixo, levando a brita a um monte.",
+  "revisao": {
+    "faces": {},
+    "observacao": ""
+  },
+  "sugestao": "Aparentemente: britador de mandíbulas tipo PE (genérico, sem marca visível na prancha).",
+  "historico": [
+    {
+      "texto": "Arrume essa proteção",
+      "pedidoEm": "2026-12-10T00:08:02.479Z",
+      "resposta": "Proteção de tela refeita: fecha as duas correias inteiras, do motor até a metade do volante, com borda e suportes até a base.",
+      "concluidoEm": "2026-12-10T00:08:56.043Z"
+    },
+    {
+      "texto": "a proteção tem que envolver a polia toda e não apenas a metade, outro ponto de melhoria é as pedras que estão flutuando dentro do britador, alem disso vamos aumentar a altura dos pés par que possamos inserir uma esteira que colete as pedras trituradas",
+      "pedidoEm": "2026-12-10T00:17:46.088Z",
+      "resposta": "Tela envolvendo as duas polias inteiras, pedras apoiadas (monte na moega e pilhas presas entre as mandíbulas), pés altos de 0,45 m e esteira de brita por baixo com monte no fim.",
+      "concluidoEm": "2026-12-10T00:20:05.530Z"
+    },
+    {
+      "texto": "crie uma esteira para termos uma saída do resíuo das pedras. essa esteira pode ser em diração a esquerda",
+      "pedidoEm": "2026-12-10T00:25:31.195Z",
+      "resposta": "Peneira inclinada sob a saída e segunda esteira para a esquerda: finos (resíduo) caem pela peneira e saem para a esquerda; brita graúda segue para a direita; dois montes separados.",
+      "concluidoEm": "2026-12-10T00:27:15.224Z"
+    },
+    {
+      "texto": "falei errado, a esteira deverá ir para a direita a essa que á existe, essa que você acabou de fazer pode remover",
+      "pedidoEm": "2026-12-10T00:28:23.156Z",
+      "resposta": "Esteira de resíduo removida do lado do motor e refeita saindo para o lado (à direita da esteira de brita, vista de frente), com o monte de finos no fim.",
+      "concluidoEm": "2026-12-10T00:29:47.365Z"
+    },
+    {
+      "texto": "desfaça essa esteira que você acabou de fazer e vamos fazer uma grade para que não aja acúmulo de sedimentos de pedras no chão",
+      "pedidoEm": "2026-12-10T00:31:23.898Z",
+      "resposta": "Esteira lateral de resíduo desfeita; grade de descarga com bandeja fechada e laterais altas leva toda a brita (graúda e fina) para a esteira da frente, sem cair no chão.",
+      "concluidoEm": "2026-12-10T00:32:15.734Z"
+    },
+    {
+      "texto": "vamos substituir o motor de acionamento para um outro que já geramos aqui, pois aquele está mais fiel a realidade",
+      "pedidoEm": "2026-12-10T00:33:08.308Z",
+      "resposta": "Motor trocado pelo corpo do motor-weg (WEG IE3, carcaça 100L) ampliado 1,7× sobre os trilhos; protetor e correias agora somem inteiros ao desligar/cortar.",
+      "concluidoEm": "2026-12-10T00:34:36.396Z"
+    }
+  ],
+  "salvaEm": "2026-12-10T00:35:03.475Z"
+}

@@ -1,10 +1,10 @@
-// Cena 3D: bancada de acionamento por correias (peça da biblioteca de assets).
+// Cena 3D: britador de mandíbulas acionado por motor WEG e correias (peça da biblioteca de assets).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { criarPeca } from './assets.js';
-import { criarMaterial } from './material.js';
-import { criarSala } from './sala.js';
+import { criarAlimentacao } from './alimentacao.js';
+import { criarSala, animarSala } from './sala.js';
 
 export function criarCena(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -28,13 +28,13 @@ export function criarCena(canvas) {
   Object.assign(sol.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, far: 80 }); scene.add(sol);
 
   const ESC = 4.4;             // unidades da cena por metro (sala)
-  const AMPLIA = 1.35;         // conjunto motor + triturador + esteiras maior em relação à sala
+  const AMPLIA = 1;            // britador em tamanho real (PE-400×600)
   const sala = criarSala(); sala.scale.setScalar(ESC); scene.add(sala);
 
-  const peca = criarPeca('bancada-correias');
+  const peca = criarPeca('triturador-de-pedra');
   const conjunto = new THREE.Group(); conjunto.scale.setScalar(ESC * AMPLIA); conjunto.add(peca.objeto); scene.add(conjunto);
 
-  const material = criarMaterial(peca.objeto);   // esteiras e pedras
+  const material = criarAlimentacao(peca.objeto);   // esteira de alimentação e pedras que entram na moega
 
   // enquadramento pelo tamanho real do conjunto
   conjunto.updateMatrixWorld(true);
@@ -60,12 +60,12 @@ export function criarCena(canvas) {
     }
   }
 
-  // vistas do menu (como as da bancada de nível): alvo em frações do conjunto, direção e distância
+  // vistas do menu (como as da bancada de nível): alvo em metros no referencial da peça, direção e distância (m)
   const VISTAS = {
-    motor: { x: -.42, y: .45, z: 0, dir: [-.3, .3, 1], d: .4 },
-    correias: { x: -.18, y: .35, z: 0, dir: [-.12, .28, 1], d: .7 },
-    triturador: { x: -.03, y: .45, z: 0, dir: [.2, .35, 1], d: .82 },
-    esteira: { x: .3, y: .35, z: 0, dir: [.45, .45, 1], d: .68 },
+    motor: { p: [-.7, .85, .05], dir: [-.95, .35, 1], d: 2.4 },
+    correias: { p: [-.15, 1.0, .56], dir: [-.05, .2, 1], d: 2.6 },
+    triturador: { p: [.55, 1.1, 0], dir: [.25, .4, 1], d: 3.6 },
+    esteira: { p: [2.3, .6, 0], dir: [.4, .45, 1], d: 3.2 },
   };
   let anim = null;
   function vista(nome) {
@@ -76,8 +76,8 @@ export function criarCena(canvas) {
       const d = Math.max(tam.y / 2 / t, tam.x / 2 / (t * camera.aspect)) * 1.02 + tam.z / 2;
       alvo = centro.clone(); pos = centro.clone().add(new THREE.Vector3(-.26, .27, 1).normalize().multiplyScalar(d));
     } else {
-      alvo = new THREE.Vector3(centro.x + v.x * tam.x, centro.y - tam.y / 2 + v.y * tam.y, centro.z + v.z * tam.z);
-      pos = alvo.clone().add(new THREE.Vector3(...v.dir).normalize().multiplyScalar(Math.max(ctl.minDistance + .5, v.d * Math.max(tam.x, tam.y))));
+      alvo = conjunto.localToWorld(new THREE.Vector3(...v.p));
+      pos = alvo.clone().add(new THREE.Vector3(...v.dir).normalize().multiplyScalar(Math.max(ctl.minDistance + .5, v.d * ESC * AMPLIA)));
     }
     anim = { t: 0, p0: camera.position.clone(), a0: ctl.target.clone(), p1: pos, a1: alvo };
   }
@@ -90,16 +90,16 @@ export function criarCena(canvas) {
   }
   canvas.addEventListener('pointerdown', () => { anim = null; });
 
-  let ang = 0;
+  let tempo = 0;
   return {
     vista,
     soltarPedraGrande: (n) => material.soltarPedraGrande(n),
     // wm: rad/s mecânico do motor; carga 0..1; vib: 0..1 (travamento)
     atualiza(dt, wm, carga, vib) {
       resize();
-      ang += wm * .08 * dt;                          // câmera lenta visual
-      peca.controle('angulo', ang);
-      peca.controle('run', Math.abs(wm) > 1 ? 1 : 0);
+      tempo += dt; animarSala(tempo);
+      peca.controle('vel', Math.min(1.2, Math.abs(wm) / 185));   // 1 = rotação nominal (mostrada em câmera lenta)
+      peca.animar(dt);
       const entraram = material.atualiza(dt, { alimentando: Math.abs(wm) > 15 && !vib, vel: Math.abs(wm) / 185, carga });
       const sh = ((carga > .05 ? carga * .006 : 0) * Math.min(1, Math.abs(wm) / 20) + vib * .04) / (ESC * AMPLIA);
       peca.objeto.position.set((Math.random() - .5) * sh, 0, (Math.random() - .5) * sh);
