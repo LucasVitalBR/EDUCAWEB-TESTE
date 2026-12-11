@@ -8,6 +8,7 @@ import '../../assets/disjuntor/modelo.js';
 import '../../assets/contator/modelo.js';
 import '../../assets/fonte-24v/modelo.js';
 import '../../assets/clp-delta-dvp20sx2/modelo.js';
+import '../../assets/ihm-ktp700/modelo.js';
 import '../../assets/triturador-de-pedra/modelo.js';
 
 export const criarPeca = (id, opcoes) => window.Biblioteca.criar(id, opcoes);

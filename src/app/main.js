@@ -34,7 +34,9 @@ function setRef(v) {
   v = Math.max(sim.fMin, Math.min(sim.fMax, Math.round(v * 10) / 10));
   sim.refHz = v; refEl.value = v; $('fVal').value = fmt(v) + ' Hz'; if (document.activeElement !== $('spHz')) $('spHz').value = v;
 }
+let emergencia = false;   // botão de emergência da porta do painel (com trava)
 function ligar() {
+  if (emergencia) { log('Ligar bloqueado: botão de EMERGÊNCIA do painel acionado — destrave-o.'); return; }
   if (sim.estado === 'falha') { log('Ligar bloqueado: há falha ativa — use Reset.'); return; }
   if (sim.refHz <= 0) { log('Referência em 0 Hz: aumente a referência.'); }
   sim.ligar(); log(`Comando LIGAR (ref ${fmt(sim.refHz)} Hz, acel ${sim.tAcel} s)`);
@@ -52,6 +54,13 @@ function bloqueado(oque) {
   return b;
 }
 $('bLigar').onclick = () => { if (!bloqueado('partida')) ligar(); }; $('bParar').onclick = () => { if (!bloqueado('partida')) parar(); }; $('bReset').onclick = reset;
+// botões da porta do painel de acionamentos (vista 3D)
+cena.aoComando((c, v) => {
+  if (c === 'liga') { log('LIGA na porta do painel.'); $('bLigar').click(); }
+  else if (c === 'desliga') { log('DESLIGA na porta do painel.'); $('bParar').click(); }
+  else if (c === 'emerg') { emergencia = v; if (v) { log('EMERGÊNCIA acionada no painel: motor parando.'); if (sim.estado === 'operando' || sim.autoajuste !== null) sim.parar(); } else log('Emergência destravada.'); }
+  else if (c === 'porta') log(v ? 'Porta do painel aberta.' : 'Porta do painel fechada.');
+});
 refEl.oninput = () => setRef(+refEl.value);
 $('spHz').onchange = (e) => setRef(+String(e.target.value).replace(',', '.') || 0);
 $('fMenos').onclick = () => setRef(sim.refHz - 0.5);
@@ -247,7 +256,7 @@ function quadro(agora) {
   tUI += dt;
   if (tUI >= 0.05) { tUI = 0; atualizaUI(l); if ($('trend3d').classList.contains('on')) graf.desenha(); telaLig.atualiza(); }
 
-  const pedras = cena.atualiza(dt, sim.x[4] * p.sequencia, sim.carga, sim.travado && sim.estado !== 'falha' ? 1 : 0, { energizado: p.energizado, falha: sim.estado === 'falha' });
+  const pedras = cena.atualiza(dt, sim.x[4] * p.sequencia, sim.carga, sim.travado && sim.estado !== 'falha' ? 1 : 0, { energizado: p.energizado, falha: sim.estado === 'falha', rpm: l.rpm, corrente: l.corrente, carga: l.cargaPct, ref: sim.refHz });
   if ($('cImpacto').checked) pedras.forEach((t) => sim.impacto(t));
   requestAnimationFrame(quadro);
 }

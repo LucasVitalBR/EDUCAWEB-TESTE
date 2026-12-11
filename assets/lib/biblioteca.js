@@ -60,6 +60,7 @@
         id, nome: def.nome, objeto: r.objeto, conexoes: def.conexoes || [], controles,
         controle(nome, v) { const c = controles.find(x => x.id === nome); if (c) { c.valor = v; c.aplicar(v); } },
         animar: r.animar || (() => { }),
+        api: r,                                   // funções extras da peça (ex.: usarTela da IHM)
       };
     },
   };

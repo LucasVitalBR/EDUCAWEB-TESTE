@@ -116,41 +116,136 @@ export function criarPainel() {
     for (let i = 0; i < 8; i++) { const p = new T.Mesh(new T.CylinderGeometry(.0042, .0042, .004, 10).rotateX(Math.PI / 2), mat(0x6C747C, .5, .5)); p.position.set(.13 + i * .034, .7, .048); pn.add(p); }
   }
 
-  // porta com dobradiça à direita, aberta; na face externa: plaqueta, sinaleiros e botões
-  const porta = new T.Group(); porta.position.set(X, Y, D); porta.rotation.y = 1.95; pn.add(porta);
-  bx(W, H, .016, cab, -X, 0, .008, porta);
-  bx(W - .1, H - .1, .004, mat(0x1B1D20, .05, .9), -X, 0, -.002, porta);                 // gaxeta
-  const placa = new T.Mesh(new T.PlaneGeometry(.5, .08), new T.MeshBasicMaterial({ map: tex(600, 96, (c) => { c.fillStyle = '#1F2328'; c.fillRect(0, 0, 600, 96); c.fillStyle = '#fff'; c.font = 'bold 40px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('PAINEL DE ACIONAMENTOS', 300, 50); }) }));
-  placa.position.set(-X, .56, .0165); porta.add(placa);
+  // porta com dobradiça à direita, como a do quadro do NívelWEB: clique na porta para abrir e fechar.
+  // Na face externa: plaqueta, IHM KTP700, sinaleiros, LIGA, DESLIGA e EMERGÊNCIA (botões da bancada de nível)
+  const porta = new T.Group(); porta.position.set(X, Y, D); pn.add(porta);
+  const DZ = .016, dp = (x, y, z = DZ) => v3(-X + x, y, z);                       // coordenadas a partir do centro da porta
+  const cylZ = (r, l, s = 24) => new T.CylinderGeometry(r, r, l, s).rotateX(Math.PI / 2);
+  const em = (geo, m, p, pai = porta) => { const o = new T.Mesh(geo, m); o.position.copy(p); o.castShadow = true; pai.add(o); return o; };
+  const folha = bx(W, H, .016, cab, -X, 0, .008, porta); folha.userData.acao = 'porta';
+  { // gaxeta preta só em anel na borda interna (antes era uma chapa inteira e o lado de dentro da porta ficava todo preto)
+    const g = .022, m = mat(0x15171A, .05, .9), z = -.004;
+    for (const s of [-1, 1]) { bx(W - .1, g, .008, m, -X, s * (H / 2 - .05), z, porta); bx(g, H - .1, .008, m, -X + s * (X - .05), 0, z, porta); }
+    for (const s of [-1, 1]) { bx(W, .008, .026, cab, -X, s * (H / 2 - .004), -.013, porta); bx(.008, H, .026, cab, -X + s * (X - .004), 0, -.013, porta); }   // dobra de retorno
+  }
+  const etiqueta = (txt, x, y, w, fundo = '#E8E8E8', cor = '#1F2328', fs = 30) => em(new T.PlaneGeometry(w, w * .3), new T.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2, map: tex(200, 60, (c) => { c.fillStyle = fundo; c.fillRect(0, 0, 200, 60); c.fillStyle = cor; c.font = `bold ${fs}px Arial`; c.font = `bold ${Math.min(fs, fs * 184 / c.measureText(txt).width)}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 100, 32); }) }), dp(x, y, DZ + .0008));
+  { const placa = em(new T.PlaneGeometry(.5, .08), new T.MeshBasicMaterial({ map: tex(600, 96, (c) => { c.fillStyle = '#1F2328'; c.fillRect(0, 0, 600, 96); c.fillStyle = '#fff'; c.font = 'bold 40px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('PAINEL DE ACIONAMENTOS', 300, 50); }) }), dp(0, .62, DZ + .0008)); placa.userData.acao = 'porta'; }
+
+  // IHM Siemens KTP700 (mesmo modelo da bancada de nível) com a tela do processo de britagem
+  const telaC = document.createElement('canvas'); telaC.width = 960; telaC.height = 530;
+  const telaT = new T.CanvasTexture(telaC); telaT.colorSpace = T.SRGBColorSpace; telaT.anisotropy = 8;
+  const ihm = criarPeca('ihm'), KI = 1.65; ihm.objeto.scale.setScalar(KI);
+  ihm.objeto.position.copy(dp(0, .3 - .079 * KI, DZ - .0135 * KI)); porta.add(ihm.objeto);
+  ihm.api.usarTela(telaT); ihm.objeto.traverse(o => { o.userData.acao = 'ihm'; });
+
+  // sinaleiros: lente em domo com anel cromado e halo quando aceso
+  const haloT = tex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,255,255,.55)'); g.addColorStop(.6, 'rgba(255,255,255,.14)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+  const cromo = mat(0xD3D8DD, .85, .25);
   const lampadas = [['ENERGIZADO', 0x2EE07A], ['OPERANDO', 0xFFD21F], ['FALHA', 0xE0503C]].map(([t, c], i) => {
-    const x = -X - .2 + i * .2, m = mat(c, .1, .3, { emissive: c, emissiveIntensity: .05, transparent: true, opacity: .9 });
-    const l = new T.Mesh(new T.CylinderGeometry(.026, .026, .02, 24).rotateX(Math.PI / 2), m); l.position.set(x, .38, .026); porta.add(l);
-    const a = new T.Mesh(new T.CylinderGeometry(.032, .032, .006, 24).rotateX(Math.PI / 2), mat(0xD3D8DD, .85, .25)); a.position.set(x, .38, .019); porta.add(a);
-    const e = new T.Mesh(new T.PlaneGeometry(.12, .03), new T.MeshBasicMaterial({ map: tex(256, 64, (cx) => { cx.fillStyle = '#1F2328'; cx.fillRect(0, 0, 256, 64); cx.fillStyle = '#fff'; cx.font = 'bold 30px Arial'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(t, 128, 34); }) }));
-    e.position.set(x, .32, .0165); porta.add(e); return m;
+    const x = -.2 + i * .2, cOn = new T.Color(c), cOff = cOn.clone().multiplyScalar(.3);
+    const m = new T.MeshStandardMaterial({ color: cOff.clone(), emissive: c, emissiveIntensity: .05, roughness: .22, metalness: 0, transparent: true, opacity: .96 });
+    em(cylZ(.0285, .008, 32), cromo, dp(x, .02, DZ + .004)); em(cylZ(.0245, .013, 32), m, dp(x, .02, DZ + .0125));
+    const domo = em(new T.SphereGeometry(.0245, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), m, dp(x, .02, DZ + .019)); domo.scale.set(1, 1, .2);
+    const hm = new T.MeshBasicMaterial({ map: haloT, color: c, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const halo = em(new T.PlaneGeometry(.2, .2), hm, dp(x, .02, DZ + .04)); halo.castShadow = false; halo.renderOrder = 6; halo.raycast = () => {};
+    m.userData = { cOn, cOff, hm }; etiqueta(t, x, -.045, .15, '#E8E8E8', '#1F2328', 28); return m;
   });
-  { const b = new T.Mesh(new T.CylinderGeometry(.04, .04, .03, 32).rotateX(Math.PI / 2), mat(0xC62018, .1, .3)); b.position.set(-X, .16, .03); porta.add(b);
-    const f = new T.Mesh(new T.PlaneGeometry(.11, .11), mat(0xF0CF18, .05, .5)); f.position.set(-X, .16, .0165); porta.add(f); }
-  { const f = new T.Mesh(new T.BoxGeometry(.03, .08, .02), blk); f.position.set(-W + .06, 0, .02); porta.add(f); }   // fecho
+
+  // botões: LIGA (verde, I), DESLIGA (vermelho, O) e EMERGÊNCIA (cogumelo com trava)
+  const botoes = {};
+  const botao = (nome, txt, x, y, cor, grande) => {
+    const g = new T.Group(); g.position.copy(dp(x, y)); porta.add(g);
+    const preto = mat(0x15181C, .2, .5), cap = new T.Group(); g.add(cap);
+    if (grande) {
+      em(cylZ(.066, .004, 40), mat(0xF2C318, 0, .5), v3(0, 0, .002), g);
+      em(cylZ(.026, .018, 32), preto, v3(0, 0, .013), g);
+      cap.position.set(0, 0, .024);
+      const prof = [[0, .034], [.018, .0335], [.031, .0305], [.0405, .0235], [.0435, .0155], [.0415, .007], [.034, .002], [.022, .0005], [0, .0005]].map(p => new T.Vector2(p[0], p[1]));
+      em(new T.LatheGeometry(prof, 48).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: cor, roughness: .22, metalness: .05, side: T.DoubleSide }), v3(0, 0, 0), cap);
+    } else {
+      em(cylZ(.043, .008, 36), cromo, v3(0, 0, .004), g); em(cylZ(.034, .014, 32), preto, v3(0, 0, .009), g);
+      cap.position.set(0, 0, .014);
+      em(cylZ(.029, .024, 32), mat(cor, .05, .3), v3(0, 0, .012), cap);
+      const liga = nome === 'liga', sim = tex(64, 64, (c) => { c.strokeStyle = '#fff'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); if (liga) { c.moveTo(32, 12); c.lineTo(32, 52); } else c.arc(32, 32, 18, 0, 7); c.stroke(); });
+      em(new T.PlaneGeometry(.036, .036), new T.MeshBasicMaterial({ map: sim, transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), v3(0, 0, .0245), cap);
+    }
+    g.traverse(o => { o.userData.acao = nome; });
+    botoes[nome] = { cap, z0: cap.position.z, curso: grande ? .006 : .012 };
+    etiqueta(txt, x, y - (grande ? .1 : .068), grande ? .17 : .13);
+  };
+  botao('liga', 'LIGA', -.2, -.25, 0x1F9E48); botao('desliga', 'DESLIGA', 0, -.25, 0xC62018); botao('emerg', 'EMERGÊNCIA', .22, -.25, 0xD21F1A, true);
+  const aperta = (nome, on) => { const b = botoes[nome]; if (b) b.cap.position.z = b.z0 - (on ? b.curso : 0); };
+
+  // fechadura de 1/4 de volta e plaqueta de dados
+  { const p = dp(-.52, 0); em(cylZ(.02, .01, 24), mat(0x2A2F36, .4, .5), v3(p.x, p.y, DZ + .005)).userData.acao = 'porta'; em(cylZ(.013, .012, 20), cromo, v3(p.x, p.y, DZ + .012)).userData.acao = 'porta';
+    em(new T.BoxGeometry(.003, .016, .002), blk, v3(p.x, p.y, DZ + .0185)); }
+  { const np = em(new T.PlaneGeometry(.12, .06), new T.MeshBasicMaterial({ map: tex(256, 128, (c) => { c.fillStyle = '#C9CED3'; c.fillRect(0, 0, 256, 128); c.strokeStyle = '#7B838B'; c.lineWidth = 4; c.strokeRect(5, 5, 246, 118); c.fillStyle = '#1F2933'; c.font = 'bold 26px Arial'; c.textAlign = 'center'; c.fillText('QDA-01 · BRITAGEM', 128, 40); c.font = 'bold 22px Arial'; c.fillText('380 V · 60 Hz · IP54', 128, 72); c.font = '18px Arial'; c.fillText('SENAI · Eletromecânica', 128, 104); }) }), dp(.38, -.6, DZ + .0008)); np.userData.acao = 'porta'; }
+  // dobradiças (tambor e folha) no lado direito
+  for (const sy of [-.5, 0, .5]) { bx(.03, .08, .003, cromo, X - .016, Y + sy, D - .0015); const b = new T.Mesh(new T.CylinderGeometry(.008, .008, .08, 14), cromo); b.position.set(X + .002, Y + sy, D + .004); pn.add(b); }
+
+  // tela da IHM: visão geral dos três acionamentos (desenhada em 960 × 530)
+  const txt = (c, s, x, y, px, cor = '#111', al = 'left', peso = 'bold') => { c.fillStyle = cor; c.font = `${peso} ${px}px Arial`; c.textAlign = al; c.textBaseline = 'middle'; c.fillText(s, x, y); };
+  const fmt = (v, d = 1) => v.toFixed(d).replace('.', ',');
+  function desenhaTela(s) {
+    const c = telaC.getContext('2d');
+    c.fillStyle = '#DDE2E8'; c.fillRect(0, 0, 960, 530);
+    c.fillStyle = '#1E3A5F'; c.fillRect(0, 0, 960, 66); txt(c, 'Britagem · Visão geral', 24, 34, 32, '#fff');
+    const [st, cor] = s.emerg ? ['EMERGÊNCIA', '#E04040'] : s.falha ? ['FALHA', '#E04040'] : s.rodando ? ['OPERANDO', '#1EA65A'] : ['PRONTO', '#6B7686'];
+    c.fillStyle = cor; c.fillRect(706, 12, 236, 42); txt(c, st, 824, 34, 26, '#fff', 'center');
+    const linhas = [['U1 · Britador', s.hzBrita, `${Math.round(s.rpm)} rpm · ${fmt(s.corrente)} A · carga ${Math.round(s.carga)} %`], ['U2 · Esteira de brita', s.hzBrita, s.hzBrita > .1 ? 'transportando' : 'parada'], ['U3 · Alimentação', s.hzAlim, s.hzAlim > .1 ? 'alimentando a moega' : 'parada']];
+    linhas.forEach(([nome, hz, info], i) => {
+      const y = 84 + i * 128, on = hz > .1;
+      c.fillStyle = '#fff'; c.fillRect(20, y, 920, 114); c.strokeStyle = '#B4BCC8'; c.lineWidth = 2; c.strokeRect(20, y, 920, 114);
+      c.fillStyle = on ? '#1EA65A' : '#9AA3AF'; c.beginPath(); c.arc(66, y + 57, 28, 0, 7); c.fill(); txt(c, 'M', 66, y + 58, 28, '#fff', 'center');
+      txt(c, nome, 112, y + 34, 28, '#1E3A5F'); txt(c, info, 112, y + 82, 23, '#3B4452', 'left', '');
+      txt(c, fmt(hz) + ' Hz', 900, y + 46, 46, '#111', 'right');
+      c.fillStyle = '#D5DBE3'; c.fillRect(620, y + 86, 280, 12); c.fillStyle = '#2C8BE0'; c.fillRect(620, y + 86, 280 * Math.min(1, hz / 60), 12);
+    });
+    txt(c, `Referência ${fmt(s.ref)} Hz`, 24, 500, 24, '#3B4452', 'left', '');
+    txt(c, s.emerg ? 'Destrave o botão de emergência para ligar' : 'LIGA / DESLIGA na porta do painel', 936, 500, 22, s.emerg ? '#C62018' : '#3B4452', 'right', '');
+    telaT.needsUpdate = true;
+  }
+
+  // abrir/fechar a porta com animação
+  let aberta = false, ang = 0, emerg = false, comando = () => {};
+  const ABERTA = 1.95;
 
   // estado: energia, inversores, contatores, CLP e sinaleiros
   const lcdBrita = { principal: '0.0', unidade: 'Hz', rem: true }, lcdAlim = { principal: '0.0', unidade: 'Hz', rem: true };
   inversores[1].objeto.userData.lcd = () => lcdBrita; inversores[2].objeto.userData.lcd = () => lcdAlim;
-  let antes = '';
+  let antes = '', antesTela = '', tTela = 0;
   return {
     objeto: pn,
     saidas: [-.06, 0, .06].map(x => v3(x, Y + H / 2, .16)),   // prensa-cabos no teto, um por inversor
-    atualiza({ energizado, falha, rodando, hzBrita, hzAlim }) {
+    get aberta() { return aberta; },
+    abrir(v = !aberta) { aberta = v; },
+    aoComando(fn) { comando = fn; },
+    // clique num objeto do painel: porta, botões ou IHM. Devolve true se o clique foi do painel.
+    clique(o) {
+      while (o && !o.userData.acao) o = o.parent;
+      const a = o?.userData.acao; if (!a) return false;
+      if (a === 'porta') { aberta = !aberta; comando('porta', aberta); }
+      else if (a === 'emerg') { emerg = !emerg; aperta('emerg', emerg); comando('emerg', emerg); }
+      else if (a === 'liga' || a === 'desliga') { aperta(a, true); setTimeout(() => aperta(a, false), 180); comando(a); }
+      else if (a === 'ihm') comando('ihm');
+      return true;
+    },
+    atualiza({ energizado, falha, rodando, hzBrita, hzAlim, rpm = 0, corrente = 0, carga = 0, ref = 0, dt = .016 }) {
+      ang += ((aberta ? ABERTA : 0) - ang) * Math.min(1, dt * 3.5); porta.rotation.y = ang;
+      // tela da IHM: no máximo 5 vezes por segundo e só quando algo muda
+      tTela += dt;
+      if (tTela > .2) { tTela = 0; const k = [energizado, falha, emerg, rodando, hzBrita.toFixed(1), hzAlim.toFixed(1), Math.round(rpm), corrente.toFixed(1), Math.round(carga), ref].join();
+        if (k !== antesTela) { antesTela = k; ihm.controle('ligada', energizado ? 1 : 0); if (energizado) desenhaTela({ falha, emerg, rodando, hzBrita, hzAlim, rpm, corrente, carga, ref }); } }
       const ap = { apagado: true };
       Object.assign(lcdBrita, energizado ? { apagado: false, principal: hzBrita.toFixed(1), run: hzBrita > .1, barra: hzBrita / 60 } : ap);
       Object.assign(lcdAlim, energizado ? { apagado: false, principal: hzAlim.toFixed(1), run: hzAlim > .1, barra: hzAlim / 60 } : ap);
       inversores.forEach(p => p.objeto.userData.desenhar?.());
-      const chave = [energizado, falha, rodando, hzBrita > .1, hzAlim > .1].join();
+      const chave = [energizado, falha, rodando, emerg, hzBrita > .1, hzAlim > .1].join();
       if (chave === antes) return; antes = chave;
       contatores.forEach(p => p.controle('bobina', energizado ? 1 : 0));
       fonte.controle('alimentada', energizado ? 1 : 0);
       clp.controle('run', energizado ? 1 : 0); clp.controle('es', energizado && (rodando || hzAlim > .1) ? 1 : 0);
-      [energizado, rodando, falha].forEach((on, i) => { lampadas[i].emissiveIntensity = on ? 1.6 : .05; });
+      [energizado, rodando, falha || emerg].forEach((on, i) => { const m = lampadas[i], u = m.userData; m.emissiveIntensity = on ? 3.2 : .05; m.color.copy(on ? u.cOn : u.cOff); u.hm.opacity = on ? .85 : 0; });
     },
   };
 }
