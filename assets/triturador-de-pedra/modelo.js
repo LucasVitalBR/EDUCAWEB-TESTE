@@ -276,7 +276,8 @@ Biblioteca.registrar({
       caixa(s * GW / 2 + GX, s * (GW / 2 + 0.04) + GX, 0, 0.012, -GD / 2, GD / 2, amarelo, g, 0.002); }
     const fino = mat(0x6E6860, 0.05, 0.95);
     // brita em InstancedMesh (graúda e fina): muitos grãos com poucas chamadas de desenho, para a esteira sair cheia
-    const britaGeo = new T.BoxGeometry(0.02, 0.016, 0.018), graos = [], ySaida = 0.33 + HP, NG = 1100;
+    const britaGeo = new T.DodecahedronGeometry(0.0105, 0).scale(1, 0.78, 0.88),   // pedra arredondada com faces (mesmo tamanho do cubo antigo)
+       graos = [], ySaida = 0.33 + HP, NG = 1100;
     const VAZAO = 175;                                         // grãos por segundo na rotação nominal (enche a esteira toda)
     let emitir = 0, prox = 0;
     const nFino = Math.round(NG / 3), imG = new T.InstancedMesh(britaGeo, brita, NG - nFino), imF = new T.InstancedMesh(britaGeo, fino, nFino);
