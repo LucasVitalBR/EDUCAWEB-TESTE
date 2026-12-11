@@ -170,7 +170,7 @@ export function criarCena(canvas) {
     if (d.lengthSq()) { d.normalize().multiplyScalar(v); camera.position.add(d); ctl.target.add(d); }
   }
 
-  let tempo = 0;
+  let tempo = 0, sentidoPeca = 1;
   return {
     vista,
     aoComando: (fn) => painel.aoComando(fn),
@@ -181,6 +181,7 @@ export function criarCena(canvas) {
       resize();
       tempo += dt; animarSala(tempo);
       peca.controle('vel', Math.min(1.2, Math.abs(wm) / 185));   // 1 = rotação nominal (mostrada em câmera lenta)
+      if (Math.abs(wm) > .5 && Math.sign(wm) !== sentidoPeca) { sentidoPeca = Math.sign(wm); peca.controle('sentido', sentidoPeca); }   // sentido real do eixo (inclui fases trocadas na saída)
       peca.animar(dt);
       const entraram = material.atualiza(dt, { alimentando: Math.abs(wm) > 15 && !vib, vel: Math.abs(wm) / 185, carga });
       const sh = ((carga > .05 ? carga * .006 : 0) * Math.min(1, Math.abs(wm) / 20) + vib * .04) / (ESC * AMPLIA);

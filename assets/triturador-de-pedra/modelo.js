@@ -33,7 +33,7 @@ Biblioteca.registrar({
     const tela = new T.MeshStandardMaterial({ map: telaTex, alphaTest: 0.5, side: T.DoubleSide, metalness: 0.3, roughness: 0.5 });
     const cheekMat = mat(0xF2B300, 0.3, 0.48, { transparent: true });                                      // chapa lateral do lado +Z (fica transparente no corte)
 
-    const est = { ligado: 0, abertura: 80, corte: 0, protetor: 1, pedras: 1, th: 0, vel: 0, velExt: -1 };   // velExt >= 0: rotação imposta pelo simulador (1 = 1,5 golpes/s)
+    const est = { ligado: 0, abertura: 80, corte: 0, protetor: 1, pedras: 1, th: 0, vel: 0, velExt: -1, sentido: 1 };   // sentido: 1 = horário, −1 = anti-horário (motor, polias e eixo excêntrico)   // velExt >= 0: rotação imposta pelo simulador (1 = 1,5 golpes/s)
 
     /* ---------- base em perfil I ---------- */
     const perfilI = (x0, x1, z, h = 0.18, b = 0.12) => { const y0 = 0.06; caixa(x0, x1, y0, y0 + 0.016, z - b / 2, z + b / 2, azul, g, 0.003); caixa(x0, x1, y0 + h - 0.016, y0 + h, z - b / 2, z + b / 2, azul, g, 0.003); caixa(x0, x1, y0, y0 + h, z - 0.008, z + 0.008, azul, g, 0.002); };
@@ -277,8 +277,8 @@ Biblioteca.registrar({
     const fino = mat(0x6E6860, 0.05, 0.95);
     // brita em InstancedMesh: pedriscos pequenos e arredondados (icosaedro achatado, cada um com proporção própria),
     // muitos grãos com poucas chamadas de desenho para a esteira sair cheia
-    const britaGeo = new T.IcosahedronGeometry(0.0055, 1), graos = [], ySaida = 0.33 + HP, NG = 1900;
-    const VAZAO = 300;                                         // grãos por segundo na rotação nominal (enche a esteira toda)
+    const britaGeo = new T.IcosahedronGeometry(0.0068, 1), graos = [], ySaida = 0.33 + HP, NG = 5200;
+    const VAZAO = 900;                                         // grãos por segundo na rotação nominal (enche a esteira toda)
     let emitir = 0, prox = 0;
     const nFino = Math.round(NG / 3), imG = new T.InstancedMesh(britaGeo, brita, NG - nFino), imF = new T.InstancedMesh(britaGeo, fino, nFino);
     for (const im of [imG, imF]) { im.frustumCulled = false; im.castShadow = true; im.userData.movel = true; im.instanceMatrix.setUsage(T.DynamicDrawUsage); britaG.add(im); }
@@ -321,12 +321,13 @@ Biblioteca.registrar({
         ctl("protetor", "Protetor das correias", "protetor", 0, 1, 1, 1),
         ctl("pedras", "Pedras e brita", "pedras", 0, 1, 1, 1),
         ctl("vel", "Rotação imposta (−1 = livre)", "velExt", -1, 2, 0.01, -1),
+        ctl("sentido", "Sentido de giro (1 horário, −1 anti-horário)", "sentido", -1, 1, 2, 1),
       ],
       animar(dt) {
         dt = Math.min(dt, 0.1);
         if (est.velExt >= 0) est.vel = est.velExt; else est.vel += ((est.ligado ? 1 : 0) - est.vel) * Math.min(1, dt * 1.2);
         const w = est.vel * 2 * PI * 1.5;
-        est.th -= w * dt; polia.rotation.z -= w * dt * RV / RP;
+        const ws = w * (est.sentido < 0 ? -1 : 1); est.th -= ws * dt; polia.rotation.z -= ws * dt * RV / RP;   // as esteiras têm motores próprios: não invertem
         posicionar();
         motoredutores.forEach(m => { m.controle("vel", est.vel); m.animar(dt); });
         texturas.forEach(t => t.offset.x -= est.vel * VB * dt / 0.2); peneira.position.y = (PN[1] + PN[3]) / 2 + Math.sin(est.th * 4) * 0.004 * est.vel;
@@ -336,7 +337,7 @@ Biblioteca.registrar({
           if (1.8 * u.r < ab || u.r < 0.02) { const o = fx.lista.shift(); o.userData = { r: 0.1 + sorteio() * 0.025, j: sorteio() * 6 }; fx.lista.push(o); } }
         arrumar(0.004 * est.vel);
         // vazão contínua: solta grãos num ritmo constante (proporcional à rotação), sem ondas e sem esteira vazia
-        // passo 7 (primo com 1900) ao escolher o próximo grão: mistura finos e graúdos
+        // passo 7 (primo com 5200) ao escolher o próximo grão: mistura finos e graúdos
         if (est.vel > 0.05) { emitir += VAZAO * est.vel * dt;
           for (let n = 0; emitir >= 1 && n < NG; n++) { const u = graos[prox]; prox = (prox + 7) % NG; if (u.f !== "espera") continue; emitir -= 1;
             Object.assign(u, { f: "cai", x: 0.73 + (sorteio() - 0.5) * ab, y: ySaida, z: (sorteio() - 0.5) * 0.44, vy: 0, alvo: "peneira" }); }
@@ -352,7 +353,7 @@ Biblioteca.registrar({
           else if (u.f === "voa") { u.x += u.vx * dt; u.z += u.vz * dt; u.vy -= 9.8 * dt; u.y += u.vy * dt; if (u.y < 0.012) u.f = "espera"; }
           if (u.f === "espera") continue;
           if (u.f !== "esteira") u.rx += dt * 6;
-          u.im.setMatrixAt(u.i, mG.compose(pG.set(u.x, u.y - 0.006 + 0.0055 * u.k * u.sy, u.z), qG.setFromEuler(eG.set(u.f === "esteira" ? 0 : u.rx, u.ry, 0)), sG.set(u.k * u.sx, u.k * u.sy, u.k * u.sz))); }
+          u.im.setMatrixAt(u.i, mG.compose(pG.set(u.x, u.y - 0.006 + 0.0068 * u.k * u.sy, u.z), qG.setFromEuler(eG.set(u.f === "esteira" ? 0 : u.rx, u.ry, 0)), sG.set(u.k * u.sx, u.k * u.sy, u.k * u.sz))); }
         imG.instanceMatrix.needsUpdate = imF.instanceMatrix.needsUpdate = true;
       },
     };
