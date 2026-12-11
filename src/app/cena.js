@@ -87,7 +87,9 @@ export function criarCena(canvas) {
   function vista(nome) {
     const v = VISTAS[nome];
     let alvo, pos;
-    if (nome === 'painel') {   // painel de acionamentos na parede: de frente, um pouco de cima
+    if (nome === 'ihmpainel') {   // tela da IHM da porta, de perto (fecha a porta)
+      painel.abrir(false); [alvo, pos] = painel.focoIHM(.62);
+    } else if (nome === 'painel') {   // painel de acionamentos na parede: de frente, um pouco de cima
       painel.objeto.updateMatrixWorld(true);
       alvo = painel.objeto.localToWorld(new THREE.Vector3(0, 1.3, .2));
       const frente = painel.objeto.localToWorld(new THREE.Vector3(.12, 1.55, 1.2)).sub(alvo).normalize();
@@ -114,9 +116,9 @@ export function criarCena(canvas) {
   { const ray = new THREE.Raycaster(), p = new THREE.Vector2(); let ini = null;
     const acerta = (e) => { const r = canvas.getBoundingClientRect(); p.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(p, camera); return ray.intersectObject(painel.objeto, true).find(h => h.object.visible); };
     canvas.addEventListener('pointerdown', (e) => { ini = e.button === 0 ? [e.clientX, e.clientY] : null; });
-    canvas.addEventListener('pointerup', (e) => { if (!ini || Math.hypot(e.clientX - ini[0], e.clientY - ini[1]) > 5) return; ini = null; const h = acerta(e); if (h) painel.clique(h.object); });
+    canvas.addEventListener('pointerup', (e) => { if (!ini || Math.hypot(e.clientX - ini[0], e.clientY - ini[1]) > 5) return; ini = null; const h = acerta(e); if (h) painel.clique(h); });
     let tMov = 0;
-    canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - tMov < 80) return; tMov = performance.now(); let o = acerta(e)?.object; while (o && !o.userData.acao) o = o.parent; canvas.style.cursor = o && o.userData.acao !== 'ihm' ? 'pointer' : ''; }); }
+    canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - tMov < 80) return; tMov = performance.now(); let o = acerta(e)?.object; while (o && !o.userData.acao) o = o.parent; canvas.style.cursor = o ? 'pointer' : ''; }); }
   ctl.addEventListener('start', () => { anim = null; });
 
   // limites da câmera (em metros da sala, como no clampCam da bancada de nível)
@@ -183,7 +185,7 @@ export function criarCena(canvas) {
       const entraram = material.atualiza(dt, { alimentando: Math.abs(wm) > 15 && !vib, vel: Math.abs(wm) / 185, carga });
       const sh = ((carga > .05 ? carga * .006 : 0) * Math.min(1, Math.abs(wm) / 20) + vib * .04) / (ESC * AMPLIA);
       peca.objeto.position.set((Math.random() - .5) * sh, 0, (Math.random() - .5) * sh);
-      painel.atualiza({ dt, energizado: !!el.energizado, falha: !!el.falha, rodando: Math.abs(wm) > 5, hzBrita: 60 * Math.min(1, Math.abs(wm) / 185), hzAlim: 60 * material.velMotor(), rpm: Math.abs(el.rpm || 0), corrente: el.corrente || 0, carga: el.carga || 0, ref: el.ref || 0 });
+      painel.atualiza({ dt, energizado: !!el.energizado, falha: !!el.falha, rodando: Math.abs(wm) > 5, hzBrita: 60 * Math.min(1, Math.abs(wm) / 185), hzAlim: 60 * material.velMotor(), rpm: Math.abs(el.rpm || 0), corrente: el.corrente || 0, carga: el.carga || 0, ref: el.ref || 0, hz: Math.abs(el.hz || 0), estado: el.estado, sentido: el.sentido, alarme: el.alarme });
       passoVista(dt); anda(Math.min(dt, .05)); ctl.update(); clampCam(); renderer.render(scene, camera);
       return entraram;
     },

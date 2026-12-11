@@ -183,28 +183,99 @@ export function criarPainel() {
   // dobradiças (tambor e folha) no lado direito
   for (const sy of [-.5, 0, .5]) { bx(.03, .08, .003, cromo, X - .016, Y + sy, D - .0015); const b = new T.Mesh(new T.CylinderGeometry(.008, .008, .08, 14), cromo); b.position.set(X + .002, Y + sy, D + .004); pn.add(b); }
 
-  // tela da IHM: visão geral dos três acionamentos (desenhada em 960 × 530)
+  // tela da IHM (960 × 530): abas F1 Geral, F2 Comando, F3 Gráfico e F4 Alarmes; toque nas abas, nos botões da tela ou nas teclas F
   const txt = (c, s, x, y, px, cor = '#111', al = 'left', peso = 'bold') => { c.fillStyle = cor; c.font = `${peso} ${px}px Arial`; c.textAlign = al; c.textBaseline = 'middle'; c.fillText(s, x, y); };
   const fmt = (v, d = 1) => v.toFixed(d).replace('.', ',');
+  const ABAS = ['Geral', 'Comando', 'Gráfico', 'Alarmes'];
+  let pagina = 0, toques = [], ult = null, alvoToque = null, tToque = 0;
+  const hist = [], JAN = 60;                                 // últimos 60 s, uma amostra a cada 0,5 s
+  const alarmes = []; let antesAl = '';                      // histórico de alarmes (entrada e saída)
+  const relogio = () => { const d = new Date(); return d.toTimeString().slice(0, 8); };
+  const botaoTela = (c, id, x, y, w, h, rot, fundo, cor = '#fff', ativo = true) => {
+    const ap = alvoToque === id && performance.now() - tToque < 220;
+    c.fillStyle = ativo ? fundo : '#B9C1CC'; c.fillRect(x, y + (ap ? 3 : 0), w, h); c.fillStyle = 'rgba(0,0,0,.25)'; if (!ap) c.fillRect(x, y + h - 5, w, 5);
+    txt(c, rot, x + w / 2, y + h / 2 + (ap ? 3 : 0), Math.min(30, h * .42), ativo ? cor : '#6B7686', 'center');
+    toques.push({ id, x, y, w, h });
+  };
+  const estadoTxt = (s) => s.emerg ? ['EMERGÊNCIA', '#E04040'] : s.falha ? ['FALHA', '#E04040'] : !s.energizado ? ['SEM ENERGIA', '#6B7686']
+    : s.estado === 'operando' ? (s.hz < s.ref - .2 ? ['ACELERANDO', '#E08A1E'] : ['OPERANDO', '#1EA65A']) : s.estado === 'parando' ? ['DESACELERANDO', '#E08A1E'] : ['PRONTO', '#6B7686'];
   function desenhaTela(s) {
-    const c = telaC.getContext('2d');
+    const c = telaC.getContext('2d'); toques = [];
     c.fillStyle = '#DDE2E8'; c.fillRect(0, 0, 960, 530);
-    c.fillStyle = '#1E3A5F'; c.fillRect(0, 0, 960, 66); txt(c, 'Britagem · Visão geral', 24, 34, 32, '#fff');
-    const [st, cor] = s.emerg ? ['EMERGÊNCIA', '#E04040'] : s.falha ? ['FALHA', '#E04040'] : s.rodando ? ['OPERANDO', '#1EA65A'] : ['PRONTO', '#6B7686'];
-    c.fillStyle = cor; c.fillRect(706, 12, 236, 42); txt(c, st, 824, 34, 26, '#fff', 'center');
-    const linhas = [['U1 · Britador', s.hzBrita, `${Math.round(s.rpm)} rpm · ${fmt(s.corrente)} A · carga ${Math.round(s.carga)} %`], ['U2 · Esteira de brita', s.hzBrita, s.hzBrita > .1 ? 'transportando' : 'parada'], ['U3 · Alimentação', s.hzAlim, s.hzAlim > .1 ? 'alimentando a moega' : 'parada']];
-    linhas.forEach(([nome, hz, info], i) => {
-      const y = 84 + i * 128, on = hz > .1;
-      c.fillStyle = '#fff'; c.fillRect(20, y, 920, 114); c.strokeStyle = '#B4BCC8'; c.lineWidth = 2; c.strokeRect(20, y, 920, 114);
-      c.fillStyle = on ? '#1EA65A' : '#9AA3AF'; c.beginPath(); c.arc(66, y + 57, 28, 0, 7); c.fill(); txt(c, 'M', 66, y + 58, 28, '#fff', 'center');
-      txt(c, nome, 112, y + 34, 28, '#1E3A5F'); txt(c, info, 112, y + 82, 23, '#3B4452', 'left', '');
-      txt(c, fmt(hz) + ' Hz', 900, y + 46, 46, '#111', 'right');
-      c.fillStyle = '#D5DBE3'; c.fillRect(620, y + 86, 280, 12); c.fillStyle = '#2C8BE0'; c.fillRect(620, y + 86, 280 * Math.min(1, hz / 60), 12);
-    });
-    txt(c, `Referência ${fmt(s.ref)} Hz`, 24, 500, 24, '#3B4452', 'left', '');
-    txt(c, s.emerg ? 'Destrave o botão de emergência para ligar' : 'LIGA / DESLIGA na porta do painel', 936, 500, 22, s.emerg ? '#C62018' : '#3B4452', 'right', '');
+    // abas
+    c.fillStyle = '#1E3A5F'; c.fillRect(0, 0, 960, 62);
+    ABAS.forEach((a, i) => { const x = 6 + i * 170, on = i === pagina; c.fillStyle = on ? '#DDE2E8' : '#2C4D78'; c.fillRect(x, 8, 164, 54); txt(c, `F${i + 1} ${a}`, x + 82, 36, 25, on ? '#1E3A5F' : '#fff', 'center'); toques.push({ id: 'aba' + i, x, y: 0, w: 164, h: 62 }); });
+    const [st, cor] = estadoTxt(s); c.fillStyle = cor; c.fillRect(698, 12, 250, 40); txt(c, st, 823, 33, st.length > 11 ? 21 : 25, '#fff', 'center');
+    const y0 = 74;
+    if (pagina === 0) {
+      const linhas = [['U1 · Britador', s.hzBrita, `${Math.round(s.rpm)} rpm · ${fmt(s.corrente)} A · carga ${Math.round(s.carga)} %`], ['U2 · Esteira de brita', s.hzBrita, s.hzBrita > .1 ? 'transportando' : 'parada'], ['U3 · Alimentação', s.hzAlim, s.hzAlim > .1 ? 'alimentando a moega' : 'parada']];
+      linhas.forEach(([nome, hz, info], i) => {
+        const y = y0 + 6 + i * 128, on = hz > .1;
+        c.fillStyle = '#fff'; c.fillRect(20, y, 920, 114); c.strokeStyle = '#B4BCC8'; c.lineWidth = 2; c.strokeRect(20, y, 920, 114);
+        c.fillStyle = on ? '#1EA65A' : '#9AA3AF'; c.beginPath(); c.arc(66, y + 57, 28, 0, 7); c.fill(); txt(c, 'M', 66, y + 58, 28, '#fff', 'center');
+        txt(c, nome, 112, y + 34, 28, '#1E3A5F'); txt(c, info, 112, y + 82, 23, '#3B4452', 'left', '');
+        txt(c, fmt(hz) + ' Hz', 900, y + 46, 46, '#111', 'right');
+        c.fillStyle = '#D5DBE3'; c.fillRect(620, y + 86, 280, 12); c.fillStyle = '#2C8BE0'; c.fillRect(620, y + 86, 280 * Math.min(1, hz / 60), 12);
+      });
+      txt(c, `Referência ${fmt(s.ref)} Hz · sentido ${s.sentido < 0 ? 'anti-horário' : 'horário'}`, 24, 505, 23, '#3B4452', 'left', '');
+      txt(c, 'F2 para comandar pela IHM', 936, 505, 22, '#3B4452', 'right', '');
+    } else if (pagina === 1) {
+      // mostradores do britador
+      [['Frequência', fmt(s.hz) + ' Hz'], ['Rotação', Math.round(s.rpm) + ' rpm'], ['Corrente', fmt(s.corrente) + ' A'], ['Carga', Math.round(s.carga) + ' %']].forEach(([n, v], i) => {
+        const x = 20 + i * 232; c.fillStyle = '#fff'; c.fillRect(x, y0 + 6, 220, 104); c.strokeStyle = '#B4BCC8'; c.lineWidth = 2; c.strokeRect(x, y0 + 6, 220, 104);
+        txt(c, n, x + 14, y0 + 32, 22, '#3B4452', 'left', ''); txt(c, v, x + 206, y0 + 78, 38, '#111', 'right');
+      });
+      const pode = s.energizado && !s.emerg;
+      botaoTela(c, 'liga', 20, 200, 290, 110, 'I  LIGA', '#1F9E48', '#fff', pode && !s.falha);
+      botaoTela(c, 'desliga', 335, 200, 290, 110, 'O  DESLIGA', '#C62018', '#fff', s.energizado);
+      botaoTela(c, 'reset', 650, 200, 290, 110, 'RESET', '#E8A21A', '#111', s.energizado && s.falha);
+      // referência e sentido
+      c.fillStyle = '#fff'; c.fillRect(20, 330, 450, 150); c.strokeStyle = '#B4BCC8'; c.strokeRect(20, 330, 450, 150);
+      txt(c, 'Referência', 38, 356, 22, '#3B4452', 'left', '');
+      botaoTela(c, 'ref-', 38, 380, 100, 84, '−5', '#2C4D78', '#fff', s.energizado);
+      txt(c, fmt(s.ref) + ' Hz', 245, 424, 42, '#111', 'center');
+      botaoTela(c, 'ref+', 352, 380, 100, 84, '+5', '#2C4D78', '#fff', s.energizado);
+      c.fillStyle = '#fff'; c.fillRect(490, 330, 450, 150); c.strokeStyle = '#B4BCC8'; c.strokeRect(490, 330, 450, 150);
+      txt(c, 'Sentido de giro', 508, 356, 22, '#3B4452', 'left', '');
+      botaoTela(c, 'horario', 508, 380, 200, 84, 'Horário', s.sentido >= 0 ? '#EE7A10' : '#8C99AD', '#fff', s.energizado);
+      botaoTela(c, 'anti', 722, 380, 200, 84, 'Anti-horário', s.sentido < 0 ? '#EE7A10' : '#8C99AD', '#fff', s.energizado);
+      txt(c, s.emerg ? 'Emergência acionada: destrave o botão da porta para ligar' : s.falha ? 'Falha ativa: toque em RESET' : 'Toque nos botões da tela', 480, 508, 22, s.emerg || s.falha ? '#C62018' : '#3B4452', 'center', '');
+    } else if (pagina === 2) {
+      // tendência: referência e frequência (Hz), carga (%) na mesma escala 0 a 150 e corrente (A) no eixo da direita
+      const gx = 70, gy = y0 + 46, gw = 800, gh = 370, iMax = Math.max(20, Math.ceil(Math.max(0, ...hist.map(h => h.i)) / 10) * 10);
+      c.fillStyle = '#fff'; c.fillRect(gx, gy, gw, gh);
+      c.strokeStyle = '#C9D1DB'; c.lineWidth = 1;
+      for (let v = 0; v <= 150; v += 30) { const y = gy + gh - v / 150 * gh; c.beginPath(); c.moveTo(gx, y); c.lineTo(gx + gw, y); c.stroke(); txt(c, String(v), gx - 8, y, 18, '#3B4452', 'right', ''); txt(c, fmt(v / 150 * iMax, 0), gx + gw + 8, y, 18, '#B04A12', 'left', ''); }
+      for (let t = 0; t <= JAN; t += 10) { const x = gx + gw - t / JAN * gw; txt(c, t ? `-${t} s` : 'agora', x, gy + gh + 18, 16, '#3B4452', 'center', ''); }
+      const serie = (k, cor, esc = 1, tr = []) => { c.strokeStyle = cor; c.lineWidth = 3.5; c.setLineDash(tr); c.beginPath(); hist.forEach((h, i) => { const x = gx + gw - (hist.length - 1 - i) * .5 / JAN * gw, y = gy + gh - Math.min(150, h[k] * esc) / 150 * gh; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); c.setLineDash([]); };
+      serie('r', '#8C99AD', 1, [10, 8]); serie('c', '#1EA65A'); serie('i', '#E0702A', 150 / iMax); serie('f', '#1F6FD0');
+      [['Ref. (Hz)', '#8C99AD'], ['Freq. (Hz)', '#1F6FD0'], ['Carga (%)', '#1EA65A'], ['Corrente (A) →', '#E0702A']].forEach(([n, cor], i) => { const x = 80 + i * 200; c.fillStyle = cor; c.fillRect(x, y0 + 16, 26, 8); txt(c, n, x + 34, y0 + 20, 20, '#1F2328', 'left', ''); });
+    } else {
+      const ativos = [];
+      if (s.emerg) ativos.push('Botão de EMERGÊNCIA acionado na porta do painel');
+      if (s.falha) ativos.push(`Falha no inversor U1 · britador${s.alarme ? ' — ' + s.alarme : ''}`);
+      if (!s.energizado) ativos.push('Painel sem energia (disjuntor ou contator desligado)');
+      txt(c, 'Alarmes ativos', 24, y0 + 22, 24, '#1E3A5F');
+      (ativos.length ? ativos : ['Nenhum alarme ativo']).slice(0, 3).forEach((a, i) => { const y = y0 + 42 + i * 56; c.fillStyle = ativos.length ? '#F4C04B' : '#BFE3C6'; c.fillRect(20, y, 920, 48); txt(c, a, 36, y + 25, 22, '#111', 'left', ''); });
+      txt(c, 'Histórico', 24, 312, 24, '#1E3A5F');
+      c.fillStyle = '#fff'; c.fillRect(20, 330, 920, 186);
+      alarmes.slice(0, 5).forEach(([h, m, on], i) => { const y = 350 + i * 36; txt(c, h, 36, y, 20, '#3B4452', 'left', ''); c.fillStyle = on ? '#E04040' : '#1EA65A'; c.fillRect(150, y - 9, 18, 18); txt(c, m, 182, y, 20, '#111', 'left', ''); });
+      if (!alarmes.length) txt(c, 'Sem registros', 36, 350, 20, '#6B7686', 'left', '');
+    }
     telaT.needsUpdate = true;
   }
+  // toque na IHM: ponto do clique em mm no modelo → tecla F ou coordenada da tela
+  const mmX = px => (px - 233.5) * .5132, mmY = py => (418 - py) * .5;
+  function toqueIHM(ponto) {
+    if (!ult || !ult.energizado) return;
+    const p = ihm.objeto.worldToLocal(ponto.clone()).multiplyScalar(1000);
+    if (Math.abs(p.y - mmY(380)) < 9) { const i = Math.round((p.x / .5132 + 233.5 - 101) / 38.75); if (i >= 0 && i < ABAS.length) irPagina(i); return; }
+    const u = (p.x - mmX(82)) / (mmX(389) - mmX(82)) * 960, v = (mmY(163) - p.y) / (mmY(163) - mmY(337)) * 530;
+    const t = toques.find(b => u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h); if (!t) return;
+    if (t.id.startsWith('aba')) { irPagina(+t.id.slice(3)); return; }
+    alvoToque = t.id; tToque = performance.now(); comando('ihm-' + t.id); antesTela = ''; setTimeout(() => { antesTela = ''; }, 240);
+  }
+  const irPagina = (i) => { pagina = i; ihm.api.marcarTecla(i); antesTela = ''; };
 
   // abrir/fechar a porta com animação
   let aberta = false, ang = 0, emerg = false, comando = () => {};
@@ -213,29 +284,42 @@ export function criarPainel() {
   // estado: energia, inversores, contatores, CLP e sinaleiros
   const lcdBrita = { principal: '0.0', unidade: 'Hz', rem: true }, lcdAlim = { principal: '0.0', unidade: 'Hz', rem: true };
   inversores[1].objeto.userData.lcd = () => lcdBrita; inversores[2].objeto.userData.lcd = () => lcdAlim;
-  let antes = '', antesTela = '', tTela = 0;
+  let antes = '', antesTela = '', tTela = 0, tHist = 0;
   return {
     objeto: pn,
     saidas: [-.06, 0, .06].map(x => v3(x, Y + H / 2, .16)),   // prensa-cabos no teto, um por inversor
     get aberta() { return aberta; },
     abrir(v = !aberta) { aberta = v; },
+    // ponto no centro da tela da IHM e ponto à frente dela (com a porta fechada), em coordenadas do mundo
+    focoIHM(dist) { const r = porta.rotation.y; porta.rotation.y = 0; porta.updateMatrixWorld(true); const a = porta.localToWorld(dp(0, .3)), b = porta.localToWorld(dp(0, .32, DZ + dist)); porta.rotation.y = r; porta.updateMatrixWorld(true); return [a, b]; },
     aoComando(fn) { comando = fn; },
     // clique num objeto do painel: porta, botões ou IHM. Devolve true se o clique foi do painel.
-    clique(o) {
-      while (o && !o.userData.acao) o = o.parent;
+    clique(hit) {
+      let o = hit.object; while (o && !o.userData.acao) o = o.parent;
       const a = o?.userData.acao; if (!a) return false;
       if (a === 'porta') { aberta = !aberta; comando('porta', aberta); }
       else if (a === 'emerg') { emerg = !emerg; aperta('emerg', emerg); comando('emerg', emerg); }
       else if (a === 'liga' || a === 'desliga') { aperta(a, true); setTimeout(() => aperta(a, false), 180); comando(a); }
-      else if (a === 'ihm') comando('ihm');
+      else if (a === 'ihm') toqueIHM(hit.point);
       return true;
     },
-    atualiza({ energizado, falha, rodando, hzBrita, hzAlim, rpm = 0, corrente = 0, carga = 0, ref = 0, dt = .016 }) {
+    atualiza({ energizado, falha, rodando, hzBrita, hzAlim, rpm = 0, corrente = 0, carga = 0, ref = 0, hz = 0, estado = 'pronto', sentido = 1, alarme = null, dt = .016 }) {
       ang += ((aberta ? ABERTA : 0) - ang) * Math.min(1, dt * 3.5); porta.rotation.y = ang;
+      ult = { energizado, falha, emerg, rodando, hzBrita, hzAlim, rpm, corrente, carga, ref, hz, estado, sentido, alarme };
+      // histórico para a tela de gráfico (como o painel de gráficos: referência é 0 com o motor parado)
+      tHist += dt; if (tHist >= .5) { tHist = 0; hist.push({ r: estado === 'operando' ? ref : 0, f: hz, i: corrente, c: carga }); if (hist.length > JAN * 2 + 1) hist.shift(); if (pagina === 2) antesTela = ''; }
+      const kAl = [emerg, falha && (alarme || 'falha'), energizado].join();
+      if (kAl !== antesAl) {
+        const [e0, f0, n0] = antesAl ? antesAl.split(',') : ['false', 'false', 'true'];
+        if (String(emerg) !== e0) alarmes.unshift([relogio(), emerg ? 'Emergência acionada' : 'Emergência destravada', emerg]);
+        if (String(falha && (alarme || 'falha')) !== f0) alarmes.unshift([relogio(), falha ? 'Falha no U1' + (alarme ? ' — ' + alarme : '') : 'Falha resetada', !!falha]);
+        if (String(energizado) !== n0) alarmes.unshift([relogio(), energizado ? 'Painel energizado' : 'Painel sem energia', !energizado]);
+        antesAl = kAl; if (alarmes.length > 20) alarmes.length = 20;
+      }
       // tela da IHM: no máximo 5 vezes por segundo e só quando algo muda
       tTela += dt;
-      if (tTela > .2) { tTela = 0; const k = [energizado, falha, emerg, rodando, hzBrita.toFixed(1), hzAlim.toFixed(1), Math.round(rpm), corrente.toFixed(1), Math.round(carga), ref].join();
-        if (k !== antesTela) { antesTela = k; ihm.controle('ligada', energizado ? 1 : 0); if (energizado) desenhaTela({ falha, emerg, rodando, hzBrita, hzAlim, rpm, corrente, carga, ref }); } }
+      if (tTela > .2) { tTela = 0; const k = [pagina, energizado, falha, emerg, estado, sentido, hz.toFixed(1), hzBrita.toFixed(1), hzAlim.toFixed(1), Math.round(rpm), corrente.toFixed(1), Math.round(carga), ref, alarmes.length].join();
+        if (k !== antesTela) { antesTela = k; ihm.controle('ligada', energizado ? 1 : 0); ihm.api.marcarTecla(pagina); if (energizado) desenhaTela(ult); } }
       const ap = { apagado: true };
       Object.assign(lcdBrita, energizado ? { apagado: false, principal: hzBrita.toFixed(1), run: hzBrita > .1, barra: hzBrita / 60 } : ap);
       Object.assign(lcdAlim, energizado ? { apagado: false, principal: hzAlim.toFixed(1), run: hzAlim > .1, barra: hzAlim / 60 } : ap);

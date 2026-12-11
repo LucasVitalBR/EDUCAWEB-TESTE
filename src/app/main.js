@@ -59,6 +59,11 @@ cena.aoComando((c, v) => {
   if (c === 'liga') { log('LIGA na porta do painel.'); $('bLigar').click(); }
   else if (c === 'desliga') { log('DESLIGA na porta do painel.'); $('bParar').click(); }
   else if (c === 'emerg') { emergencia = v; if (v) { log('EMERGÊNCIA acionada no painel: motor parando.'); if (sim.estado === 'operando' || sim.autoajuste !== null) sim.parar(); } else log('Emergência destravada.'); }
+  else if (c === 'ihm-liga') { log('LIGA pela IHM do painel.'); $('bLigar').click(); }
+  else if (c === 'ihm-desliga') { log('DESLIGA pela IHM do painel.'); $('bParar').click(); }
+  else if (c === 'ihm-reset') { log('RESET pela IHM do painel.'); $('bReset').click(); }
+  else if (c === 'ihm-ref+' || c === 'ihm-ref-') setRef(sim.refHz + (c === 'ihm-ref+' ? 5 : -5));
+  else if (c === 'ihm-horario' || c === 'ihm-anti') { const v = c === 'ihm-horario' ? 1 : -1; if (v !== sim.sentido) setSentido(v); }
   else if (c === 'porta') log(v ? 'Porta do painel aberta.' : 'Porta do painel fechada.');
 });
 refEl.oninput = () => setRef(+refEl.value);
@@ -256,7 +261,7 @@ function quadro(agora) {
   tUI += dt;
   if (tUI >= 0.05) { tUI = 0; atualizaUI(l); if ($('trend3d').classList.contains('on')) graf.desenha(); telaLig.atualiza(); }
 
-  const pedras = cena.atualiza(dt, sim.x[4] * p.sequencia, sim.carga, sim.travado && sim.estado !== 'falha' ? 1 : 0, { energizado: p.energizado, falha: sim.estado === 'falha', rpm: l.rpm, corrente: l.corrente, carga: l.cargaPct, ref: sim.refHz });
+  const pedras = cena.atualiza(dt, sim.x[4] * p.sequencia, sim.carga, sim.travado && sim.estado !== 'falha' ? 1 : 0, { energizado: p.energizado, falha: sim.estado === 'falha', rpm: l.rpm, corrente: l.corrente, carga: l.cargaPct, ref: sim.refHz, hz: l.fSaida, estado: sim.estado, sentido: sim.sentido, alarme: sim.alarme });
   if ($('cImpacto').checked) pedras.forEach((t) => sim.impacto(t));
   requestAnimationFrame(quadro);
 }

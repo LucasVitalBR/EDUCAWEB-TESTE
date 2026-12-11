@@ -275,9 +275,16 @@ Biblioteca.registrar({
     for (const s of [-1, 1]) { caixa(GX - GW / 2 - 0.04, GX + GW / 2 + 0.04, 0, 0.012, s * GD / 2, s * (GD / 2 + 0.04), amarelo, g, 0.002);   // cantoneira com faixa amarela
       caixa(s * GW / 2 + GX, s * (GW / 2 + 0.04) + GX, 0, 0.012, -GD / 2, GD / 2, amarelo, g, 0.002); }
     const fino = mat(0x6E6860, 0.05, 0.95);
-    const britaGeo = new T.BoxGeometry(0.02, 0.016, 0.018), graos = [], ySaida = 0.33 + HP;
-    for (let i = 0; i < 70; i++) { const f = i % 3 === 0, o = add(britaGeo, f ? fino : brita, v3(0, -1, 0), britaG); if (f) o.scale.setScalar(0.6);
-      o.userData = { f: "espera", d: sorteio() * 2.5, fino: f, movel: true }; o.rotation.set(sorteio() * 3, sorteio() * 3, 0); graos.push(o); }
+    // brita em InstancedMesh (graúda e fina): muitos grãos com poucas chamadas de desenho, para a esteira sair cheia
+    const britaGeo = new T.BoxGeometry(0.02, 0.016, 0.018), graos = [], ySaida = 0.33 + HP, NG = 1100;
+    const VAZAO = 175;                                         // grãos por segundo na rotação nominal (enche a esteira toda)
+    let emitir = 0, prox = 0;
+    const nFino = Math.round(NG / 3), imG = new T.InstancedMesh(britaGeo, brita, NG - nFino), imF = new T.InstancedMesh(britaGeo, fino, nFino);
+    for (const im of [imG, imF]) { im.frustumCulled = false; im.castShadow = true; im.userData.movel = true; im.instanceMatrix.setUsage(T.DynamicDrawUsage); britaG.add(im); }
+    const mG = new T.Matrix4(), qG = new T.Quaternion(), eG = new T.Euler(), sG = new T.Vector3(), pG = new T.Vector3(), zero = new T.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < NG; i++) { const f = i < nFino, k = f ? 0.45 + sorteio() * 0.4 : 0.75 + sorteio() * 0.8;
+      graos.push({ im: f ? imF : imG, i: f ? i : i - nFino, k, rx: sorteio() * 3, ry: sorteio() * 3, f: "espera", visible: false });
+      (f ? imF : imG).setMatrixAt(f ? i : i - nFino, zero); }
 
     /* ---------- cinemática do britador ---------- */
     const Bnom = [0.243, 0.3185], LT = 0.3007, LJ = Math.hypot(...qLocal), angQ = Math.atan2(qLocal[1], qLocal[0]);
@@ -327,16 +334,25 @@ Biblioteca.registrar({
         if (est.vel > 0.05) for (const fx of faixas) { const u = fx.lista[0].userData; u.r -= dt * 0.025 * est.vel;   // a pedra de baixo vai sendo esmagada
           if (1.8 * u.r < ab || u.r < 0.02) { const o = fx.lista.shift(); o.userData = { r: 0.1 + sorteio() * 0.025, j: sorteio() * 6 }; fx.lista.push(o); } }
         arrumar(0.004 * est.vel);
-        for (const o of graos) { const u = o.userData;
-          if (u.f === "espera") { u.d -= dt; o.visible = false; if (u.d <= 0 && est.vel > 0.05) Object.assign(u, { f: "cai", x: 0.73 + (sorteio() - 0.5) * ab, y: ySaida, z: (sorteio() - 0.5) * 0.4, vy: 0, alvo: "peneira" }); else continue; }
-          o.visible = true;
+        // vazão contínua: solta grãos num ritmo constante (proporcional à rotação), sem ondas e sem esteira vazia
+        // passo 7 (primo com 1100) ao escolher o próximo grão: mistura finos e graúdos
+        if (est.vel > 0.05) { emitir += VAZAO * est.vel * dt;
+          for (let n = 0; emitir >= 1 && n < NG; n++) { const u = graos[prox]; prox = (prox + 7) % NG; if (u.f !== "espera") continue; emitir -= 1;
+            Object.assign(u, { f: "cai", x: 0.73 + (sorteio() - 0.5) * ab, y: ySaida, z: (sorteio() - 0.5) * 0.44, vy: 0, alvo: "peneira" }); }
+          emitir = Math.min(emitir, 2); }
+        for (const u of graos) {
+          if (u.f === "espera") { if (u.visible) { u.visible = false; u.im.setMatrixAt(u.i, zero); } continue; }
+          u.visible = true;
           if (u.f === "cai") { u.vy -= 9.8 * dt; u.y += u.vy * dt;
             const yA = u.alvo === "peneira" ? yPen(u.x) + 0.01 : yNa(u.alvo, u.x, u.z);
             if (u.y <= yA) { if (u.alvo === "peneira") { u.y = yA; u.f = "escorrega"; } else { u.y = yA; u.f = "esteira"; } } }
           else if (u.f === "escorrega") { u.x += 0.5 * dt; u.y = yPen(u.x) + 0.01; if (u.x > PN[2]) { u.f = "cai"; u.alvo = estDir; u.vy = 0; } }
           else if (u.f === "esteira") { const b = u.alvo, c = Math.cos(b.ang); u.x += est.vel * VB * c * b.ux * dt; u.z += est.vel * VB * c * b.uz * dt; u.y = yNa(b, u.x, u.z); if (sNa(b, u.x, u.z) > b.Lh) { u.f = "voa"; u.vx = VB * c * b.ux; u.vz = VB * c * b.uz; u.vy = VB * Math.sin(b.ang); } }
-          else if (u.f === "voa") { u.x += u.vx * dt; u.z += u.vz * dt; u.vy -= 9.8 * dt; u.y += u.vy * dt; if (u.y < 0.012) { u.f = "espera"; u.d = sorteio() * 0.6; } }
-          o.position.set(u.x, u.y, u.z); if (u.f !== "esteira") o.rotation.x += dt * 6; }
+          else if (u.f === "voa") { u.x += u.vx * dt; u.z += u.vz * dt; u.vy -= 9.8 * dt; u.y += u.vy * dt; if (u.y < 0.012) u.f = "espera"; }
+          if (u.f === "espera") continue;
+          if (u.f !== "esteira") u.rx += dt * 6;
+          u.im.setMatrixAt(u.i, mG.compose(pG.set(u.x, u.y + (u.f === "esteira" ? (u.k - 1) * 0.006 : 0), u.z), qG.setFromEuler(eG.set(u.rx, u.ry, 0)), sG.setScalar(u.k))); }
+        imG.instanceMatrix.needsUpdate = imF.instanceMatrix.needsUpdate = true;
       },
     };
   },
