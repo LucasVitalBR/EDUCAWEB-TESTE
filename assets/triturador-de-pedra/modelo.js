@@ -252,11 +252,57 @@ Biblioteca.registrar({
       for (const s of [0.15, L / 2, L - 0.1]) { const h = s * Math.cos(ang), xw = p0[0] + ux * h, zw = p0[2] + uz * h, yt = p0[1] + s * Math.sin(ang) - 0.1;
         for (const o of [-0.31, 0.31]) caixa(xw + lx * o - 0.025, xw + lx * o + 0.025, 0, yt, zw + lz * o - 0.025, zw + lz * o + 0.025, azul, g, 0.003);
         if (yt > 0.3) add(new T.BoxGeometry(0.04, 0.04, 0.62), azul, v3(xw, yt - 0.23, zw)).rotation.y = rotY; }
-      return { p0, ux, uz, lx, lz, Lh, ang, fim: [p0[0] + ux * Lh, p0[2] + uz * Lh] };
+      return { e, L, p0, ux, uz, lx, lz, Lh, ang, fim: [p0[0] + ux * Lh, p0[2] + uz * Lh] };
     };
     const sNa = (b, x, z) => (x - b.p0[0]) * b.ux + (z - b.p0[2]) * b.uz;
     const yNa = (b, x, z) => b.p0[1] + sNa(b, x, z) * Math.tan(b.ang) + 0.012;
     const estDir = criarEsteira([1.15, 0.25, 0], 0, 2.25, 0.37, 1);
+    /* leito de brita sobre a esteira: um monte contínuo (mais alto no meio da lona), com textura de pedrisco
+       que anda junto com a lona. A altura de cada trecho vem da brita que cai da peneira e é levada pela esteira:
+       com o britador parado o monte fica parado; ao voltar, ele anda e descarrega no poço. */
+    const leito = (() => {
+      const b = estDir, NS = 120, NW = 15, LW = 0.21, ds = b.L / (NS - 1), h = new Float32Array(NS), hn = new Float32Array(NS);
+      const gx = canvasTex(512, 512, (c, w, hh) => {                  // pedrisco: pedras irregulares de vários tons e tamanhos, com luz e sombra
+        let sem = 7; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
+        c.fillStyle = "#5F5A52"; c.fillRect(0, 0, w, hh);
+        for (let k = 0; k < 2600; k++) {
+          const x = rnd() * w, y = rnd() * hh, r = 3 + rnd() * rnd() * 13, n = 5 + Math.floor(rnd() * 4), tom = 95 + rnd() * 90, a0 = rnd() * 6.3;
+          for (const [dx, dy] of [[0, 0], [w, 0], [-w, 0], [0, hh], [0, -hh]]) {
+            if (x + dx < -20 || x + dx > w + 20 || y + dy < -20 || y + dy > hh + 20) continue;
+            const pts = []; for (let j = 0; j < n; j++) { const a = a0 + j / n * 6.283, rr = r * (0.7 + rnd() * 0.45); pts.push([x + dx + Math.cos(a) * rr, y + dy + Math.sin(a) * rr * 0.85]); }
+            const caminho = (ox, oy) => { c.beginPath(); pts.forEach(([px, py], j) => j ? c.lineTo(px + ox, py + oy) : c.moveTo(px + ox, py + oy)); c.closePath(); };
+            caminho(1.6, 2.2); c.fillStyle = "rgba(20,18,16,.55)"; c.fill();                                      // sombra
+            caminho(0, 0); const t = Math.round(tom); c.fillStyle = `rgb(${t},${t - 4},${t - 11})`; c.fill();          // pedra
+            c.fillStyle = `rgba(255,252,240,${0.10 + rnd() * 0.12})`; c.beginPath(); c.ellipse(x + dx - r * .25, y + dy - r * .25, r * .45, r * .3, a0, 0, 6.3); c.fill();   // brilho
+          }
+        }
+      }, [b.L / 0.3, 2 * LW / 0.3]);
+      const pos = new Float32Array(NS * NW * 3), uv = new Float32Array(NS * NW * 2), idx = [];
+      for (let i = 0; i < NS; i++) for (let j = 0; j < NW; j++) { const k = i * NW + j; uv[k * 2] = i / (NS - 1); uv[k * 2 + 1] = j / (NW - 1); pos[k * 3] = i * ds; pos[k * 3 + 2] = -LW + j / (NW - 1) * 2 * LW; }
+      for (let i = 0; i < NS - 1; i++) for (let j = 0; j < NW - 1; j++) { const a = i * NW + j, c2 = a + NW; idx.push(a, a + 1, c2, a + 1, c2 + 1, c2); }
+      const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3)); geo.setAttribute("uv", new T.BufferAttribute(uv, 2)); geo.setIndex(idx);
+      const m = new T.MeshStandardMaterial({ map: gx, bumpMap: gx, bumpScale: 2.2, roughness: 0.95, metalness: 0.02, color: 0xC8C2B6 });
+      const malha = new T.Mesh(geo, m); malha.userData.movel = true; malha.castShadow = malha.receiveShadow = true; malha.frustumCulled = false; b.e.add(malha);
+      const perfil = new Float32Array(NW); for (let j = 0; j < NW; j++) { const z = -1 + j / (NW - 1) * 2; perfil[j] = Math.pow(Math.max(0, 1 - z * z), 0.75); }
+      const ruido = (a, z) => Math.sin(a * 41.3 + z * 17.1) * 0.5 + Math.sin(a * 97.7 - z * 53.9) * 0.3 + Math.sin(a * 211.9 + z * 131.3) * 0.2;
+      let anda = 0;
+      return {
+        // ds: quanto a lona andou (m); carga: 0..1 de brita caindo no ponto de carga
+        atualiza(dt, dsLona, carga) {
+          anda += dsLona;
+          if (dsLona > 0) { const d = dsLona / ds; for (let i = 0; i < NS; i++) { const x = i - d, i0 = Math.floor(x), f = x - i0; hn[i] = i0 < 0 ? 0 : i0 >= NS - 1 ? 0 : h[i0] * (1 - f) + h[i0 + 1] * f; } h.set(hn); }
+          const H = 0.07 * carga;                                         // altura do monte no regime (7 cm no meio da lona)
+          for (let i = 0; i < NS; i++) { const s = i * ds; if (s > 0.04 && s < 0.42) { const w = Math.min(1, (s - 0.04) / 0.25); h[i] += (H * w - h[i]) * Math.min(1, dt * 5); } }
+          for (let i = 0; i < NS; i++) { const hi = Math.max(h[i - 1] || 0, h[i], h[i + 1] || 0) * 0.5 + h[i] * 0.5, s = i * ds;
+            for (let j = 0; j < NW; j++) { const k = i * NW + j, z = -1 + j / (NW - 1) * 2, r = ruido(s - anda, z);
+              pos[k * 3 + 1] = hi > 0.002 ? hi * perfil[j] * (0.86 + 0.14 * r) + 0.002 : -0.004; } }
+          geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
+          gx.offset.x = -anda / 0.3;
+          malha.visible = est.pedras > 0;
+        },
+        alturaFim: () => h[NS - 4],
+      };
+    })();
     // peneira inclinada sob a saída: os grãos graúdos escorregam para a esteira da direita, os finos caem pela tela
     const PN = [0.45, 0.47, 1.2, 0.38], yPen = (x) => PN[1] + (x - PN[0]) / (PN[2] - PN[0]) * (PN[3] - PN[1]);
     const peneira = new T.Group(); peneira.position.set((PN[0] + PN[2]) / 2, (PN[1] + PN[3]) / 2, 0); peneira.rotation.z = Math.atan2(PN[3] - PN[1], PN[2] - PN[0]); peneira.userData.movel = true; g.add(peneira);
@@ -279,7 +325,7 @@ Biblioteca.registrar({
     // muitos grãos com poucas chamadas de desenho para a esteira sair cheia
     const britaGeo = new T.IcosahedronGeometry(0.0068, 1), graos = [], ySaida = 0.33 + HP, NG = 5200;
     const VAZAO = 900;                                         // grãos por segundo na rotação nominal (enche a esteira toda)
-    let emitir = 0, prox = 0;
+    let emitir = 0, prox = 0, cargaLeito = 0;
     const nFino = Math.round(NG / 3), imG = new T.InstancedMesh(britaGeo, brita, NG - nFino), imF = new T.InstancedMesh(britaGeo, fino, nFino);
     for (const im of [imG, imF]) { im.frustumCulled = false; im.castShadow = true; im.userData.movel = true; im.instanceMatrix.setUsage(T.DynamicDrawUsage); britaG.add(im); }
     const mG = new T.Matrix4(), qG = new T.Quaternion(), eG = new T.Euler(), sG = new T.Vector3(), pG = new T.Vector3(), zero = new T.Matrix4().makeScale(0, 0, 0);
@@ -331,6 +377,8 @@ Biblioteca.registrar({
         posicionar();
         motoredutores.forEach(m => { m.controle("vel", est.vel); m.animar(dt); });
         texturas.forEach(t => t.offset.x -= est.vel * VB * dt / 0.2); peneira.position.y = (PN[1] + PN[3]) / 2 + Math.sin(est.th * 4) * 0.004 * est.vel;
+        cargaLeito += ((est.pedras && est.vel > 0.05 ? 1 : 0) - cargaLeito) * Math.min(1, dt * 0.8);
+        leito.atualiza(dt, est.vel * VB * dt, cargaLeito);
         if (!est.pedras) return;
         const ab = est.abertura / 1000;
         if (est.vel > 0.05) for (const fx of faixas) { const u = fx.lista[0].userData; u.r -= dt * 0.025 * est.vel;   // a pedra de baixo vai sendo esmagada
@@ -349,10 +397,11 @@ Biblioteca.registrar({
             const yA = u.alvo === "peneira" ? yPen(u.x) + 0.01 : yNa(u.alvo, u.x, u.z);
             if (u.y <= yA) { if (u.alvo === "peneira") { u.y = yA; u.f = "escorrega"; } else { u.y = yA; u.f = "esteira"; } } }
           else if (u.f === "escorrega") { u.x += 0.5 * dt; u.y = yPen(u.x) + 0.01; if (u.x > PN[2]) { u.f = "cai"; u.alvo = estDir; u.vy = 0; } }
-          else if (u.f === "esteira") { const b = u.alvo, c = Math.cos(b.ang); u.x += est.vel * VB * c * b.ux * dt; u.z += est.vel * VB * c * b.uz * dt; u.y = yNa(b, u.x, u.z); if (sNa(b, u.x, u.z) > b.Lh) { u.f = "voa"; u.vx = VB * c * b.ux; u.vz = VB * c * b.uz; u.vy = VB * Math.sin(b.ang); } }
+          else if (u.f === "esteira") { const b = u.alvo, c = Math.cos(b.ang); u.x += est.vel * VB * c * b.ux * dt; u.z += est.vel * VB * c * b.uz * dt; u.y = yNa(b, u.x, u.z); if (sNa(b, u.x, u.z) > b.Lh) { u.f = "voa"; u.y += 0.025 + sorteio() * 0.04; u.vx = VB * c * b.ux; u.vz = VB * c * b.uz; u.vy = VB * Math.sin(b.ang); } }
           else if (u.f === "voa") { u.x += u.vx * dt; u.z += u.vz * dt; u.vy -= 9.8 * dt; u.y += u.vy * dt; if (u.y < 0.012) u.f = "espera"; }
           if (u.f === "espera") continue;
-          if (u.f !== "esteira") u.rx += dt * 6;
+          if (u.f === "esteira") { if (u.visible) { u.visible = false; u.im.setMatrixAt(u.i, zero); } continue; }   // no leito: o monte de brita representa o material
+          u.visible = true; u.rx += dt * 6;
           u.im.setMatrixAt(u.i, mG.compose(pG.set(u.x, u.y - 0.006 + 0.0068 * u.k * u.sy, u.z), qG.setFromEuler(eG.set(u.f === "esteira" ? 0 : u.rx, u.ry, 0)), sG.set(u.k * u.sx, u.k * u.sy, u.k * u.sz))); }
         imG.instanceMatrix.needsUpdate = imF.instanceMatrix.needsUpdate = true;
       },
