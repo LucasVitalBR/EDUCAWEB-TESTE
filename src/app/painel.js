@@ -241,15 +241,22 @@ export function criarPainel() {
       botaoTela(c, 'anti', 722, 380, 200, 84, 'Anti-horário', s.sentido < 0 ? '#EE7A10' : '#8C99AD', '#fff', s.energizado);
       txt(c, s.emerg ? 'Emergência acionada: destrave o botão da porta para ligar' : s.falha ? 'Falha ativa: toque em RESET' : 'Toque nos botões da tela', 480, 508, 22, s.emerg || s.falha ? '#C62018' : '#3B4452', 'center', '');
     } else if (pagina === 2) {
-      // tendência: referência e frequência (Hz), carga (%) na mesma escala 0 a 150 e corrente (A) no eixo da direita
-      const gx = 70, gy = y0 + 46, gw = 800, gh = 370, iMax = Math.max(20, Math.ceil(Math.max(0, ...hist.map(h => h.i)) / 10) * 10);
-      c.fillStyle = '#fff'; c.fillRect(gx, gy, gw, gh);
-      c.strokeStyle = '#C9D1DB'; c.lineWidth = 1;
-      for (let v = 0; v <= 150; v += 30) { const y = gy + gh - v / 150 * gh; c.beginPath(); c.moveTo(gx, y); c.lineTo(gx + gw, y); c.stroke(); txt(c, String(v), gx - 8, y, 18, '#3B4452', 'right', ''); txt(c, fmt(v / 150 * iMax, 0), gx + gw + 8, y, 18, '#B04A12', 'left', ''); }
-      for (let t = 0; t <= JAN; t += 10) { const x = gx + gw - t / JAN * gw; txt(c, t ? `-${t} s` : 'agora', x, gy + gh + 18, 16, '#3B4452', 'center', ''); }
-      const serie = (k, cor, esc = 1, tr = []) => { c.strokeStyle = cor; c.lineWidth = 3.5; c.setLineDash(tr); c.beginPath(); hist.forEach((h, i) => { const x = gx + gw - (hist.length - 1 - i) * .5 / JAN * gw, y = gy + gh - Math.min(150, h[k] * esc) / 150 * gh; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); c.setLineDash([]); };
-      serie('r', '#8C99AD', 1, [10, 8]); serie('c', '#1EA65A'); serie('i', '#E0702A', 150 / iMax); serie('f', '#1F6FD0');
-      [['Ref. (Hz)', '#8C99AD'], ['Freq. (Hz)', '#1F6FD0'], ['Carga (%)', '#1EA65A'], ['Corrente (A) →', '#E0702A']].forEach(([n, cor], i) => { const x = 80 + i * 200; c.fillStyle = cor; c.fillRect(x, y0 + 16, 26, 8); txt(c, n, x + 34, y0 + 20, 20, '#1F2328', 'left', ''); });
+      // tendência em dois gráficos (últimos 60 s): em cima a frequência e a referência (Hz); embaixo a carga (%) e a corrente (A, eixo da direita)
+      const gx = 76, gw = 800, gh = 160, a = hist[hist.length - 1] || { r: 0, f: 0, i: 0, c: 0 };
+      const fMax = Math.max(60, Math.ceil(Math.max(0, ...hist.map(h => Math.max(h.f, h.r))) / 15) * 15), iMax = Math.max(15, Math.ceil(Math.max(0, ...hist.map(h => h.i)) / 15) * 15);
+      const grafico = (gy, esq, dir, series, legenda, nd = 4) => {
+        c.fillStyle = '#fff'; c.fillRect(gx, gy, gw, gh); c.strokeStyle = '#C9D1DB'; c.lineWidth = 1;
+        for (let k = 0; k <= nd; k++) { const y = gy + gh - k / nd * gh; c.beginPath(); c.moveTo(gx, y); c.lineTo(gx + gw, y); c.stroke();
+          txt(c, fmt(k / nd * esq[0], 0), gx - 8, y, 17, esq[1], 'right', ''); if (dir) txt(c, fmt(k / nd * dir[0], 0), gx + gw + 8, y, 17, dir[1], 'left', ''); }
+        for (const [k, cor, max, tr] of series) { c.strokeStyle = cor; c.lineWidth = 3.5; c.setLineDash(tr || []); c.beginPath();
+          hist.forEach((h, i) => { const x = gx + gw - (hist.length - 1 - i) * .5 / JAN * gw, y = gy + gh - Math.min(1, Math.max(0, h[k] / max)) * gh; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); c.setLineDash([]); }
+        let x = gx; for (const [n, cor] of legenda) { c.fillStyle = cor; c.fillRect(x, gy - 22, 26, 8); txt(c, n, x + 34, gy - 18, 20, '#1F2328', 'left', ''); x += 34 + c.measureText(n).width + 34; }
+      };
+      grafico(y0 + 36, [fMax, '#1F6FD0'], null, [['r', '#8C99AD', fMax, [10, 8]], ['f', '#1F6FD0', fMax]],
+        [[`Frequência ${fmt(a.f)} Hz`, '#1F6FD0'], [`Referência ${fmt(a.r)} Hz`, '#8C99AD']]);
+      grafico(y0 + 250, [150, '#1EA65A'], [iMax, '#B04A12'], [['c', '#1EA65A', 150], ['i', '#E0702A', iMax]],
+        [[`Carga ${Math.round(a.c)} %`, '#1EA65A'], [`Corrente ${fmt(a.i)} A (eixo à direita)`, '#E0702A']], 3);
+      for (let t = 0; t <= JAN; t += 10) { const x = gx + gw - t / JAN * gw; txt(c, t ? `-${t} s` : 'agora', x, y0 + 250 + gh + 18, 16, '#3B4452', 'center', ''); }
     } else {
       const ativos = [];
       if (s.emerg) ativos.push('Botão de EMERGÊNCIA acionado na porta do painel');

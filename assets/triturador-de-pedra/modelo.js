@@ -275,15 +275,16 @@ Biblioteca.registrar({
     for (const s of [-1, 1]) { caixa(GX - GW / 2 - 0.04, GX + GW / 2 + 0.04, 0, 0.012, s * GD / 2, s * (GD / 2 + 0.04), amarelo, g, 0.002);   // cantoneira com faixa amarela
       caixa(s * GW / 2 + GX, s * (GW / 2 + 0.04) + GX, 0, 0.012, -GD / 2, GD / 2, amarelo, g, 0.002); }
     const fino = mat(0x6E6860, 0.05, 0.95);
-    // brita em InstancedMesh (graúda e fina): muitos grãos com poucas chamadas de desenho, para a esteira sair cheia
-    const britaGeo = new T.BoxGeometry(0.02, 0.016, 0.018), graos = [], ySaida = 0.33 + HP, NG = 1100;
-    const VAZAO = 175;                                         // grãos por segundo na rotação nominal (enche a esteira toda)
+    // brita em InstancedMesh: pedriscos pequenos e arredondados (icosaedro achatado, cada um com proporção própria),
+    // muitos grãos com poucas chamadas de desenho para a esteira sair cheia
+    const britaGeo = new T.IcosahedronGeometry(0.0055, 1), graos = [], ySaida = 0.33 + HP, NG = 1900;
+    const VAZAO = 300;                                         // grãos por segundo na rotação nominal (enche a esteira toda)
     let emitir = 0, prox = 0;
     const nFino = Math.round(NG / 3), imG = new T.InstancedMesh(britaGeo, brita, NG - nFino), imF = new T.InstancedMesh(britaGeo, fino, nFino);
     for (const im of [imG, imF]) { im.frustumCulled = false; im.castShadow = true; im.userData.movel = true; im.instanceMatrix.setUsage(T.DynamicDrawUsage); britaG.add(im); }
     const mG = new T.Matrix4(), qG = new T.Quaternion(), eG = new T.Euler(), sG = new T.Vector3(), pG = new T.Vector3(), zero = new T.Matrix4().makeScale(0, 0, 0);
-    for (let i = 0; i < NG; i++) { const f = i < nFino, k = f ? 0.45 + sorteio() * 0.4 : 0.75 + sorteio() * 0.8;
-      graos.push({ im: f ? imF : imG, i: f ? i : i - nFino, k, rx: sorteio() * 3, ry: sorteio() * 3, f: "espera", visible: false });
+    for (let i = 0; i < NG; i++) { const f = i < nFino, k = 0.8 + sorteio() * 0.45;
+      graos.push({ im: f ? imF : imG, i: f ? i : i - nFino, k, sx: 0.85 + sorteio() * 0.4, sy: 0.6 + sorteio() * 0.25, sz: 0.85 + sorteio() * 0.35, rx: sorteio() * 3, ry: sorteio() * 3, f: "espera", visible: false });
       (f ? imF : imG).setMatrixAt(f ? i : i - nFino, zero); }
 
     /* ---------- cinemática do britador ---------- */
@@ -335,7 +336,7 @@ Biblioteca.registrar({
           if (1.8 * u.r < ab || u.r < 0.02) { const o = fx.lista.shift(); o.userData = { r: 0.1 + sorteio() * 0.025, j: sorteio() * 6 }; fx.lista.push(o); } }
         arrumar(0.004 * est.vel);
         // vazão contínua: solta grãos num ritmo constante (proporcional à rotação), sem ondas e sem esteira vazia
-        // passo 7 (primo com 1100) ao escolher o próximo grão: mistura finos e graúdos
+        // passo 7 (primo com 1900) ao escolher o próximo grão: mistura finos e graúdos
         if (est.vel > 0.05) { emitir += VAZAO * est.vel * dt;
           for (let n = 0; emitir >= 1 && n < NG; n++) { const u = graos[prox]; prox = (prox + 7) % NG; if (u.f !== "espera") continue; emitir -= 1;
             Object.assign(u, { f: "cai", x: 0.73 + (sorteio() - 0.5) * ab, y: ySaida, z: (sorteio() - 0.5) * 0.44, vy: 0, alvo: "peneira" }); }
@@ -351,7 +352,7 @@ Biblioteca.registrar({
           else if (u.f === "voa") { u.x += u.vx * dt; u.z += u.vz * dt; u.vy -= 9.8 * dt; u.y += u.vy * dt; if (u.y < 0.012) u.f = "espera"; }
           if (u.f === "espera") continue;
           if (u.f !== "esteira") u.rx += dt * 6;
-          u.im.setMatrixAt(u.i, mG.compose(pG.set(u.x, u.y + (u.f === "esteira" ? (u.k - 1) * 0.006 : 0), u.z), qG.setFromEuler(eG.set(u.rx, u.ry, 0)), sG.setScalar(u.k))); }
+          u.im.setMatrixAt(u.i, mG.compose(pG.set(u.x, u.y - 0.006 + 0.0055 * u.k * u.sy, u.z), qG.setFromEuler(eG.set(u.f === "esteira" ? 0 : u.rx, u.ry, 0)), sG.set(u.k * u.sx, u.k * u.sy, u.k * u.sz))); }
         imG.instanceMatrix.needsUpdate = imF.instanceMatrix.needsUpdate = true;
       },
     };
